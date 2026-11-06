@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Connecting QuickBooks</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 34rem; margin: 4rem auto; padding: 0 1rem; color: #1d2433; }
+  code { background: #eef1f6; padding: 0 .25rem; border-radius: 3px; }
+</style>
+</head>
+<body>
+<h1>Connecting QuickBooks</h1>
+<p id="msg">Sending you back to yoraito-sync on this computer...</p>
+<script>
+// Static relay for bring-your-own Intuit apps. Intuit only redirects production
+// logins to https addresses, so the user's Intuit app registers this page as its
+// redirect URI. The page holds no secrets and calls no server: it reads Intuit's
+// reply and forwards it, unchanged, to the daemon on 127.0.0.1. The port comes
+// from the state the daemon created (v1.<nonce>.<port>). Nothing else is ever a
+// destination, so the page cannot be used as an open redirect.
+(function () {
+  var params = new URLSearchParams(window.location.search);
+  var parts = (params.get("state") || "").split(".");
+  var port = Number(parts[2]);
+  var msg = document.getElementById("msg");
+  if (parts[0] !== "v1" || !parts[1] || !Number.isInteger(port) || port < 1024 || port > 65535) {
+    msg.textContent = "This link did not come from yoraito-sync. Start the connection again from the app.";
+    return;
+  }
+  var forward = new URLSearchParams();
+  ["code", "state", "realmId", "error"].forEach(function (k) {
+    if (params.has(k)) forward.set(k, params.get(k));
+  });
+  // Replace this page's history entry so the code is not left in the back button.
+  window.location.replace("http://127.0.0.1:" + port + "/oauth/qbo/callback?" + forward.toString());
+})();
+</script>
+<noscript><p>Turn on JavaScript, or copy this page's address and replace everything before <code>?</code> with <code>http://127.0.0.1:8765/oauth/qbo/callback</code>.</p></noscript>
+</body>
+</html>
