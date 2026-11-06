@@ -24,15 +24,18 @@ from pydantic import BaseModel
 from yoraito_core import installkey
 from yoraito_core.connectors.quickbooks import auth as qbo_auth
 from yoraito_core.connectors.quickbooks.client import QboClient
-from yoraito_core.connectors.quickbooks.pull import pull_trial_balance, tenant_id_for
+from yoraito_core.connectors.quickbooks.pull import company_settings, pull_trial_balance, tenant_id_for
 from yoraito_core.localapi import LocalGuard
 from yoraito_core.oauth.sealed import new_keypair, open_sealed
 from yoraito_core.oauth.state import PendingLogins, make_state, parse_state, pkce_pair
+from yoraito_core.paths import app_dir
+from yoraito_core.ratelimit import RateLimiter
 from yoraito_core.secretstore import SecretStore
 from yoraito_core.storage import SnapshotStore
 
 from . import APP, __version__, excel, sheets
 from .settings import Settings
+from .sync_loop import ConnectionRegistry, SyncLog, SyncRunner, SyncStateStore
 
 BYO_APP_ENTRY = "qbo:byo-app"
 SESSION_PATH = "/session"
@@ -47,6 +50,22 @@ class Services:
     pending: PendingLogins = field(default_factory=PendingLogins)
     session_codes: dict[str, float] = field(default_factory=dict)
     lock: threading.Lock = field(default_factory=threading.Lock)
+    registry: ConnectionRegistry | None = None
+    states: SyncStateStore | None = None
+    sync_log: SyncLog | None = None
+    runner: SyncRunner | None = None
+    # One limiter for every QuickBooks call the daemon makes, so a background
+    # sync and an API request together stay under Intuit's per-company limits.
+    limiter: RateLimiter = field(default_factory=RateLimiter)
+    _vault: qbo_auth.TokenVault | None = None
+
+    def __post_init__(self) -> None:
+        home = app_dir(APP)
+        self.registry = self.registry or ConnectionRegistry(home / "connections.json")
+        self.states = self.states or SyncStateStore(home)
+        self.sync_log = self.sync_log or SyncLog(home / "sync_log.jsonl")
+        self.runner = self.runner or SyncRunner(self.qbo_client, self.store, self.states, self.sync_log,
+                                                self.registry, self.settings.sync_interval_minutes)
 
     def install_key(self) -> str:
         return installkey.load_or_create(self.secrets, APP)
@@ -66,7 +85,20 @@ class Services:
         return out
 
     def vault(self) -> qbo_auth.TokenVault:
-        return qbo_auth.TokenVault(self.secrets, self.exchangers())
+        """One vault for the daemon's life, so access tokens are reused for their
+        hour and two requests never refresh (and rotate) the same token at once."""
+        with self.lock:
+            if self._vault is None:
+                self._vault = qbo_auth.TokenVault(self.secrets, {})
+            self._vault.exchangers = self.exchangers()  # picks up a bring-your-own app saved later
+            return self._vault
+
+    def qbo_client(self, realm_id: str) -> QboClient:
+        vault = self.vault()
+        connection = vault.connection(realm_id)
+        if connection is None:
+            raise qbo_auth.QboAuthError(f"QuickBooks company {realm_id} is not connected")
+        return QboClient(realm_id, vault, self.http, environment=connection.environment, limiter=self.limiter)
 
     def google(self) -> sheets.GoogleAuth:
         if not self.settings.google_client_id:
@@ -108,6 +140,10 @@ class ConnectQbo(BaseModel):
 class PullBody(BaseModel):
     as_of: date
     accounting_method: str = "Accrual"
+
+
+class SyncBody(BaseModel):
+    mode: str = "auto"
 
 
 class PushBody(BaseModel):
@@ -203,14 +239,18 @@ def create_app(services: Services) -> LocalGuard:
         vault.save(tokens, environment, mode)
         name = ""
         try:
-            client = QboClient(tokens.realm_id, vault, s.http, environment=environment)
+            client = QboClient(tokens.realm_id, vault, s.http, environment=environment, limiter=s.limiter)
             name = client.company_info().get("CompanyName", "")
             vault.save(tokens, environment, mode, name)
         except Exception:  # the login worked; the name is only a label
             pass
+        s.registry.add(tokens.realm_id, environment, name)
+        if s.settings.sync_on_connect:
+            s.runner.run_now(tokens.realm_id, "full")
         label = html.escape(name or tokens.realm_id)
         return _page("QuickBooks connected",
-                     f"<p>{label} is connected to yoraito-sync. You can close this tab.</p>")
+                     f"<p>{label} is connected to yoraito-sync. The first sync has started; "
+                     f"you can close this tab.</p>")
 
     @api.get("/oauth/qbo/callback")
     def qbo_byo_callback(state: str = "", code: str = "", realmId: str = "", error: str = ""):
@@ -221,6 +261,9 @@ def create_app(services: Services) -> LocalGuard:
         if error or not code or not realmId.isdigit():
             return _page("QuickBooks login cancelled", "<p>Nothing was connected.</p>", 400)
         app = s.byo_app()
+        if app is None:  # the app's keys were removed after the login started
+            return _page("QuickBooks login failed", "<p>No QuickBooks app keys are saved. Run "
+                         "<code>yoraito-sync qbo set-app</code> and connect again.</p>", 409)
         exchanger = qbo_auth.DirectExchanger(app["client_id"], app["client_secret"], s.http)
         try:
             tokens = exchanger.exchange_code(code, pending.data["redirect_uri"], realmId)
@@ -249,14 +292,45 @@ def create_app(services: Services) -> LocalGuard:
 
     @api.post("/api/v1/qbo/{realm_id}/pull/trial-balance")
     def qbo_pull(realm_id: str, body: PullBody):
-        vault = s.vault()
-        connection = vault.connection(realm_id)
-        if connection is None:
+        if s.vault().connection(realm_id) is None:
             raise HTTPException(404, "not_connected")
-        client = QboClient(realm_id, vault, s.http, environment=connection.environment)
-        fy_month = int(client.company_info().get("FiscalYearStartMonth") or 1)
+        client = s.qbo_client(realm_id)
+        # QuickBooks sends FiscalYearStartMonth as a month name ("April").
+        fy_month = company_settings(client).fiscal_year_start_month
         info, created = pull_trial_balance(client, s.store, body.as_of, body.accounting_method, fy_month)
         return {"tenant_id": tenant_id_for(realm_id), "snapshot": info.to_dict(), "created": created}
+
+    # -- sync ----------------------------------------------------------------------
+
+    @api.post("/api/v1/qbo/{realm_id}/sync")
+    def qbo_sync(realm_id: str, body: SyncBody):
+        if body.mode not in ("auto", "full"):
+            raise HTTPException(400, "bad_mode")
+        if s.vault().connection(realm_id) is None:
+            raise HTTPException(404, "not_connected")
+        if not s.runner.run_now(realm_id, body.mode):
+            raise HTTPException(409, "sync_already_running")
+        return JSONResponse({"started": True, "realm_id": realm_id, "mode": body.mode}, status_code=202)
+
+    @api.get("/api/v1/sync/status")
+    def sync_status():
+        companies = []
+        for realm_id, info in s.registry.all().items():
+            state = s.states.load(realm_id)
+            last = s.sync_log.entries(realm_id, limit=1)
+            companies.append({
+                "realm_id": realm_id,
+                "tenant_id": tenant_id_for(realm_id),
+                "company_name": info.get("company_name", ""),
+                "running": s.runner.is_running(realm_id),
+                "history_start": state.history_start if state else None,
+                "last_sync": last[0] if last else None,
+            })
+        return {"interval_minutes": s.settings.sync_interval_minutes, "companies": companies}
+
+    @api.get("/api/v1/sync/log")
+    def sync_log(realm_id: str | None = None, limit: int = 50):
+        return {"entries": s.sync_log.entries(realm_id, max(1, min(limit, 500)))}
 
     # -- Google Sheets ------------------------------------------------------------
 

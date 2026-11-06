@@ -40,7 +40,10 @@ class FakeCloud:
             return httpx.Response(200, json=tokens)
         if host == "sandbox-quickbooks.api.intuit.com":
             if path.endswith("/companyinfo/" + REALM):
-                return httpx.Response(200, json={"CompanyInfo": {"CompanyName": "Cobalt <Ridge>", "FiscalYearStartMonth": "1"}})
+                # QuickBooks sends the month as a name.
+                return httpx.Response(200, json={"CompanyInfo": {"CompanyName": "Cobalt <Ridge>", "FiscalYearStartMonth": "January"}})
+            if path.endswith("/preferences"):
+                return httpx.Response(200, json={"Preferences": {"CurrencyPrefs": {"HomeCurrency": {"value": "USD"}}}})
             if path.endswith("/reports/TrialBalance"):
                 return httpx.Response(200, json=demo_json("qbo_trial_balance.json"))
             if path.endswith("/query"):
@@ -74,7 +77,8 @@ def services(tmp_path, cloud, monkeypatch):
     monkeypatch.setenv("YORAITO_HOME", str(tmp_path / "home"))
     settings = Settings(port=PORT, qbo_hosted_exchange_url="https://auth.example", qbo_hosted_client_id="yoraito-app",
                         qbo_byo_redirect_uri="https://relay.example/qbo.html",
-                        google_client_id="g-client", google_client_secret="g-secret")
+                        google_client_id="g-client", google_client_secret="g-secret",
+                        sync_on_connect=False, sync_interval_minutes=0)
     return Services(settings=settings, secrets=MemorySecretStore(), store=SnapshotStore(tmp_path / "storage"),
                     http=httpx.Client(transport=httpx.MockTransport(cloud)))
 

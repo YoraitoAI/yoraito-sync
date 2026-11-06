@@ -28,6 +28,10 @@ class Settings:
     # secret as not confidential; it is still sent on the token request.
     google_client_id: str = ""
     google_client_secret: str = ""
+    # Sync: every N minutes for every connected company (0 turns the schedule off),
+    # and a full sync right after a company is connected.
+    sync_interval_minutes: int = 60
+    sync_on_connect: bool = True
 
     @classmethod
     def load(cls) -> Settings:
@@ -38,7 +42,13 @@ class Settings:
         for name, field in known.items():
             env = os.environ.get(f"YORAITO_SYNC_{name.upper()}")
             if env is not None:
-                setattr(settings, name, int(env) if field.type in (int, "int") else env)
+                if field.type in (int, "int"):
+                    value = int(env)
+                elif field.type in (bool, "bool"):
+                    value = env.strip().lower() in ("1", "true", "yes", "on")
+                else:
+                    value = env
+                setattr(settings, name, value)
         return settings
 
     def save(self) -> None:

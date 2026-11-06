@@ -6,6 +6,8 @@
     yoraito-sync excel m --tenant demo      Power Query code to paste into Excel
     yoraito-sync qbo set-app                save your own Intuit app's keys (BYO)
     yoraito-sync qbo connect [--mode byo]   open the QuickBooks login
+    yoraito-sync qbo sync --realm ID [--full]   sync one company now
+    yoraito-sync sync status                show each company's last sync
     yoraito-sync google connect             open the Google login (Sheets)
     yoraito-sync sheets push --tenant demo  write the latest trial balance to a sheet
     yoraito-sync open                       open the daemon's pages in the browser
@@ -63,11 +65,15 @@ def main(argv: list[str] | None = None) -> None:
     ex.add_argument("action", choices=["m"])
     ex.add_argument("--tenant", required=True)
     qbo = sub.add_parser("qbo")
-    qbo.add_argument("action", choices=["set-app", "connect", "pull"])
+    qbo.add_argument("action", choices=["set-app", "connect", "pull", "sync"])
     qbo.add_argument("--mode", default="hosted", choices=["hosted", "byo"])
     qbo.add_argument("--environment", default="production", choices=["production", "sandbox"])
     qbo.add_argument("--realm")
     qbo.add_argument("--as-of")
+    qbo.add_argument("--full", action="store_true", help="sync: pull everything again")
+    st = sub.add_parser("sync")
+    st.add_argument("action", choices=["status", "log"])
+    st.add_argument("--realm")
     g = sub.add_parser("google")
     g.add_argument("action", choices=["connect"])
     sh = sub.add_parser("sheets")
@@ -88,6 +94,7 @@ def main(argv: list[str] | None = None) -> None:
         services = Services(settings=settings, secrets=store, store=SnapshotStore(storage_root()),
                             http=httpx.Client(timeout=130.0))
         services.install_key()
+        services.runner.start_schedule()
         # Access logs off: OAuth callback query strings carry codes and sealed tokens.
         uvicorn.run(create_app(services), host="127.0.0.1", port=settings.port, access_log=False)
     elif args.cmd == "key":
@@ -124,6 +131,15 @@ def main(argv: list[str] | None = None) -> None:
             sys.exit("--realm and --as-of are required")
         print(json.dumps(_call(_api(settings, store), "POST", f"/api/v1/qbo/{args.realm}/pull/trial-balance",
                                json={"as_of": args.as_of}), indent=2))
+    elif args.cmd == "qbo" and args.action == "sync":
+        if not args.realm:
+            sys.exit("--realm is required")
+        print(json.dumps(_call(_api(settings, store), "POST", f"/api/v1/qbo/{args.realm}/sync",
+                               json={"mode": "full" if args.full else "auto"}), indent=2))
+    elif args.cmd == "sync":
+        path = "/api/v1/sync/status" if args.action == "status" else "/api/v1/sync/log"
+        params = {"realm_id": args.realm} if args.realm else None
+        print(json.dumps(_call(_api(settings, store), "GET", path, params=params), indent=2))
     elif args.cmd == "google":
         reply = _call(_api(settings, store), "POST", "/api/v1/google/connect")
         webbrowser.open(reply["authorize_url"])
