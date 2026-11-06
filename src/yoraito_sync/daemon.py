@@ -1,0 +1,363 @@
+"""The yoraito-sync daemon: a FastAPI app on 127.0.0.1.
+
+Every route except the health probe, the OAuth callbacks and the session
+hand-off needs the per-install key (``X-Yoraito-Key``) or the browser session
+cookie; see :mod:`yoraito_core.localapi`.
+"""
+
+from __future__ import annotations
+
+import html
+import json
+import secrets
+import threading
+import time
+from dataclasses import dataclass, field
+from datetime import date
+from decimal import Decimal
+
+import httpx
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from pydantic import BaseModel
+
+from yoraito_core import installkey
+from yoraito_core.connectors.quickbooks import auth as qbo_auth
+from yoraito_core.connectors.quickbooks.client import QboClient
+from yoraito_core.connectors.quickbooks.pull import pull_trial_balance, tenant_id_for
+from yoraito_core.localapi import LocalGuard
+from yoraito_core.oauth.sealed import new_keypair, open_sealed
+from yoraito_core.oauth.state import PendingLogins, make_state, parse_state, pkce_pair
+from yoraito_core.secretstore import SecretStore
+from yoraito_core.storage import SnapshotStore
+
+from . import APP, __version__, excel, sheets
+from .settings import Settings
+
+BYO_APP_ENTRY = "qbo:byo-app"
+SESSION_PATH = "/session"
+
+
+@dataclass
+class Services:
+    settings: Settings
+    secrets: SecretStore
+    store: SnapshotStore
+    http: httpx.Client
+    pending: PendingLogins = field(default_factory=PendingLogins)
+    session_codes: dict[str, float] = field(default_factory=dict)
+    lock: threading.Lock = field(default_factory=threading.Lock)
+
+    def install_key(self) -> str:
+        return installkey.load_or_create(self.secrets, APP)
+
+    def byo_app(self) -> dict | None:
+        raw = self.secrets.get(BYO_APP_ENTRY)
+        return json.loads(raw) if raw else None
+
+    def exchangers(self) -> dict[str, qbo_auth.TokenExchanger]:
+        out: dict[str, qbo_auth.TokenExchanger] = {}
+        if self.settings.qbo_hosted_exchange_url:
+            out["hosted"] = qbo_auth.HostedExchanger(self.settings.qbo_hosted_exchange_url,
+                                                     self.settings.qbo_hosted_client_id, self.http)
+        app = self.byo_app()
+        if app:
+            out["byo"] = qbo_auth.DirectExchanger(app["client_id"], app["client_secret"], self.http)
+        return out
+
+    def vault(self) -> qbo_auth.TokenVault:
+        return qbo_auth.TokenVault(self.secrets, self.exchangers())
+
+    def google(self) -> sheets.GoogleAuth:
+        if not self.settings.google_client_id:
+            raise HTTPException(409, "google_client_not_configured")
+        return sheets.GoogleAuth(self.settings.google_client_id, self.settings.google_client_secret,
+                                 self.secrets, self.http)
+
+
+def _page(title: str, body: str, status: int = 200) -> HTMLResponse:
+    return HTMLResponse(
+        f"<!doctype html><meta charset=utf-8><title>{html.escape(title)}</title>"
+        f"<body style='font-family:system-ui;max-width:40rem;margin:3rem auto;padding:0 1rem'>"
+        f"<h1 style='font-size:1.3rem'>{html.escape(title)}</h1>{body}</body>",
+        status_code=status,
+    )
+
+
+def _json_rows(table) -> list[dict]:
+    rows = []
+    for r in table.to_pylist():
+        out = {}
+        for k, v in r.items():
+            if isinstance(v, Decimal):
+                out[k] = float(v)
+            elif isinstance(v, date):
+                out[k] = v.isoformat()
+            else:
+                out[k] = v
+        out["net"] = float((r["debit"] or 0) - (r["credit"] or 0))
+        rows.append(out)
+    return rows
+
+
+class ConnectQbo(BaseModel):
+    mode: str = "hosted"
+    environment: str = "production"
+
+
+class PullBody(BaseModel):
+    as_of: date
+    accounting_method: str = "Accrual"
+
+
+class PushBody(BaseModel):
+    spreadsheet_id: str | None = None
+
+
+def create_app(services: Services) -> LocalGuard:
+    s = services
+    port = s.settings.port
+    api = FastAPI(title="yoraito-sync", version=__version__, docs_url=None, redoc_url=None, openapi_url=None)
+
+    # -- status ----------------------------------------------------------------
+
+    @api.get("/api/health")
+    def health():
+        return {"ok": True, "version": __version__}
+
+    @api.get("/api/v1/tenants")
+    def tenants():
+        out = []
+        for tenant in s.store.tenants():
+            latest = s.store.latest(tenant, "trial_balance")
+            out.append({"tenant_id": tenant, "trial_balance": latest.to_dict() if latest else None})
+        return {"tenants": out}
+
+    # -- data for spreadsheets ---------------------------------------------------
+
+    @api.get("/api/v1/tenants/{tenant_id}/trial-balance")
+    def trial_balance(tenant_id: str, snapshot: str | None = None):
+        try:
+            info, table = s.store.read(tenant_id, "trial_balance", snapshot)
+        except (KeyError, ValueError):
+            raise HTTPException(404, "no_trial_balance") from None
+        rows = _json_rows(table)
+        return {
+            "tenant_id": tenant_id,
+            "snapshot_id": info.snapshot_id,
+            "created_at": info.created_at,
+            "as_of": info.params.get("as_of"),
+            "currency": rows[0]["currency"] if rows else None,
+            "rows": rows,
+        }
+
+    @api.get("/api/v1/tenants/{tenant_id}/snapshots")
+    def snapshots(tenant_id: str):
+        try:
+            return {"snapshots": [i.to_dict() for i in s.store.snapshots(tenant_id)]}
+        except ValueError:
+            raise HTTPException(404, "unknown_tenant") from None
+
+    @api.get("/api/v1/tenants/{tenant_id}/trial-balance/diff")
+    def diff(tenant_id: str, from_snapshot: str, to_snapshot: str):
+        try:
+            changes = s.store.diff_trial_balance(tenant_id, from_snapshot, to_snapshot)
+        except (KeyError, ValueError):
+            raise HTTPException(404, "unknown_snapshot") from None
+        return {"changes": [{k: float(v) if isinstance(v, Decimal) else v for k, v in c.items()} for c in changes]}
+
+    @api.get("/api/v1/excel/powerquery")
+    def powerquery(tenant_id: str):
+        try:
+            return {"key_query": excel.key_parameter_m(s.install_key()),
+                    "trial_balance_query": excel.trial_balance_m(tenant_id, port)}
+        except ValueError:
+            raise HTTPException(400, "invalid_tenant") from None
+
+    # -- QuickBooks login ---------------------------------------------------------
+
+    @api.post("/api/v1/qbo/connect")
+    def qbo_connect(body: ConnectQbo):
+        if body.environment not in ("production", "sandbox"):
+            raise HTTPException(400, "bad_environment")
+        if body.mode == "hosted":
+            if not (s.settings.qbo_hosted_exchange_url and s.settings.qbo_hosted_client_id):
+                raise HTTPException(409, "hosted_exchange_not_configured")
+            private, public = new_keypair()
+            nonce = s.pending.start("qbo-hosted", private_key=private, environment=body.environment)
+            state = make_state(nonce, port, public)
+            redirect = qbo_auth.HostedExchanger(s.settings.qbo_hosted_exchange_url,
+                                                s.settings.qbo_hosted_client_id, s.http).redirect_uri
+            return {"authorize_url": qbo_auth.authorize_url(s.settings.qbo_hosted_client_id, redirect, state)}
+        if body.mode == "byo":
+            app = s.byo_app()
+            redirect = s.settings.qbo_byo_redirect_uri
+            if not app or not redirect:
+                raise HTTPException(409, "byo_app_not_configured")
+            nonce = s.pending.start("qbo-byo", environment=body.environment, redirect_uri=redirect)
+            return {"authorize_url": qbo_auth.authorize_url(app["client_id"], redirect, make_state(nonce, port))}
+        raise HTTPException(400, "bad_mode")
+
+    def _connected(tokens: qbo_auth.TokenSet, environment: str, mode: str):
+        vault = s.vault()
+        vault.save(tokens, environment, mode)
+        name = ""
+        try:
+            client = QboClient(tokens.realm_id, vault, s.http, environment=environment)
+            name = client.company_info().get("CompanyName", "")
+            vault.save(tokens, environment, mode, name)
+        except Exception:  # the login worked; the name is only a label
+            pass
+        label = html.escape(name or tokens.realm_id)
+        return _page("QuickBooks connected",
+                     f"<p>{label} is connected to yoraito-sync. You can close this tab.</p>")
+
+    @api.get("/oauth/qbo/callback")
+    def qbo_byo_callback(state: str = "", code: str = "", realmId: str = "", error: str = ""):
+        try:
+            pending = s.pending.finish(parse_state(state).nonce, "qbo-byo")
+        except (KeyError, ValueError):
+            return _page("Login link expired", "<p>Start the connection again from yoraito-sync.</p>", 400)
+        if error or not code or not realmId.isdigit():
+            return _page("QuickBooks login cancelled", "<p>Nothing was connected.</p>", 400)
+        app = s.byo_app()
+        exchanger = qbo_auth.DirectExchanger(app["client_id"], app["client_secret"], s.http)
+        try:
+            tokens = exchanger.exchange_code(code, pending.data["redirect_uri"], realmId)
+        except qbo_auth.QboAuthError:
+            return _page("QuickBooks login failed", "<p>Intuit refused the login. Check the app's keys and redirect URI.</p>", 502)
+        return _connected(tokens, pending.data["environment"], "byo")
+
+    @api.get("/oauth/qbo/hosted")
+    def qbo_hosted_return(state: str = "", sealed: str = "", error: str = ""):
+        try:
+            parsed = parse_state(state)
+            pending = s.pending.finish(parsed.nonce, "qbo-hosted")
+        except (KeyError, ValueError):
+            return _page("Login link expired", "<p>Start the connection again from yoraito-sync.</p>", 400)
+        if error or not sealed:
+            return _page("QuickBooks login cancelled", "<p>Nothing was connected.</p>", 400)
+        try:
+            payload = open_sealed(sealed, pending.data["private_key"], aad=parsed.nonce)
+        except Exception:
+            return _page("QuickBooks login failed", "<p>The login reply could not be read.</p>", 400)
+        realm = str(payload.get("realmId", ""))
+        if not realm.isdigit():
+            return _page("QuickBooks login failed", "<p>No company in the reply.</p>", 400)
+        tokens = qbo_auth.TokenSet.from_intuit(payload, realm, time.time())
+        return _connected(tokens, pending.data["environment"], "hosted")
+
+    @api.post("/api/v1/qbo/{realm_id}/pull/trial-balance")
+    def qbo_pull(realm_id: str, body: PullBody):
+        vault = s.vault()
+        connection = vault.connection(realm_id)
+        if connection is None:
+            raise HTTPException(404, "not_connected")
+        client = QboClient(realm_id, vault, s.http, environment=connection.environment)
+        fy_month = int(client.company_info().get("FiscalYearStartMonth") or 1)
+        info, created = pull_trial_balance(client, s.store, body.as_of, body.accounting_method, fy_month)
+        return {"tenant_id": tenant_id_for(realm_id), "snapshot": info.to_dict(), "created": created}
+
+    # -- Google Sheets ------------------------------------------------------------
+
+    google_redirect = f"http://127.0.0.1:{port}/oauth/google/callback"
+
+    @api.post("/api/v1/google/connect")
+    def google_connect():
+        s.google()
+        verifier, challenge = pkce_pair()
+        nonce = s.pending.start("google", verifier=verifier)
+        return {"authorize_url": sheets.authorize_url(s.settings.google_client_id, google_redirect,
+                                                      make_state(nonce, port), challenge)}
+
+    @api.get("/oauth/google/callback")
+    def google_callback(state: str = "", code: str = "", error: str = ""):
+        try:
+            pending = s.pending.finish(parse_state(state).nonce, "google")
+        except (KeyError, ValueError):
+            return _page("Login link expired", "<p>Start the connection again from yoraito-sync.</p>", 400)
+        if error or not code:
+            return _page("Google login cancelled", "<p>Nothing was connected.</p>", 400)
+        try:
+            s.google().exchange_code(code, pending.data["verifier"], google_redirect)
+        except sheets.GoogleError as exc:
+            return _page("Google login failed", f"<p>{html.escape(str(exc))}</p>", 502)
+        return _page("Google connected", "<p>yoraito-sync can now create and update its own sheets. You can close this tab.</p>")
+
+    @api.post("/api/v1/tenants/{tenant_id}/sheets/push")
+    def sheets_push(tenant_id: str, body: PushBody):
+        try:
+            info, table = s.store.read(tenant_id, "trial_balance")
+        except (KeyError, ValueError):
+            raise HTTPException(404, "no_trial_balance") from None
+        client = sheets.SheetsClient(s.http, s.google().access_token)
+        rows = table.to_pylist()
+        try:
+            return sheets.push_trial_balance(
+                client, rows, tenant_id=tenant_id, snapshot_id=info.snapshot_id,
+                as_of=info.params.get("as_of", ""), currency=rows[0]["currency"] if rows else "",
+                drill_base=s.settings.base_url, spreadsheet_id=body.spreadsheet_id,
+            )
+        except sheets.GoogleError as exc:
+            raise HTTPException(502, str(exc)) from None
+
+    # -- browser pages --------------------------------------------------------------
+
+    @api.post("/api/v1/session-code")
+    def session_code():
+        code = secrets.token_urlsafe(24)
+        with s.lock:
+            now = time.monotonic()
+            for c in [c for c, t in s.session_codes.items() if now - t > 120]:
+                del s.session_codes[c]
+            s.session_codes[code] = now
+        return {"url": f"{s.settings.base_url}{SESSION_PATH}?code={code}"}
+
+    @api.get(SESSION_PATH)
+    def session(code: str = ""):
+        with s.lock:
+            issued = s.session_codes.pop(code, None)
+        if issued is None or time.monotonic() - issued > 120:
+            return _page("Link expired", "<p>Run <code>yoraito-sync open</code> again.</p>", 400)
+        response = RedirectResponse("/", status_code=303)
+        response.set_cookie(installkey.SESSION_COOKIE, installkey.browser_session_token(s.install_key()),
+                            httponly=True, samesite="lax", path="/")
+        return response
+
+    @api.get("/")
+    def home():
+        items = "".join(
+            f"<li>{html.escape(t)}</li>" for t in s.store.tenants()
+        ) or "<li>No data yet.</li>"
+        return _page("yoraito-sync", f"<p>Companies with data:</p><ul>{items}</ul>")
+
+    @api.get("/drill/tb/{tenant_id}/{snapshot_id}/{account_id}")
+    def drill(tenant_id: str, snapshot_id: str, account_id: str):
+        try:
+            info, table = s.store.read(tenant_id, "trial_balance", snapshot_id)
+        except (KeyError, ValueError):
+            return _page("Not found", "<p>That snapshot is not on this computer.</p>", 404)
+        row = next((r for r in table.to_pylist() if r["account_id"] == account_id), None)
+        if row is None:
+            return _page("Not found", "<p>That account is not in this snapshot.</p>", 404)
+        latest = s.store.latest(tenant_id, "trial_balance")
+        cells = [
+            ("Account", f"{row.get('account_code') or ''} {row['account_name']}".strip()),
+            ("Type", row.get("account_type") or ""),
+            ("Debit", f"{row['debit']:,.2f}"),
+            ("Credit", f"{row['credit']:,.2f}"),
+            ("As of", str(row["as_of"])),
+            ("Snapshot", info.snapshot_id + ("" if latest and latest.snapshot_id == info.snapshot_id else " (not the latest)")),
+            ("Pulled", info.created_at),
+            ("Source", row["source_ref"]),
+        ]
+        table_html = "".join(f"<tr><th style='text-align:left;padding-right:1rem'>{html.escape(k)}</th>"
+                             f"<td>{html.escape(v)}</td></tr>" for k, v in cells)
+        return _page(row["account_name"], f"<table>{table_html}</table>")
+
+    @api.exception_handler(qbo_auth.QboAuthError)
+    async def auth_error(request: Request, exc: qbo_auth.QboAuthError):
+        return JSONResponse({"error": "quickbooks_auth", "detail": str(exc)}, status_code=401)
+
+    return LocalGuard(api, port=port, install_key=s.install_key,
+                      open_paths=("/api/health", SESSION_PATH), open_prefixes=("/oauth/",))

@@ -1,0 +1,50 @@
+"""Daemon settings, from ``~/.yoraito/sync/settings.json`` with environment overrides.
+
+Nothing here is secret. Client secrets and tokens live in the keychain.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+from dataclasses import asdict, dataclass, fields
+
+from yoraito_core.paths import app_dir
+
+from . import APP
+
+
+@dataclass
+class Settings:
+    port: int = 8765
+    # QuickBooks, hosted mode: Yoraito's Intuit app (the client id is public).
+    qbo_hosted_exchange_url: str = ""
+    qbo_hosted_client_id: str = ""
+    # QuickBooks, bring-your-own mode: the redirect URI registered in the
+    # user's Intuit app. A relay page for production, or
+    # http://localhost:<port>/oauth/qbo/callback for sandbox.
+    qbo_byo_redirect_uri: str = ""
+    # Google desktop OAuth client. For desktop clients Google treats the
+    # secret as not confidential; it is still sent on the token request.
+    google_client_id: str = ""
+    google_client_secret: str = ""
+
+    @classmethod
+    def load(cls) -> Settings:
+        path = app_dir(APP) / "settings.json"
+        data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+        known = {f.name: f for f in fields(cls)}
+        settings = cls(**{k: v for k, v in data.items() if k in known})
+        for name, field in known.items():
+            env = os.environ.get(f"YORAITO_SYNC_{name.upper()}")
+            if env is not None:
+                setattr(settings, name, int(env) if field.type in (int, "int") else env)
+        return settings
+
+    def save(self) -> None:
+        path = app_dir(APP) / "settings.json"
+        path.write_text(json.dumps(asdict(self), indent=2), encoding="utf-8")
+
+    @property
+    def base_url(self) -> str:
+        return f"http://127.0.0.1:{self.port}"

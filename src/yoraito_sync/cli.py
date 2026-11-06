@@ -1,0 +1,139 @@
+"""Command line for yoraito-sync.
+
+    yoraito-sync serve                      run the daemon on 127.0.0.1
+    yoraito-sync key show | rotate          the per-install key for Excel
+    yoraito-sync demo load [--variant 2]    a demo company, no QuickBooks needed
+    yoraito-sync excel m --tenant demo      Power Query code to paste into Excel
+    yoraito-sync qbo set-app                save your own Intuit app's keys (BYO)
+    yoraito-sync qbo connect [--mode byo]   open the QuickBooks login
+    yoraito-sync google connect             open the Google login (Sheets)
+    yoraito-sync sheets push --tenant demo  write the latest trial balance to a sheet
+    yoraito-sync open                       open the daemon's pages in the browser
+"""
+
+from __future__ import annotations
+
+import argparse
+import getpass
+import json
+import sys
+import webbrowser
+
+import httpx
+
+from yoraito_core import installkey
+from yoraito_core.paths import storage_root
+from yoraito_core.secretstore import KeyringSecretStore, MemorySecretStore, SecretStore
+from yoraito_core.storage import SnapshotStore
+
+from . import APP
+from .settings import Settings
+
+
+def _secrets(args) -> SecretStore:
+    return MemorySecretStore() if getattr(args, "no_keychain", False) else KeyringSecretStore("yoraito")
+
+
+def _api(settings: Settings, store: SecretStore) -> httpx.Client:
+    return httpx.Client(base_url=settings.base_url, timeout=180.0,
+                        headers={installkey.KEY_HEADER: installkey.load_or_create(store, APP)})
+
+
+def _call(client: httpx.Client, method: str, path: str, **kw) -> dict:
+    try:
+        response = client.request(method, path, **kw)
+    except httpx.ConnectError:
+        sys.exit("yoraito-sync is not running. Start it with: yoraito-sync serve")
+    if response.status_code >= 400:
+        sys.exit(f"{response.status_code}: {response.text}")
+    return response.json()
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(prog="yoraito-sync")
+    parser.add_argument("--no-keychain", action="store_true", help="keep secrets in memory only (testing)")
+    sub = parser.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("serve")
+    key = sub.add_parser("key")
+    key.add_argument("action", choices=["show", "rotate"])
+    demo = sub.add_parser("demo")
+    demo.add_argument("action", choices=["load"])
+    demo.add_argument("--variant", type=int, default=1, choices=[1, 2])
+    ex = sub.add_parser("excel")
+    ex.add_argument("action", choices=["m"])
+    ex.add_argument("--tenant", required=True)
+    qbo = sub.add_parser("qbo")
+    qbo.add_argument("action", choices=["set-app", "connect", "pull"])
+    qbo.add_argument("--mode", default="hosted", choices=["hosted", "byo"])
+    qbo.add_argument("--environment", default="production", choices=["production", "sandbox"])
+    qbo.add_argument("--realm")
+    qbo.add_argument("--as-of")
+    g = sub.add_parser("google")
+    g.add_argument("action", choices=["connect"])
+    sh = sub.add_parser("sheets")
+    sh.add_argument("action", choices=["push"])
+    sh.add_argument("--tenant", required=True)
+    sh.add_argument("--spreadsheet-id")
+    sub.add_parser("open")
+    args = parser.parse_args(argv)
+
+    settings = Settings.load()
+    store = _secrets(args)
+
+    if args.cmd == "serve":
+        import uvicorn
+
+        from .daemon import Services, create_app
+
+        services = Services(settings=settings, secrets=store, store=SnapshotStore(storage_root()),
+                            http=httpx.Client(timeout=130.0))
+        services.install_key()
+        # Access logs off: OAuth callback query strings carry codes and sealed tokens.
+        uvicorn.run(create_app(services), host="127.0.0.1", port=settings.port, access_log=False)
+    elif args.cmd == "key":
+        value = installkey.rotate(store, APP) if args.action == "rotate" else installkey.load_or_create(store, APP)
+        print(value)
+    elif args.cmd == "demo":
+        from .demo import load_demo
+
+        info, created = load_demo(SnapshotStore(storage_root()), args.variant)
+        print(json.dumps({"snapshot_id": info.snapshot_id, "created": created, "rows": info.row_count}))
+    elif args.cmd == "excel":
+        from . import excel
+
+        print("// Query 1, named YoraitoKey:")
+        print(excel.key_parameter_m(installkey.load_or_create(store, APP)))
+        print("\n// Query 2, named TrialBalance:")
+        print(excel.trial_balance_m(args.tenant, settings.port))
+    elif args.cmd == "qbo" and args.action == "set-app":
+        client_id = input("Intuit client ID: ").strip()
+        client_secret = getpass.getpass("Intuit client secret (not shown): ").strip()
+        redirect = input(f"Redirect URI registered in the app [{settings.qbo_byo_redirect_uri or 'none'}]: ").strip()
+        store.set("qbo:byo-app", json.dumps({"client_id": client_id, "client_secret": client_secret}))
+        if redirect:
+            settings.qbo_byo_redirect_uri = redirect
+            settings.save()
+        print("Saved to the keychain.")
+    elif args.cmd == "qbo" and args.action == "connect":
+        reply = _call(_api(settings, store), "POST", "/api/v1/qbo/connect",
+                      json={"mode": args.mode, "environment": args.environment})
+        webbrowser.open(reply["authorize_url"])
+        print("Finish the login in your browser.")
+    elif args.cmd == "qbo" and args.action == "pull":
+        if not (args.realm and args.as_of):
+            sys.exit("--realm and --as-of are required")
+        print(json.dumps(_call(_api(settings, store), "POST", f"/api/v1/qbo/{args.realm}/pull/trial-balance",
+                               json={"as_of": args.as_of}), indent=2))
+    elif args.cmd == "google":
+        reply = _call(_api(settings, store), "POST", "/api/v1/google/connect")
+        webbrowser.open(reply["authorize_url"])
+        print("Finish the login in your browser.")
+    elif args.cmd == "sheets":
+        print(json.dumps(_call(_api(settings, store), "POST", f"/api/v1/tenants/{args.tenant}/sheets/push",
+                               json={"spreadsheet_id": args.spreadsheet_id}), indent=2))
+    elif args.cmd == "open":
+        webbrowser.open(_call(_api(settings, store), "POST", "/api/v1/session-code")["url"])
+
+
+if __name__ == "__main__":
+    main()
