@@ -4,6 +4,9 @@
     yoraito-sync key show | rotate          the per-install key for Excel
     yoraito-sync demo load [--variant 2]    a demo company, no QuickBooks needed
     yoraito-sync excel m --tenant demo      Power Query code to paste into Excel
+    yoraito-sync excel template --tenant demo --out Book.xlsx [--template pnl-monthly ...]
+                                            build a template workbook with Excel (Windows)
+    yoraito-sync excel templates            list the templates
     yoraito-sync qbo set-app                save your own Intuit app's keys (BYO)
     yoraito-sync qbo connect [--mode byo]   open the QuickBooks login
     yoraito-sync qbo sync --realm ID [--full]   sync one company now
@@ -20,6 +23,7 @@ import getpass
 import json
 import sys
 import webbrowser
+from pathlib import Path
 
 import httpx
 
@@ -62,8 +66,10 @@ def main(argv: list[str] | None = None) -> None:
     demo.add_argument("action", choices=["load"])
     demo.add_argument("--variant", type=int, default=1, choices=[1, 2])
     ex = sub.add_parser("excel")
-    ex.add_argument("action", choices=["m"])
-    ex.add_argument("--tenant", required=True)
+    ex.add_argument("action", choices=["m", "template", "templates"])
+    ex.add_argument("--tenant")
+    ex.add_argument("--template", action="append", help="template id; repeat for several (default: first batch)")
+    ex.add_argument("--out", help="template: the .xlsx file to write")
     qbo = sub.add_parser("qbo")
     qbo.add_argument("action", choices=["set-app", "connect", "pull", "sync"])
     qbo.add_argument("--mode", default="hosted", choices=["hosted", "byo"])
@@ -106,12 +112,30 @@ def main(argv: list[str] | None = None) -> None:
         info, created = load_demo(SnapshotStore(storage_root()), args.variant)
         print(json.dumps({"snapshot_id": info.snapshot_id, "created": created, "rows": info.row_count}))
     elif args.cmd == "excel":
-        from . import excel
+        from . import excel, templates
 
-        print("// Query 1, named YoraitoKey:")
-        print(excel.key_parameter_m(installkey.load_or_create(store, APP)))
-        print("\n// Query 2, named TrialBalance:")
-        print(excel.trial_balance_m(args.tenant, settings.port))
+        if args.action == "templates":
+            for t in templates.TEMPLATES.values():
+                print(f"{t.id:<15} {t.title}: {t.description}")
+            return
+        if not args.tenant:
+            sys.exit("--tenant is required")
+        if args.action == "m":
+            print("// Query 1, named YoraitoKey:")
+            print(excel.key_parameter_m(installkey.load_or_create(store, APP)))
+            print("\n// Query 2, named TrialBalance:")
+            print(excel.trial_balance_m(args.tenant, settings.port))
+            return
+        if not args.out:
+            sys.exit("--out is required, for example --out Yoraito-Reports.xlsx")
+        try:
+            spec = templates.workbook_spec(args.template or templates.FIRST_BATCH, args.tenant, settings.port)
+            result = excel.build_workbook(spec, Path(args.out), installkey.load_or_create(store, APP))
+        except (ValueError, excel.BuildError) as exc:
+            sys.exit(str(exc))
+        for sheet in result["sheets"]:
+            print(f"{sheet['name']}: {sheet['rows']} rows")
+        print(f"Saved {result['out']}")
     elif args.cmd == "qbo" and args.action == "set-app":
         client_id = input("Intuit client ID: ").strip()
         client_secret = getpass.getpass("Intuit client secret (not shown): ").strip()

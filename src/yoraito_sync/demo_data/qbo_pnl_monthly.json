@@ -1,0 +1,646 @@
+{
+ "Header": {
+  "ReportName": "ProfitAndLoss",
+  "StartPeriod": "2026-01-01",
+  "EndPeriod": "2026-10-31",
+  "Currency": "USD",
+  "Option": [
+   {
+    "Name": "NoReportData",
+    "Value": "false"
+   }
+  ],
+  "ReportBasis": "Accrual"
+ },
+ "Columns": {
+  "Column": [
+   {
+    "ColTitle": "",
+    "ColType": "Account",
+    "MetaData": [
+     {
+      "Name": "ColKey",
+      "Value": "account"
+     }
+    ]
+   },
+   {
+    "ColTitle": "Jan 2026",
+    "ColType": "Money",
+    "MetaData": [
+     {
+      "Name": "StartDate",
+      "Value": "2026-01-01"
+     },
+     {
+      "Name": "EndDate",
+      "Value": "2026-01-31"
+     },
+     {
+      "Name": "ColKey",
+      "Value": "Jan 2026"
+     }
+    ]
+   },
+   {
+    "ColTitle": "Feb 2026",
+    "ColType": "Money",
+    "MetaData": [
+     {
+      "Name": "StartDate",
+      "Value": "2026-02-01"
+     },
+     {
+      "Name": "EndDate",
+      "Value": "2026-02-28"
+     },
+     {
+      "Name": "ColKey",
+      "Value": "Feb 2026"
+     }
+    ]
+   },
+   {
+    "ColTitle": "Mar 2026",
+    "ColType": "Money",
+    "MetaData": [
+     {
+      "Name": "StartDate",
+      "Value": "2026-03-01"
+     },
+     {
+      "Name": "EndDate",
+      "Value": "2026-03-31"
+     },
+     {
+      "Name": "ColKey",
+      "Value": "Mar 2026"
+     }
+    ]
+   },
+   {
+    "ColTitle": "Apr 2026",
+    "ColType": "Money",
+    "MetaData": [
+     {
+      "Name": "StartDate",
+      "Value": "2026-04-01"
+     },
+     {
+      "Name": "EndDate",
+      "Value": "2026-04-30"
+     },
+     {
+      "Name": "ColKey",
+      "Value": "Apr 2026"
+     }
+    ]
+   },
+   {
+    "ColTitle": "May 2026",
+    "ColType": "Money",
+    "MetaData": [
+     {
+      "Name": "StartDate",
+      "Value": "2026-05-01"
+     },
+     {
+      "Name": "EndDate",
+      "Value": "2026-05-31"
+     },
+     {
+      "Name": "ColKey",
+      "Value": "May 2026"
+     }
+    ]
+   },
+   {
+    "ColTitle": "Jun 2026",
+    "ColType": "Money",
+    "MetaData": [
+     {
+      "Name": "StartDate",
+      "Value": "2026-06-01"
+     },
+     {
+      "Name": "EndDate",
+      "Value": "2026-06-30"
+     },
+     {
+      "Name": "ColKey",
+      "Value": "Jun 2026"
+     }
+    ]
+   },
+   {
+    "ColTitle": "Jul 2026",
+    "ColType": "Money",
+    "MetaData": [
+     {
+      "Name": "StartDate",
+      "Value": "2026-07-01"
+     },
+     {
+      "Name": "EndDate",
+      "Value": "2026-07-31"
+     },
+     {
+      "Name": "ColKey",
+      "Value": "Jul 2026"
+     }
+    ]
+   },
+   {
+    "ColTitle": "Aug 2026",
+    "ColType": "Money",
+    "MetaData": [
+     {
+      "Name": "StartDate",
+      "Value": "2026-08-01"
+     },
+     {
+      "Name": "EndDate",
+      "Value": "2026-08-31"
+     },
+     {
+      "Name": "ColKey",
+      "Value": "Aug 2026"
+     }
+    ]
+   },
+   {
+    "ColTitle": "Sep 2026",
+    "ColType": "Money",
+    "MetaData": [
+     {
+      "Name": "StartDate",
+      "Value": "2026-09-01"
+     },
+     {
+      "Name": "EndDate",
+      "Value": "2026-09-30"
+     },
+     {
+      "Name": "ColKey",
+      "Value": "Sep 2026"
+     }
+    ]
+   },
+   {
+    "ColTitle": "Oct 2026",
+    "ColType": "Money",
+    "MetaData": [
+     {
+      "Name": "StartDate",
+      "Value": "2026-10-01"
+     },
+     {
+      "Name": "EndDate",
+      "Value": "2026-10-31"
+     },
+     {
+      "Name": "ColKey",
+      "Value": "Oct 2026"
+     }
+    ]
+   },
+   {
+    "ColTitle": "Total",
+    "ColType": "Money",
+    "MetaData": [
+     {
+      "Name": "ColKey",
+      "Value": "total"
+     }
+    ]
+   }
+  ]
+ },
+ "Rows": {
+  "Row": [
+   {
+    "type": "Section",
+    "group": "Income",
+    "Header": {
+     "ColData": [
+      {
+       "value": "Income"
+      }
+     ]
+    },
+    "Rows": {
+     "Row": [
+      {
+       "type": "Data",
+       "ColData": [
+        {
+         "value": "Services",
+         "id": "1"
+        },
+        {
+         "value": "6000.00"
+        },
+        {
+         "value": "6000.00"
+        },
+        {
+         "value": "6000.00"
+        },
+        {
+         "value": "6000.00"
+        },
+        {
+         "value": "6000.00"
+        },
+        {
+         "value": "6000.00"
+        },
+        {
+         "value": "6000.00"
+        },
+        {
+         "value": "6000.00"
+        },
+        {
+         "value": "6000.00"
+        },
+        {
+         "value": "7230.15"
+        },
+        {
+         "value": "61230.15"
+        }
+       ]
+      }
+     ]
+    },
+    "Summary": {
+     "ColData": [
+      {
+       "value": "Total Income"
+      },
+      {
+       "value": "6000.00"
+      },
+      {
+       "value": "6000.00"
+      },
+      {
+       "value": "6000.00"
+      },
+      {
+       "value": "6000.00"
+      },
+      {
+       "value": "6000.00"
+      },
+      {
+       "value": "6000.00"
+      },
+      {
+       "value": "6000.00"
+      },
+      {
+       "value": "6000.00"
+      },
+      {
+       "value": "6000.00"
+      },
+      {
+       "value": "7230.15"
+      },
+      {
+       "value": "61230.15"
+      }
+     ]
+    }
+   },
+   {
+    "type": "Section",
+    "group": "GrossProfit",
+    "Summary": {
+     "ColData": [
+      {
+       "value": "Gross Profit"
+      },
+      {
+       "value": "6000.00"
+      },
+      {
+       "value": "6000.00"
+      },
+      {
+       "value": "6000.00"
+      },
+      {
+       "value": "6000.00"
+      },
+      {
+       "value": "6000.00"
+      },
+      {
+       "value": "6000.00"
+      },
+      {
+       "value": "6000.00"
+      },
+      {
+       "value": "6000.00"
+      },
+      {
+       "value": "6000.00"
+      },
+      {
+       "value": "7230.15"
+      },
+      {
+       "value": "61230.15"
+      }
+     ]
+    }
+   },
+   {
+    "type": "Section",
+    "group": "Expenses",
+    "Header": {
+     "ColData": [
+      {
+       "value": "Expenses"
+      }
+     ]
+    },
+    "Rows": {
+     "Row": [
+      {
+       "type": "Data",
+       "ColData": [
+        {
+         "value": "Rent or Lease",
+         "id": "7"
+        },
+        {
+         "value": "2400.00"
+        },
+        {
+         "value": "2400.00"
+        },
+        {
+         "value": "2400.00"
+        },
+        {
+         "value": "2400.00"
+        },
+        {
+         "value": "2400.00"
+        },
+        {
+         "value": "2400.00"
+        },
+        {
+         "value": "2400.00"
+        },
+        {
+         "value": "2400.00"
+        },
+        {
+         "value": "2400.00"
+        },
+        {
+         "value": "2400.00"
+        },
+        {
+         "value": "24000.00"
+        }
+       ]
+      },
+      {
+       "type": "Section",
+       "Header": {
+        "ColData": [
+         {
+          "value": "Travel",
+          "id": "12"
+         }
+        ]
+       },
+       "Rows": {
+        "Row": [
+         {
+          "type": "Data",
+          "ColData": [
+           {
+            "value": "Meals and Entertainment",
+            "id": "13"
+           },
+           {
+            "value": "100.00"
+           },
+           {
+            "value": "100.00"
+           },
+           {
+            "value": "100.00"
+           },
+           {
+            "value": "100.00"
+           },
+           {
+            "value": "100.00"
+           },
+           {
+            "value": "100.00"
+           },
+           {
+            "value": "100.00"
+           },
+           {
+            "value": "100.00"
+           },
+           {
+            "value": "100.00"
+           },
+           {
+            "value": "100.00"
+           },
+           {
+            "value": "1000.00"
+           }
+          ]
+         }
+        ]
+       },
+       "Summary": {
+        "ColData": [
+         {
+          "value": "Total Travel"
+         },
+         {
+          "value": "100.00"
+         },
+         {
+          "value": "100.00"
+         },
+         {
+          "value": "100.00"
+         },
+         {
+          "value": "100.00"
+         },
+         {
+          "value": "100.00"
+         },
+         {
+          "value": "100.00"
+         },
+         {
+          "value": "100.00"
+         },
+         {
+          "value": "100.00"
+         },
+         {
+          "value": "100.00"
+         },
+         {
+          "value": "100.00"
+         },
+         {
+          "value": "1000.00"
+         }
+        ]
+       }
+      }
+     ]
+    },
+    "Summary": {
+     "ColData": [
+      {
+       "value": "Total Expenses"
+      },
+      {
+       "value": "2500.00"
+      },
+      {
+       "value": "2500.00"
+      },
+      {
+       "value": "2500.00"
+      },
+      {
+       "value": "2500.00"
+      },
+      {
+       "value": "2500.00"
+      },
+      {
+       "value": "2500.00"
+      },
+      {
+       "value": "2500.00"
+      },
+      {
+       "value": "2500.00"
+      },
+      {
+       "value": "2500.00"
+      },
+      {
+       "value": "2500.00"
+      },
+      {
+       "value": "25000.00"
+      }
+     ]
+    }
+   },
+   {
+    "type": "Section",
+    "group": "NetOperatingIncome",
+    "Summary": {
+     "ColData": [
+      {
+       "value": "Net Operating Income"
+      },
+      {
+       "value": "3500.00"
+      },
+      {
+       "value": "3500.00"
+      },
+      {
+       "value": "3500.00"
+      },
+      {
+       "value": "3500.00"
+      },
+      {
+       "value": "3500.00"
+      },
+      {
+       "value": "3500.00"
+      },
+      {
+       "value": "3500.00"
+      },
+      {
+       "value": "3500.00"
+      },
+      {
+       "value": "3500.00"
+      },
+      {
+       "value": "4730.15"
+      },
+      {
+       "value": "36230.15"
+      }
+     ]
+    }
+   },
+   {
+    "type": "Section",
+    "group": "NetIncome",
+    "Summary": {
+     "ColData": [
+      {
+       "value": "Net Income"
+      },
+      {
+       "value": "3500.00"
+      },
+      {
+       "value": "3500.00"
+      },
+      {
+       "value": "3500.00"
+      },
+      {
+       "value": "3500.00"
+      },
+      {
+       "value": "3500.00"
+      },
+      {
+       "value": "3500.00"
+      },
+      {
+       "value": "3500.00"
+      },
+      {
+       "value": "3500.00"
+      },
+      {
+       "value": "3500.00"
+      },
+      {
+       "value": "4730.15"
+      },
+      {
+       "value": "36230.15"
+      }
+     ]
+    }
+   }
+  ]
+ }
+}

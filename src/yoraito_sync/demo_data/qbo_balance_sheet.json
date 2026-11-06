@@ -1,0 +1,327 @@
+{
+ "Header": {
+  "ReportName": "BalanceSheet",
+  "StartPeriod": "2026-09-01",
+  "EndPeriod": "2026-10-31",
+  "Currency": "USD",
+  "Option": [
+   {
+    "Name": "NoReportData",
+    "Value": "false"
+   }
+  ],
+  "ReportBasis": "Accrual"
+ },
+ "Columns": {
+  "Column": [
+   {
+    "ColTitle": "",
+    "ColType": "Account",
+    "MetaData": [
+     {
+      "Name": "ColKey",
+      "Value": "account"
+     }
+    ]
+   },
+   {
+    "ColTitle": "Sep 2026",
+    "ColType": "Money",
+    "MetaData": [
+     {
+      "Name": "StartDate",
+      "Value": "2026-09-01"
+     },
+     {
+      "Name": "EndDate",
+      "Value": "2026-09-30"
+     },
+     {
+      "Name": "ColKey",
+      "Value": "Sep 2026"
+     }
+    ]
+   },
+   {
+    "ColTitle": "Oct 2026",
+    "ColType": "Money",
+    "MetaData": [
+     {
+      "Name": "StartDate",
+      "Value": "2026-10-01"
+     },
+     {
+      "Name": "EndDate",
+      "Value": "2026-10-31"
+     },
+     {
+      "Name": "ColKey",
+      "Value": "Oct 2026"
+     }
+    ]
+   }
+  ]
+ },
+ "Rows": {
+  "Row": [
+   {
+    "type": "Section",
+    "group": "TotalAssets",
+    "Header": {
+     "ColData": [
+      {
+       "value": "ASSETS"
+      }
+     ]
+    },
+    "Rows": {
+     "Row": [
+      {
+       "type": "Section",
+       "group": "CurrentAssets",
+       "Header": {
+        "ColData": [
+         {
+          "value": "Current Assets"
+         }
+        ]
+       },
+       "Rows": {
+        "Row": [
+         {
+          "type": "Data",
+          "ColData": [
+           {
+            "value": "Checking",
+            "id": "35"
+           },
+           {
+            "value": "43500.00"
+           },
+           {
+            "value": "48150.25"
+           }
+          ]
+         },
+         {
+          "type": "Data",
+          "ColData": [
+           {
+            "value": "Accounts Receivable (A/R)",
+            "id": "84"
+           },
+           {
+            "value": "11000.00"
+           },
+           {
+            "value": "12400.00"
+           }
+          ]
+         }
+        ]
+       },
+       "Summary": {
+        "ColData": [
+         {
+          "value": "Total Current Assets"
+         },
+         {
+          "value": "54500.00"
+         },
+         {
+          "value": "60550.25"
+         }
+        ]
+       }
+      },
+      {
+       "type": "Section",
+       "group": "FixedAssets",
+       "Header": {
+        "ColData": [
+         {
+          "value": "Fixed Assets"
+         }
+        ]
+       },
+       "Rows": {
+        "Row": [
+         {
+          "type": "Data",
+          "ColData": [
+           {
+            "value": "Old Equipment",
+            "id": "90"
+           },
+           {
+            "value": "12000.00"
+           },
+           {
+            "value": "12000.00"
+           }
+          ]
+         }
+        ]
+       },
+       "Summary": {
+        "ColData": [
+         {
+          "value": "Total Fixed Assets"
+         },
+         {
+          "value": "12000.00"
+         },
+         {
+          "value": "12000.00"
+         }
+        ]
+       }
+      }
+     ]
+    },
+    "Summary": {
+     "ColData": [
+      {
+       "value": "TOTAL ASSETS"
+      },
+      {
+       "value": "66500.00"
+      },
+      {
+       "value": "72550.25"
+      }
+     ]
+    }
+   },
+   {
+    "type": "Section",
+    "group": "TotalLiabilitiesAndEquity",
+    "Header": {
+     "ColData": [
+      {
+       "value": "LIABILITIES AND EQUITY"
+      }
+     ]
+    },
+    "Rows": {
+     "Row": [
+      {
+       "type": "Section",
+       "group": "Liabilities",
+       "Header": {
+        "ColData": [
+         {
+          "value": "Liabilities"
+         }
+        ]
+       },
+       "Rows": {
+        "Row": [
+         {
+          "type": "Data",
+          "ColData": [
+           {
+            "value": "Accounts Payable (A/P)",
+            "id": "33"
+           },
+           {
+            "value": "5000.00"
+           },
+           {
+            "value": "6320.10"
+           }
+          ]
+         }
+        ]
+       },
+       "Summary": {
+        "ColData": [
+         {
+          "value": "Total Liabilities"
+         },
+         {
+          "value": "5000.00"
+         },
+         {
+          "value": "6320.10"
+         }
+        ]
+       }
+      },
+      {
+       "type": "Section",
+       "group": "Equity",
+       "Header": {
+        "ColData": [
+         {
+          "value": "Equity"
+         }
+        ]
+       },
+       "Rows": {
+        "Row": [
+         {
+          "type": "Data",
+          "ColData": [
+           {
+            "value": "Owner's Equity",
+            "id": "61"
+           },
+           {
+            "value": "30000.00"
+           },
+           {
+            "value": "30000.00"
+           }
+          ]
+         },
+         {
+          "type": "Data",
+          "ColData": [
+           {
+            "value": "Net Income",
+            "id": ""
+           },
+           {
+            "value": "31500.00"
+           },
+           {
+            "value": "36230.15"
+           }
+          ]
+         }
+        ]
+       },
+       "Summary": {
+        "ColData": [
+         {
+          "value": "Total Equity"
+         },
+         {
+          "value": "61500.00"
+         },
+         {
+          "value": "66230.15"
+         }
+        ]
+       }
+      }
+     ]
+    },
+    "Summary": {
+     "ColData": [
+      {
+       "value": "TOTAL LIABILITIES AND EQUITY"
+      },
+      {
+       "value": "66500.00"
+      },
+      {
+       "value": "72550.25"
+      }
+     ]
+    }
+   }
+  ]
+ }
+}

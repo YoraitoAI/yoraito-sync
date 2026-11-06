@@ -1,0 +1,74 @@
+"""Spreadsheet templates: ready-made report sheets that refresh from yoraito-sync.
+
+Each template is one sheet holding one Power Query table in the report's own
+layout. Every row has a ``Key`` (the QuickBooks account, customer or vendor
+id), so formulas elsewhere in a workbook can look values up by key and keep
+working when a refresh adds or removes rows.
+
+First batch: trial balance, P&L by month, balance sheet, AR aging, AP aging.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from . import excel
+
+
+@dataclass(frozen=True)
+class Template:
+    id: str
+    title: str
+    sheet: str
+    query: str
+    report: str | None  # stored QuickBooks report; None for the trial balance
+    description: str
+
+
+TEMPLATES: dict[str, Template] = {
+    t.id: t
+    for t in [
+        Template("trial-balance", "Trial balance", "Trial Balance", "TrialBalance", None,
+                 "Every account's debit and credit at the last sync's as-of date."),
+        Template("pnl-monthly", "Profit and loss by month", "P&L by Month", "ProfitAndLossByMonth", "ProfitAndLoss",
+                 "Income and expenses by month with a total column, in QuickBooks' layout."),
+        Template("balance-sheet", "Balance sheet", "Balance Sheet", "BalanceSheetByMonth", "BalanceSheet",
+                 "Assets, liabilities and equity at each month end."),
+        Template("ar-aging", "Accounts receivable aging", "AR Aging", "ARAging", "AgedReceivables",
+                 "What each customer owes, by age: current, 1-30, 31-60, 61-90, over 90 days."),
+        Template("ap-aging", "Accounts payable aging", "AP Aging", "APAging", "AgedPayables",
+                 "What is owed to each vendor, by age."),
+    ]
+}
+
+FIRST_BATCH = ["trial-balance", "pnl-monthly", "balance-sheet", "ar-aging", "ap-aging"]
+
+
+def workbook_spec(template_ids: list[str], tenant_id: str, port: int = 8765) -> dict:
+    """What the builder needs, without the key (that travels separately)."""
+    unknown = [t for t in template_ids if t not in TEMPLATES]
+    if unknown:
+        raise ValueError(f"unknown template(s): {', '.join(unknown)}; choose from {', '.join(TEMPLATES)}")
+    if not template_ids:
+        raise ValueError("choose at least one template")
+    queries = [{"name": "YoraitoTenant", "formula": excel.tenant_parameter_m(tenant_id)}]
+    sheets = []
+    for template_id in dict.fromkeys(template_ids):
+        t = TEMPLATES[template_id]
+        if t.report:
+            formula = excel.report_m(t.report, port)
+            hide, kind = ["Section", "Kind"], "Kind"
+        else:
+            formula = excel.trial_balance_m(port=port, tenant_query="YoraitoTenant", display_names=True)
+            hide, kind = ["Source"], None
+        queries.append({"name": t.query, "formula": formula})
+        sheets.append({
+            "name": t.sheet,
+            "title": t.title,
+            "subtitle": f"{t.description} Data > Refresh All updates it from yoraito-sync.",
+            "query": t.query,
+            "table": t.query,
+            "hide": hide,
+            "kind_column": kind,
+        })
+    return {"tenant_id": tenant_id, "port": port, "queries": queries, "sheets": sheets}
