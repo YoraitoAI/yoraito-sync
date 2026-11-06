@@ -1,7 +1,7 @@
 # Spike: QuickBooks login, Excel refresh, Google Sheets push
 
 **Date:** 6 November 2026
-**Branch:** `spike/connect-refresh-push` (this repo) and `feat/core-skeleton` (yoraito-core)
+**Code:** this branch, and the shared code in [YoraitoAI/yoraito-core#1](https://github.com/YoraitoAI/yoraito-core/pull/1)
 **Decisions it builds on:** build sync to full scope with shared code; QuickBooks first; keep both login options (hosted and bring-your-own); Excel through Power Query; find another way for Google Sheets.
 
 ## Results
@@ -86,7 +86,7 @@ Before launch:
 
 ## 4. Shared code: yoraito-core
 
-`yoraito-core` (separate repo, branch `feat/core-skeleton`) holds what every Yoraito tool needs. Sync, billing and cre all need it.
+`yoraito-core` ([YoraitoAI/yoraito-core#1](https://github.com/YoraitoAI/yoraito-core/pull/1)) holds what every Yoraito tool needs. Sync, billing and cre all need it.
 
 | Module | What it does |
 |---|---|
@@ -134,7 +134,6 @@ Two consequences for the design:
 
 ## 8. Needed to finish
 
-- **yoraito-core:** one commit on `main` (an "Add a README" click is enough). GitHub cannot fork an empty repo, so the core branch is waiting locally.
 - **Intuit:** a developer account with a sandbox app and keys for live tests, and a decision on where the hosted exchange runs (domain and host).
 - **Google:** a Cloud project with an OAuth client of type "Desktop app" and the Sheets API turned on.
 
