@@ -758,7 +758,7 @@ wheels = [
 [[package]]
 name = "yoraito-core"
 version = "0.1.0.dev0"
-source = { editable = "../yoraito-core" }
+source = { git = "https://github.com/YoraitoAI/yoraito-core?branch=main#3a8b85d054ea0074865fb046c2c17aa8d51882bf" }
 dependencies = [
     { name = "cryptography" },
     { name = "duckdb" },
@@ -767,21 +767,6 @@ dependencies = [
     { name = "pyarrow" },
     { name = "starlette" },
 ]
-
-[package.metadata]
-requires-dist = [
-    { name = "cryptography", specifier = ">=42" },
-    { name = "duckdb", specifier = ">=1.1" },
-    { name = "httpx", specifier = ">=0.27" },
-    { name = "keyring", specifier = ">=25" },
-    { name = "pyarrow", specifier = ">=16" },
-    { name = "starlette", specifier = ">=0.37" },
-    { name = "uvicorn", marker = "extra == 'exchange'", specifier = ">=0.30" },
-]
-provides-extras = ["exchange"]
-
-[package.metadata.requires-dev]
-dev = [{ name = "pytest", specifier = ">=8" }]
 
 [[package]]
 name = "yoraito-sync"
@@ -802,7 +787,7 @@ dev = [
 requires-dist = [
     { name = "fastapi", specifier = ">=0.115" },
     { name = "uvicorn", specifier = ">=0.30" },
-    { name = "yoraito-core", editable = "../yoraito-core" },
+    { name = "yoraito-core", git = "https://github.com/YoraitoAI/yoraito-core?branch=main" },
 ]
 
 [package.metadata.requires-dev]

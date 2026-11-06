@@ -18,8 +18,11 @@ yoraito-sync = "yoraito_sync.cli:main"
 dev = ["pytest>=8"]
 
 [tool.uv.sources]
-# Until yoraito-core is published, develop against a sibling checkout.
-yoraito-core = { path = "../yoraito-core", editable = true }
+# yoraito-core from GitHub; uv.lock pins the exact commit.
+# Move to a newer core: uv lock --upgrade-package yoraito-core
+# Test against a local core checkout without changing this file:
+#   uv run --with-editable ../yoraito-core pytest tests/test_daemon.py
+yoraito-core = { git = "https://github.com/YoraitoAI/yoraito-core", branch = "main" }
 
 [build-system]
 requires = ["hatchling>=1.24"]

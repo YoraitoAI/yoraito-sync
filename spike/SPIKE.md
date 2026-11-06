@@ -150,6 +150,8 @@ Two consequences for the design:
 
 ## Run it
 
+`uv sync` installs yoraito-core from GitHub. While the repos are private, git on your machine needs access to YoraitoAI (for example `gh auth setup-git`).
+
 ```bash
 cd yoraito-sync
 uv sync
