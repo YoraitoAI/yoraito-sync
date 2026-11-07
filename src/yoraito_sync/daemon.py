@@ -33,7 +33,7 @@ from yoraito_core.ratelimit import RateLimiter
 from yoraito_core.secretstore import SecretStore
 from yoraito_core.storage import SnapshotStore
 
-from . import APP, __version__, excel, sheets
+from . import APP, __version__, excel, report_tables, sheets, templates
 from .settings import Settings
 from .sync_loop import ConnectionRegistry, SyncLog, SyncRunner, SyncStateStore
 
@@ -188,9 +188,9 @@ def create_app(services: Services) -> LocalGuard:
         }
 
     @api.get("/api/v1/tenants/{tenant_id}/snapshots")
-    def snapshots(tenant_id: str):
+    def snapshots(tenant_id: str, dataset: str | None = None):
         try:
-            return {"snapshots": [i.to_dict() for i in s.store.snapshots(tenant_id)]}
+            return {"snapshots": [i.to_dict() for i in s.store.snapshots(tenant_id, dataset)]}
         except ValueError:
             raise HTTPException(404, "unknown_tenant") from None
 
@@ -201,6 +201,30 @@ def create_app(services: Services) -> LocalGuard:
         except (KeyError, ValueError):
             raise HTTPException(404, "unknown_snapshot") from None
         return {"changes": [{k: float(v) if isinstance(v, Decimal) else v for k, v in c.items()} for c in changes]}
+
+    @api.get("/api/v1/tenants/{tenant_id}/reports")
+    def reports(tenant_id: str):
+        try:
+            runs = report_tables.report_partitions(s.store, tenant_id)
+        except ValueError:
+            raise HTTPException(404, "unknown_tenant") from None
+        return {"reports": [{"report": i.params.get("report"), "report_key": i.partition, "snapshot_id": i.snapshot_id,
+                             "created_at": i.created_at, "params": i.params} for i in runs]}
+
+    @api.get("/api/v1/tenants/{tenant_id}/reports/{report_name}/table")
+    def report_table(tenant_id: str, report_name: str):
+        try:
+            table = report_tables.report_table(s.store, tenant_id, report_name)
+        except (KeyError, ValueError):
+            table = None
+        if table is None:
+            raise HTTPException(404, "no_report")
+        return table
+
+    @api.get("/api/v1/excel/templates")
+    def excel_templates():
+        return {"templates": [{"id": t.id, "title": t.title, "sheet": t.sheet, "description": t.description,
+                               "first_batch": t.id in templates.FIRST_BATCH} for t in templates.TEMPLATES.values()]}
 
     @api.get("/api/v1/excel/powerquery")
     def powerquery(tenant_id: str):

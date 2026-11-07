@@ -1,0 +1,176 @@
+{
+ "Header": {
+  "ReportName": "AgedPayables",
+  "StartPeriod": "",
+  "EndPeriod": "2026-10-31",
+  "Currency": "USD",
+  "Option": [
+   {
+    "Name": "NoReportData",
+    "Value": "false"
+   }
+  ],
+  "Time": "2026-11-01T09:00:00-07:00"
+ },
+ "Columns": {
+  "Column": [
+   {
+    "ColTitle": "",
+    "ColType": "Vendor",
+    "MetaData": [
+     {
+      "Name": "ColKey",
+      "Value": "name"
+     }
+    ]
+   },
+   {
+    "ColTitle": "Current",
+    "ColType": "Money",
+    "MetaData": [
+     {
+      "Name": "ColKey",
+      "Value": "current"
+     }
+    ]
+   },
+   {
+    "ColTitle": "1 - 30",
+    "ColType": "Money",
+    "MetaData": [
+     {
+      "Name": "ColKey",
+      "Value": "1-30"
+     }
+    ]
+   },
+   {
+    "ColTitle": "31 - 60",
+    "ColType": "Money",
+    "MetaData": [
+     {
+      "Name": "ColKey",
+      "Value": "31-60"
+     }
+    ]
+   },
+   {
+    "ColTitle": "61 - 90",
+    "ColType": "Money",
+    "MetaData": [
+     {
+      "Name": "ColKey",
+      "Value": "61-90"
+     }
+    ]
+   },
+   {
+    "ColTitle": "91 and over",
+    "ColType": "Money",
+    "MetaData": [
+     {
+      "Name": "ColKey",
+      "Value": "91andover"
+     }
+    ]
+   },
+   {
+    "ColTitle": "Total",
+    "ColType": "Money",
+    "MetaData": [
+     {
+      "Name": "ColKey",
+      "Value": "total"
+     }
+    ]
+   }
+  ]
+ },
+ "Rows": {
+  "Row": [
+   {
+    "type": "Data",
+    "ColData": [
+     {
+      "value": "Landlord LLC",
+      "id": "61"
+     },
+     {
+      "value": "2400.00"
+     },
+     {
+      "value": ""
+     },
+     {
+      "value": ""
+     },
+     {
+      "value": ""
+     },
+     {
+      "value": ""
+     },
+     {
+      "value": "2400.00"
+     }
+    ]
+   },
+   {
+    "type": "Data",
+    "ColData": [
+     {
+      "value": "Office Depot",
+      "id": "62"
+     },
+     {
+      "value": ""
+     },
+     {
+      "value": "3920.10"
+     },
+     {
+      "value": ""
+     },
+     {
+      "value": ""
+     },
+     {
+      "value": ""
+     },
+     {
+      "value": "3920.10"
+     }
+    ]
+   },
+   {
+    "type": "Section",
+    "group": "GrandTotal",
+    "Summary": {
+     "ColData": [
+      {
+       "value": "TOTAL"
+      },
+      {
+       "value": "2400.00"
+      },
+      {
+       "value": "3920.10"
+      },
+      {
+       "value": "0.00"
+      },
+      {
+       "value": "0.00"
+      },
+      {
+       "value": "0.00"
+      },
+      {
+       "value": "6320.10"
+      }
+     ]
+    }
+   }
+  ]
+ }
+}

@@ -31,7 +31,7 @@ def test_trial_balance_json(api, services):
 def test_snapshots_and_diff(api, services):
     a, _ = load_demo(services.store, 1)
     b, _ = load_demo(services.store, 2)
-    assert [s["snapshot_id"] for s in api.get("/api/v1/tenants/demo/snapshots").json()["snapshots"]] == [a.snapshot_id, b.snapshot_id]
+    assert [s["snapshot_id"] for s in api.get("/api/v1/tenants/demo/snapshots", params={"dataset": "trial_balance"}).json()["snapshots"]] == [a.snapshot_id, b.snapshot_id]
     changes = api.get("/api/v1/tenants/demo/trial-balance/diff",
                       params={"from_snapshot": a.snapshot_id, "to_snapshot": b.snapshot_id}).json()["changes"]
     assert {c["account_id"]: c["delta"] for c in changes} == {"35": -250.0, "7": 250.0}
