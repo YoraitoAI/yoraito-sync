@@ -9,8 +9,9 @@
     yoraito-sync excel templates            list the templates
     yoraito-sync qbo set-app                save your own Intuit app's keys (BYO)
     yoraito-sync qbo connect [--mode byo]   open the QuickBooks login
-    yoraito-sync qbo sync --realm ID [--full]   sync one company now
-    yoraito-sync sync status                show each company's last sync
+    yoraito-sync qbo sync --realm ID [--full]   sync one QuickBooks company now
+    yoraito-sync sync now --tenant ID [--full]  sync one connected company now (any system)
+    yoraito-sync sync status | log [--tenant ID]
     yoraito-sync google connect             open the Google login (Sheets)
     yoraito-sync sheets push --tenant demo  write the latest trial balance to a sheet
     yoraito-sync open                       open the daemon's pages in the browser
@@ -78,8 +79,10 @@ def main(argv: list[str] | None = None) -> None:
     qbo.add_argument("--as-of")
     qbo.add_argument("--full", action="store_true", help="sync: pull everything again")
     st = sub.add_parser("sync")
-    st.add_argument("action", choices=["status", "log"])
-    st.add_argument("--realm")
+    st.add_argument("action", choices=["status", "log", "now"])
+    st.add_argument("--tenant")
+    st.add_argument("--realm", help=argparse.SUPPRESS)
+    st.add_argument("--full", action="store_true")
     g = sub.add_parser("google")
     g.add_argument("action", choices=["connect"])
     sh = sub.add_parser("sheets")
@@ -161,9 +164,16 @@ def main(argv: list[str] | None = None) -> None:
         print(json.dumps(_call(_api(settings, store), "POST", f"/api/v1/qbo/{args.realm}/sync",
                                json={"mode": "full" if args.full else "auto"}), indent=2))
     elif args.cmd == "sync":
-        path = "/api/v1/sync/status" if args.action == "status" else "/api/v1/sync/log"
-        params = {"realm_id": args.realm} if args.realm else None
-        print(json.dumps(_call(_api(settings, store), "GET", path, params=params), indent=2))
+        tenant = args.tenant or (f"qbo-{args.realm}" if args.realm else None)
+        if args.action == "now":
+            if not tenant:
+                sys.exit("--tenant is required")
+            print(json.dumps(_call(_api(settings, store), "POST", f"/api/v1/connections/{tenant}/sync",
+                                   json={"mode": "full" if args.full else "auto"}), indent=2))
+        else:
+            path = "/api/v1/sync/status" if args.action == "status" else "/api/v1/sync/log"
+            params = {"tenant_id": tenant} if tenant else None
+            print(json.dumps(_call(_api(settings, store), "GET", path, params=params), indent=2))
     elif args.cmd == "google":
         reply = _call(_api(settings, store), "POST", "/api/v1/google/connect")
         webbrowser.open(reply["authorize_url"])
