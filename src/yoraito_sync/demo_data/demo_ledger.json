@@ -1,0 +1,2204 @@
+{
+ "transactions": [
+  {
+   "id": "202501158",
+   "type": "Invoice",
+   "date": "2025-01-05",
+   "doc": "INV-202501-58",
+   "contact": [
+    "Customer",
+    "58",
+    "Acme Corporation"
+   ],
+   "lines": [
+    [
+     "84",
+     "3300.00",
+     "0",
+     "Services"
+    ],
+    [
+     "1",
+     "0",
+     "3300.00",
+     "Services"
+    ]
+   ]
+  },
+  {
+   "id": "202501159",
+   "type": "Invoice",
+   "date": "2025-01-05",
+   "doc": "INV-202501-59",
+   "contact": [
+    "Customer",
+    "59",
+    "Birch & Co"
+   ],
+   "lines": [
+    [
+     "84",
+     "2200.00",
+     "0",
+     "Services"
+    ],
+    [
+     "1",
+     "0",
+     "2200.00",
+     "Services"
+    ]
+   ]
+  },
+  {
+   "id": "202501200",
+   "type": "Bill",
+   "date": "2025-01-01",
+   "doc": "RENT-202501",
+   "contact": [
+    "Vendor",
+    "61",
+    "Landlord LLC"
+   ],
+   "lines": [
+    [
+     "7",
+     "2400.00",
+     "0",
+     "Office rent"
+    ],
+    [
+     "33",
+     "0",
+     "2400.00",
+     "Office rent"
+    ]
+   ]
+  },
+  {
+   "id": "202501300",
+   "type": "Expense",
+   "date": "2025-01-20",
+   "doc": "",
+   "contact": [
+    "Vendor",
+    "63",
+    "Corner Cafe"
+   ],
+   "lines": [
+    [
+     "13",
+     "100.00",
+     "0",
+     "Team lunch"
+    ],
+    [
+     "35",
+     "0",
+     "100.00",
+     "Team lunch"
+    ]
+   ]
+  },
+  {
+   "id": "202502158",
+   "type": "Invoice",
+   "date": "2025-02-05",
+   "doc": "INV-202502-58",
+   "contact": [
+    "Customer",
+    "58",
+    "Acme Corporation"
+   ],
+   "lines": [
+    [
+     "84",
+     "3300.00",
+     "0",
+     "Services"
+    ],
+    [
+     "1",
+     "0",
+     "3300.00",
+     "Services"
+    ]
+   ]
+  },
+  {
+   "id": "202502159",
+   "type": "Invoice",
+   "date": "2025-02-05",
+   "doc": "INV-202502-59",
+   "contact": [
+    "Customer",
+    "59",
+    "Birch & Co"
+   ],
+   "lines": [
+    [
+     "84",
+     "2200.00",
+     "0",
+     "Services"
+    ],
+    [
+     "1",
+     "0",
+     "2200.00",
+     "Services"
+    ]
+   ]
+  },
+  {
+   "id": "202502200",
+   "type": "Bill",
+   "date": "2025-02-01",
+   "doc": "RENT-202502",
+   "contact": [
+    "Vendor",
+    "61",
+    "Landlord LLC"
+   ],
+   "lines": [
+    [
+     "7",
+     "2400.00",
+     "0",
+     "Office rent"
+    ],
+    [
+     "33",
+     "0",
+     "2400.00",
+     "Office rent"
+    ]
+   ]
+  },
+  {
+   "id": "202502300",
+   "type": "Expense",
+   "date": "2025-02-20",
+   "doc": "",
+   "contact": [
+    "Vendor",
+    "63",
+    "Corner Cafe"
+   ],
+   "lines": [
+    [
+     "13",
+     "100.00",
+     "0",
+     "Team lunch"
+    ],
+    [
+     "35",
+     "0",
+     "100.00",
+     "Team lunch"
+    ]
+   ]
+  },
+  {
+   "id": "202503158",
+   "type": "Invoice",
+   "date": "2025-03-05",
+   "doc": "INV-202503-58",
+   "contact": [
+    "Customer",
+    "58",
+    "Acme Corporation"
+   ],
+   "lines": [
+    [
+     "84",
+     "3300.00",
+     "0",
+     "Services"
+    ],
+    [
+     "1",
+     "0",
+     "3300.00",
+     "Services"
+    ]
+   ]
+  },
+  {
+   "id": "202503159",
+   "type": "Invoice",
+   "date": "2025-03-05",
+   "doc": "INV-202503-59",
+   "contact": [
+    "Customer",
+    "59",
+    "Birch & Co"
+   ],
+   "lines": [
+    [
+     "84",
+     "2200.00",
+     "0",
+     "Services"
+    ],
+    [
+     "1",
+     "0",
+     "2200.00",
+     "Services"
+    ]
+   ]
+  },
+  {
+   "id": "202503200",
+   "type": "Bill",
+   "date": "2025-03-01",
+   "doc": "RENT-202503",
+   "contact": [
+    "Vendor",
+    "61",
+    "Landlord LLC"
+   ],
+   "lines": [
+    [
+     "7",
+     "2400.00",
+     "0",
+     "Office rent"
+    ],
+    [
+     "33",
+     "0",
+     "2400.00",
+     "Office rent"
+    ]
+   ]
+  },
+  {
+   "id": "202503300",
+   "type": "Expense",
+   "date": "2025-03-20",
+   "doc": "",
+   "contact": [
+    "Vendor",
+    "63",
+    "Corner Cafe"
+   ],
+   "lines": [
+    [
+     "13",
+     "100.00",
+     "0",
+     "Team lunch"
+    ],
+    [
+     "35",
+     "0",
+     "100.00",
+     "Team lunch"
+    ]
+   ]
+  },
+  {
+   "id": "202504158",
+   "type": "Invoice",
+   "date": "2025-04-05",
+   "doc": "INV-202504-58",
+   "contact": [
+    "Customer",
+    "58",
+    "Acme Corporation"
+   ],
+   "lines": [
+    [
+     "84",
+     "3300.00",
+     "0",
+     "Services"
+    ],
+    [
+     "1",
+     "0",
+     "3300.00",
+     "Services"
+    ]
+   ]
+  },
+  {
+   "id": "202504159",
+   "type": "Invoice",
+   "date": "2025-04-05",
+   "doc": "INV-202504-59",
+   "contact": [
+    "Customer",
+    "59",
+    "Birch & Co"
+   ],
+   "lines": [
+    [
+     "84",
+     "2200.00",
+     "0",
+     "Services"
+    ],
+    [
+     "1",
+     "0",
+     "2200.00",
+     "Services"
+    ]
+   ]
+  },
+  {
+   "id": "202504200",
+   "type": "Bill",
+   "date": "2025-04-01",
+   "doc": "RENT-202504",
+   "contact": [
+    "Vendor",
+    "61",
+    "Landlord LLC"
+   ],
+   "lines": [
+    [
+     "7",
+     "2400.00",
+     "0",
+     "Office rent"
+    ],
+    [
+     "33",
+     "0",
+     "2400.00",
+     "Office rent"
+    ]
+   ]
+  },
+  {
+   "id": "202504300",
+   "type": "Expense",
+   "date": "2025-04-20",
+   "doc": "",
+   "contact": [
+    "Vendor",
+    "63",
+    "Corner Cafe"
+   ],
+   "lines": [
+    [
+     "13",
+     "100.00",
+     "0",
+     "Team lunch"
+    ],
+    [
+     "35",
+     "0",
+     "100.00",
+     "Team lunch"
+    ]
+   ]
+  },
+  {
+   "id": "202505158",
+   "type": "Invoice",
+   "date": "2025-05-05",
+   "doc": "INV-202505-58",
+   "contact": [
+    "Customer",
+    "58",
+    "Acme Corporation"
+   ],
+   "lines": [
+    [
+     "84",
+     "3300.00",
+     "0",
+     "Services"
+    ],
+    [
+     "1",
+     "0",
+     "3300.00",
+     "Services"
+    ]
+   ]
+  },
+  {
+   "id": "202505159",
+   "type": "Invoice",
+   "date": "2025-05-05",
+   "doc": "INV-202505-59",
+   "contact": [
+    "Customer",
+    "59",
+    "Birch & Co"
+   ],
+   "lines": [
+    [
+     "84",
+     "2200.00",
+     "0",
+     "Services"
+    ],
+    [
+     "1",
+     "0",
+     "2200.00",
+     "Services"
+    ]
+   ]
+  },
+  {
+   "id": "202505200",
+   "type": "Bill",
+   "date": "2025-05-01",
+   "doc": "RENT-202505",
+   "contact": [
+    "Vendor",
+    "61",
+    "Landlord LLC"
+   ],
+   "lines": [
+    [
+     "7",
+     "2400.00",
+     "0",
+     "Office rent"
+    ],
+    [
+     "33",
+     "0",
+     "2400.00",
+     "Office rent"
+    ]
+   ]
+  },
+  {
+   "id": "202505300",
+   "type": "Expense",
+   "date": "2025-05-20",
+   "doc": "",
+   "contact": [
+    "Vendor",
+    "63",
+    "Corner Cafe"
+   ],
+   "lines": [
+    [
+     "13",
+     "100.00",
+     "0",
+     "Team lunch"
+    ],
+    [
+     "35",
+     "0",
+     "100.00",
+     "Team lunch"
+    ]
+   ]
+  },
+  {
+   "id": "202506158",
+   "type": "Invoice",
+   "date": "2025-06-05",
+   "doc": "INV-202506-58",
+   "contact": [
+    "Customer",
+    "58",
+    "Acme Corporation"
+   ],
+   "lines": [
+    [
+     "84",
+     "3300.00",
+     "0",
+     "Services"
+    ],
+    [
+     "1",
+     "0",
+     "3300.00",
+     "Services"
+    ]
+   ]
+  },
+  {
+   "id": "202506159",
+   "type": "Invoice",
+   "date": "2025-06-05",
+   "doc": "INV-202506-59",
+   "contact": [
+    "Customer",
+    "59",
+    "Birch & Co"
+   ],
+   "lines": [
+    [
+     "84",
+     "2200.00",
+     "0",
+     "Services"
+    ],
+    [
+     "1",
+     "0",
+     "2200.00",
+     "Services"
+    ]
+   ]
+  },
+  {
+   "id": "202506200",
+   "type": "Bill",
+   "date": "2025-06-01",
+   "doc": "RENT-202506",
+   "contact": [
+    "Vendor",
+    "61",
+    "Landlord LLC"
+   ],
+   "lines": [
+    [
+     "7",
+     "2400.00",
+     "0",
+     "Office rent"
+    ],
+    [
+     "33",
+     "0",
+     "2400.00",
+     "Office rent"
+    ]
+   ]
+  },
+  {
+   "id": "202506300",
+   "type": "Expense",
+   "date": "2025-06-20",
+   "doc": "",
+   "contact": [
+    "Vendor",
+    "63",
+    "Corner Cafe"
+   ],
+   "lines": [
+    [
+     "13",
+     "100.00",
+     "0",
+     "Team lunch"
+    ],
+    [
+     "35",
+     "0",
+     "100.00",
+     "Team lunch"
+    ]
+   ]
+  },
+  {
+   "id": "202507158",
+   "type": "Invoice",
+   "date": "2025-07-05",
+   "doc": "INV-202507-58",
+   "contact": [
+    "Customer",
+    "58",
+    "Acme Corporation"
+   ],
+   "lines": [
+    [
+     "84",
+     "3300.00",
+     "0",
+     "Services"
+    ],
+    [
+     "1",
+     "0",
+     "3300.00",
+     "Services"
+    ]
+   ]
+  },
+  {
+   "id": "202507159",
+   "type": "Invoice",
+   "date": "2025-07-05",
+   "doc": "INV-202507-59",
+   "contact": [
+    "Customer",
+    "59",
+    "Birch & Co"
+   ],
+   "lines": [
+    [
+     "84",
+     "2200.00",
+     "0",
+     "Services"
+    ],
+    [
+     "1",
+     "0",
+     "2200.00",
+     "Services"
+    ]
+   ]
+  },
+  {
+   "id": "202507200",
+   "type": "Bill",
+   "date": "2025-07-01",
+   "doc": "RENT-202507",
+   "contact": [
+    "Vendor",
+    "61",
+    "Landlord LLC"
+   ],
+   "lines": [
+    [
+     "7",
+     "2400.00",
+     "0",
+     "Office rent"
+    ],
+    [
+     "33",
+     "0",
+     "2400.00",
+     "Office rent"
+    ]
+   ]
+  },
+  {
+   "id": "202507300",
+   "type": "Expense",
+   "date": "2025-07-20",
+   "doc": "",
+   "contact": [
+    "Vendor",
+    "63",
+    "Corner Cafe"
+   ],
+   "lines": [
+    [
+     "13",
+     "100.00",
+     "0",
+     "Team lunch"
+    ],
+    [
+     "35",
+     "0",
+     "100.00",
+     "Team lunch"
+    ]
+   ]
+  },
+  {
+   "id": "202508158",
+   "type": "Invoice",
+   "date": "2025-08-05",
+   "doc": "INV-202508-58",
+   "contact": [
+    "Customer",
+    "58",
+    "Acme Corporation"
+   ],
+   "lines": [
+    [
+     "84",
+     "3300.00",
+     "0",
+     "Services"
+    ],
+    [
+     "1",
+     "0",
+     "3300.00",
+     "Services"
+    ]
+   ]
+  },
+  {
+   "id": "202508159",
+   "type": "Invoice",
+   "date": "2025-08-05",
+   "doc": "INV-202508-59",
+   "contact": [
+    "Customer",
+    "59",
+    "Birch & Co"
+   ],
+   "lines": [
+    [
+     "84",
+     "2200.00",
+     "0",
+     "Services"
+    ],
+    [
+     "1",
+     "0",
+     "2200.00",
+     "Services"
+    ]
+   ]
+  },
+  {
+   "id": "202508200",
+   "type": "Bill",
+   "date": "2025-08-01",
+   "doc": "RENT-202508",
+   "contact": [
+    "Vendor",
+    "61",
+    "Landlord LLC"
+   ],
+   "lines": [
+    [
+     "7",
+     "2400.00",
+     "0",
+     "Office rent"
+    ],
+    [
+     "33",
+     "0",
+     "2400.00",
+     "Office rent"
+    ]
+   ]
+  },
+  {
+   "id": "202508300",
+   "type": "Expense",
+   "date": "2025-08-20",
+   "doc": "",
+   "contact": [
+    "Vendor",
+    "63",
+    "Corner Cafe"
+   ],
+   "lines": [
+    [
+     "13",
+     "100.00",
+     "0",
+     "Team lunch"
+    ],
+    [
+     "35",
+     "0",
+     "100.00",
+     "Team lunch"
+    ]
+   ]
+  },
+  {
+   "id": "202509158",
+   "type": "Invoice",
+   "date": "2025-09-05",
+   "doc": "INV-202509-58",
+   "contact": [
+    "Customer",
+    "58",
+    "Acme Corporation"
+   ],
+   "lines": [
+    [
+     "84",
+     "3300.00",
+     "0",
+     "Services"
+    ],
+    [
+     "1",
+     "0",
+     "3300.00",
+     "Services"
+    ]
+   ]
+  },
+  {
+   "id": "202509159",
+   "type": "Invoice",
+   "date": "2025-09-05",
+   "doc": "INV-202509-59",
+   "contact": [
+    "Customer",
+    "59",
+    "Birch & Co"
+   ],
+   "lines": [
+    [
+     "84",
+     "2200.00",
+     "0",
+     "Services"
+    ],
+    [
+     "1",
+     "0",
+     "2200.00",
+     "Services"
+    ]
+   ]
+  },
+  {
+   "id": "202509200",
+   "type": "Bill",
+   "date": "2025-09-01",
+   "doc": "RENT-202509",
+   "contact": [
+    "Vendor",
+    "61",
+    "Landlord LLC"
+   ],
+   "lines": [
+    [
+     "7",
+     "2400.00",
+     "0",
+     "Office rent"
+    ],
+    [
+     "33",
+     "0",
+     "2400.00",
+     "Office rent"
+    ]
+   ]
+  },
+  {
+   "id": "202509300",
+   "type": "Expense",
+   "date": "2025-09-20",
+   "doc": "",
+   "contact": [
+    "Vendor",
+    "63",
+    "Corner Cafe"
+   ],
+   "lines": [
+    [
+     "13",
+     "100.00",
+     "0",
+     "Team lunch"
+    ],
+    [
+     "35",
+     "0",
+     "100.00",
+     "Team lunch"
+    ]
+   ]
+  },
+  {
+   "id": "202510158",
+   "type": "Invoice",
+   "date": "2025-10-05",
+   "doc": "INV-202510-58",
+   "contact": [
+    "Customer",
+    "58",
+    "Acme Corporation"
+   ],
+   "lines": [
+    [
+     "84",
+     "3300.00",
+     "0",
+     "Services"
+    ],
+    [
+     "1",
+     "0",
+     "3300.00",
+     "Services"
+    ]
+   ]
+  },
+  {
+   "id": "202510159",
+   "type": "Invoice",
+   "date": "2025-10-05",
+   "doc": "INV-202510-59",
+   "contact": [
+    "Customer",
+    "59",
+    "Birch & Co"
+   ],
+   "lines": [
+    [
+     "84",
+     "2200.00",
+     "0",
+     "Services"
+    ],
+    [
+     "1",
+     "0",
+     "2200.00",
+     "Services"
+    ]
+   ]
+  },
+  {
+   "id": "202510200",
+   "type": "Bill",
+   "date": "2025-10-01",
+   "doc": "RENT-202510",
+   "contact": [
+    "Vendor",
+    "61",
+    "Landlord LLC"
+   ],
+   "lines": [
+    [
+     "7",
+     "2400.00",
+     "0",
+     "Office rent"
+    ],
+    [
+     "33",
+     "0",
+     "2400.00",
+     "Office rent"
+    ]
+   ]
+  },
+  {
+   "id": "202510300",
+   "type": "Expense",
+   "date": "2025-10-20",
+   "doc": "",
+   "contact": [
+    "Vendor",
+    "63",
+    "Corner Cafe"
+   ],
+   "lines": [
+    [
+     "13",
+     "100.00",
+     "0",
+     "Team lunch"
+    ],
+    [
+     "35",
+     "0",
+     "100.00",
+     "Team lunch"
+    ]
+   ]
+  },
+  {
+   "id": "202511158",
+   "type": "Invoice",
+   "date": "2025-11-05",
+   "doc": "INV-202511-58",
+   "contact": [
+    "Customer",
+    "58",
+    "Acme Corporation"
+   ],
+   "lines": [
+    [
+     "84",
+     "3300.00",
+     "0",
+     "Services"
+    ],
+    [
+     "1",
+     "0",
+     "3300.00",
+     "Services"
+    ]
+   ]
+  },
+  {
+   "id": "202511159",
+   "type": "Invoice",
+   "date": "2025-11-05",
+   "doc": "INV-202511-59",
+   "contact": [
+    "Customer",
+    "59",
+    "Birch & Co"
+   ],
+   "lines": [
+    [
+     "84",
+     "2200.00",
+     "0",
+     "Services"
+    ],
+    [
+     "1",
+     "0",
+     "2200.00",
+     "Services"
+    ]
+   ]
+  },
+  {
+   "id": "202511200",
+   "type": "Bill",
+   "date": "2025-11-01",
+   "doc": "RENT-202511",
+   "contact": [
+    "Vendor",
+    "61",
+    "Landlord LLC"
+   ],
+   "lines": [
+    [
+     "7",
+     "2400.00",
+     "0",
+     "Office rent"
+    ],
+    [
+     "33",
+     "0",
+     "2400.00",
+     "Office rent"
+    ]
+   ]
+  },
+  {
+   "id": "202511300",
+   "type": "Expense",
+   "date": "2025-11-20",
+   "doc": "",
+   "contact": [
+    "Vendor",
+    "63",
+    "Corner Cafe"
+   ],
+   "lines": [
+    [
+     "13",
+     "100.00",
+     "0",
+     "Team lunch"
+    ],
+    [
+     "35",
+     "0",
+     "100.00",
+     "Team lunch"
+    ]
+   ]
+  },
+  {
+   "id": "202512158",
+   "type": "Invoice",
+   "date": "2025-12-05",
+   "doc": "INV-202512-58",
+   "contact": [
+    "Customer",
+    "58",
+    "Acme Corporation"
+   ],
+   "lines": [
+    [
+     "84",
+     "3300.00",
+     "0",
+     "Services"
+    ],
+    [
+     "1",
+     "0",
+     "3300.00",
+     "Services"
+    ]
+   ]
+  },
+  {
+   "id": "202512159",
+   "type": "Invoice",
+   "date": "2025-12-05",
+   "doc": "INV-202512-59",
+   "contact": [
+    "Customer",
+    "59",
+    "Birch & Co"
+   ],
+   "lines": [
+    [
+     "84",
+     "2200.00",
+     "0",
+     "Services"
+    ],
+    [
+     "1",
+     "0",
+     "2200.00",
+     "Services"
+    ]
+   ]
+  },
+  {
+   "id": "202512200",
+   "type": "Bill",
+   "date": "2025-12-01",
+   "doc": "RENT-202512",
+   "contact": [
+    "Vendor",
+    "61",
+    "Landlord LLC"
+   ],
+   "lines": [
+    [
+     "7",
+     "2400.00",
+     "0",
+     "Office rent"
+    ],
+    [
+     "33",
+     "0",
+     "2400.00",
+     "Office rent"
+    ]
+   ]
+  },
+  {
+   "id": "202512300",
+   "type": "Expense",
+   "date": "2025-12-20",
+   "doc": "",
+   "contact": [
+    "Vendor",
+    "63",
+    "Corner Cafe"
+   ],
+   "lines": [
+    [
+     "13",
+     "100.00",
+     "0",
+     "Team lunch"
+    ],
+    [
+     "35",
+     "0",
+     "100.00",
+     "Team lunch"
+    ]
+   ]
+  },
+  {
+   "id": "202601158",
+   "type": "Invoice",
+   "date": "2026-01-05",
+   "doc": "INV-202601-58",
+   "contact": [
+    "Customer",
+    "58",
+    "Acme Corporation"
+   ],
+   "lines": [
+    [
+     "84",
+     "3600.00",
+     "0",
+     "Services"
+    ],
+    [
+     "1",
+     "0",
+     "3600.00",
+     "Services"
+    ]
+   ]
+  },
+  {
+   "id": "202601159",
+   "type": "Invoice",
+   "date": "2026-01-05",
+   "doc": "INV-202601-59",
+   "contact": [
+    "Customer",
+    "59",
+    "Birch & Co"
+   ],
+   "lines": [
+    [
+     "84",
+     "2400.00",
+     "0",
+     "Services"
+    ],
+    [
+     "1",
+     "0",
+     "2400.00",
+     "Services"
+    ]
+   ]
+  },
+  {
+   "id": "202601200",
+   "type": "Bill",
+   "date": "2026-01-01",
+   "doc": "RENT-202601",
+   "contact": [
+    "Vendor",
+    "61",
+    "Landlord LLC"
+   ],
+   "lines": [
+    [
+     "7",
+     "2400.00",
+     "0",
+     "Office rent"
+    ],
+    [
+     "33",
+     "0",
+     "2400.00",
+     "Office rent"
+    ]
+   ]
+  },
+  {
+   "id": "202601300",
+   "type": "Expense",
+   "date": "2026-01-20",
+   "doc": "",
+   "contact": [
+    "Vendor",
+    "63",
+    "Corner Cafe"
+   ],
+   "lines": [
+    [
+     "13",
+     "100.00",
+     "0",
+     "Team lunch"
+    ],
+    [
+     "35",
+     "0",
+     "100.00",
+     "Team lunch"
+    ]
+   ]
+  },
+  {
+   "id": "202602158",
+   "type": "Invoice",
+   "date": "2026-02-05",
+   "doc": "INV-202602-58",
+   "contact": [
+    "Customer",
+    "58",
+    "Acme Corporation"
+   ],
+   "lines": [
+    [
+     "84",
+     "3600.00",
+     "0",
+     "Services"
+    ],
+    [
+     "1",
+     "0",
+     "3600.00",
+     "Services"
+    ]
+   ]
+  },
+  {
+   "id": "202602159",
+   "type": "Invoice",
+   "date": "2026-02-05",
+   "doc": "INV-202602-59",
+   "contact": [
+    "Customer",
+    "59",
+    "Birch & Co"
+   ],
+   "lines": [
+    [
+     "84",
+     "2400.00",
+     "0",
+     "Services"
+    ],
+    [
+     "1",
+     "0",
+     "2400.00",
+     "Services"
+    ]
+   ]
+  },
+  {
+   "id": "202602200",
+   "type": "Bill",
+   "date": "2026-02-01",
+   "doc": "RENT-202602",
+   "contact": [
+    "Vendor",
+    "61",
+    "Landlord LLC"
+   ],
+   "lines": [
+    [
+     "7",
+     "2400.00",
+     "0",
+     "Office rent"
+    ],
+    [
+     "33",
+     "0",
+     "2400.00",
+     "Office rent"
+    ]
+   ]
+  },
+  {
+   "id": "202602300",
+   "type": "Expense",
+   "date": "2026-02-20",
+   "doc": "",
+   "contact": [
+    "Vendor",
+    "63",
+    "Corner Cafe"
+   ],
+   "lines": [
+    [
+     "13",
+     "100.00",
+     "0",
+     "Team lunch"
+    ],
+    [
+     "35",
+     "0",
+     "100.00",
+     "Team lunch"
+    ]
+   ]
+  },
+  {
+   "id": "202603158",
+   "type": "Invoice",
+   "date": "2026-03-05",
+   "doc": "INV-202603-58",
+   "contact": [
+    "Customer",
+    "58",
+    "Acme Corporation"
+   ],
+   "lines": [
+    [
+     "84",
+     "3600.00",
+     "0",
+     "Services"
+    ],
+    [
+     "1",
+     "0",
+     "3600.00",
+     "Services"
+    ]
+   ]
+  },
+  {
+   "id": "202603159",
+   "type": "Invoice",
+   "date": "2026-03-05",
+   "doc": "INV-202603-59",
+   "contact": [
+    "Customer",
+    "59",
+    "Birch & Co"
+   ],
+   "lines": [
+    [
+     "84",
+     "2400.00",
+     "0",
+     "Services"
+    ],
+    [
+     "1",
+     "0",
+     "2400.00",
+     "Services"
+    ]
+   ]
+  },
+  {
+   "id": "202603200",
+   "type": "Bill",
+   "date": "2026-03-01",
+   "doc": "RENT-202603",
+   "contact": [
+    "Vendor",
+    "61",
+    "Landlord LLC"
+   ],
+   "lines": [
+    [
+     "7",
+     "2400.00",
+     "0",
+     "Office rent"
+    ],
+    [
+     "33",
+     "0",
+     "2400.00",
+     "Office rent"
+    ]
+   ]
+  },
+  {
+   "id": "202603300",
+   "type": "Expense",
+   "date": "2026-03-20",
+   "doc": "",
+   "contact": [
+    "Vendor",
+    "63",
+    "Corner Cafe"
+   ],
+   "lines": [
+    [
+     "13",
+     "100.00",
+     "0",
+     "Team lunch"
+    ],
+    [
+     "35",
+     "0",
+     "100.00",
+     "Team lunch"
+    ]
+   ]
+  },
+  {
+   "id": "202604158",
+   "type": "Invoice",
+   "date": "2026-04-05",
+   "doc": "INV-202604-58",
+   "contact": [
+    "Customer",
+    "58",
+    "Acme Corporation"
+   ],
+   "lines": [
+    [
+     "84",
+     "3600.00",
+     "0",
+     "Services"
+    ],
+    [
+     "1",
+     "0",
+     "3600.00",
+     "Services"
+    ]
+   ]
+  },
+  {
+   "id": "202604159",
+   "type": "Invoice",
+   "date": "2026-04-05",
+   "doc": "INV-202604-59",
+   "contact": [
+    "Customer",
+    "59",
+    "Birch & Co"
+   ],
+   "lines": [
+    [
+     "84",
+     "2400.00",
+     "0",
+     "Services"
+    ],
+    [
+     "1",
+     "0",
+     "2400.00",
+     "Services"
+    ]
+   ]
+  },
+  {
+   "id": "202604200",
+   "type": "Bill",
+   "date": "2026-04-01",
+   "doc": "RENT-202604",
+   "contact": [
+    "Vendor",
+    "61",
+    "Landlord LLC"
+   ],
+   "lines": [
+    [
+     "7",
+     "2400.00",
+     "0",
+     "Office rent"
+    ],
+    [
+     "33",
+     "0",
+     "2400.00",
+     "Office rent"
+    ]
+   ]
+  },
+  {
+   "id": "202604300",
+   "type": "Expense",
+   "date": "2026-04-20",
+   "doc": "",
+   "contact": [
+    "Vendor",
+    "63",
+    "Corner Cafe"
+   ],
+   "lines": [
+    [
+     "13",
+     "100.00",
+     "0",
+     "Team lunch"
+    ],
+    [
+     "35",
+     "0",
+     "100.00",
+     "Team lunch"
+    ]
+   ]
+  },
+  {
+   "id": "202605158",
+   "type": "Invoice",
+   "date": "2026-05-05",
+   "doc": "INV-202605-58",
+   "contact": [
+    "Customer",
+    "58",
+    "Acme Corporation"
+   ],
+   "lines": [
+    [
+     "84",
+     "3600.00",
+     "0",
+     "Services"
+    ],
+    [
+     "1",
+     "0",
+     "3600.00",
+     "Services"
+    ]
+   ]
+  },
+  {
+   "id": "202605159",
+   "type": "Invoice",
+   "date": "2026-05-05",
+   "doc": "INV-202605-59",
+   "contact": [
+    "Customer",
+    "59",
+    "Birch & Co"
+   ],
+   "lines": [
+    [
+     "84",
+     "2400.00",
+     "0",
+     "Services"
+    ],
+    [
+     "1",
+     "0",
+     "2400.00",
+     "Services"
+    ]
+   ]
+  },
+  {
+   "id": "202605200",
+   "type": "Bill",
+   "date": "2026-05-01",
+   "doc": "RENT-202605",
+   "contact": [
+    "Vendor",
+    "61",
+    "Landlord LLC"
+   ],
+   "lines": [
+    [
+     "7",
+     "2400.00",
+     "0",
+     "Office rent"
+    ],
+    [
+     "33",
+     "0",
+     "2400.00",
+     "Office rent"
+    ]
+   ]
+  },
+  {
+   "id": "202605300",
+   "type": "Expense",
+   "date": "2026-05-20",
+   "doc": "",
+   "contact": [
+    "Vendor",
+    "63",
+    "Corner Cafe"
+   ],
+   "lines": [
+    [
+     "13",
+     "100.00",
+     "0",
+     "Team lunch"
+    ],
+    [
+     "35",
+     "0",
+     "100.00",
+     "Team lunch"
+    ]
+   ]
+  },
+  {
+   "id": "202606158",
+   "type": "Invoice",
+   "date": "2026-06-05",
+   "doc": "INV-202606-58",
+   "contact": [
+    "Customer",
+    "58",
+    "Acme Corporation"
+   ],
+   "lines": [
+    [
+     "84",
+     "3600.00",
+     "0",
+     "Services"
+    ],
+    [
+     "1",
+     "0",
+     "3600.00",
+     "Services"
+    ]
+   ]
+  },
+  {
+   "id": "202606159",
+   "type": "Invoice",
+   "date": "2026-06-05",
+   "doc": "INV-202606-59",
+   "contact": [
+    "Customer",
+    "59",
+    "Birch & Co"
+   ],
+   "lines": [
+    [
+     "84",
+     "2400.00",
+     "0",
+     "Services"
+    ],
+    [
+     "1",
+     "0",
+     "2400.00",
+     "Services"
+    ]
+   ]
+  },
+  {
+   "id": "202606200",
+   "type": "Bill",
+   "date": "2026-06-01",
+   "doc": "RENT-202606",
+   "contact": [
+    "Vendor",
+    "61",
+    "Landlord LLC"
+   ],
+   "lines": [
+    [
+     "7",
+     "2400.00",
+     "0",
+     "Office rent"
+    ],
+    [
+     "33",
+     "0",
+     "2400.00",
+     "Office rent"
+    ]
+   ]
+  },
+  {
+   "id": "202606300",
+   "type": "Expense",
+   "date": "2026-06-20",
+   "doc": "",
+   "contact": [
+    "Vendor",
+    "63",
+    "Corner Cafe"
+   ],
+   "lines": [
+    [
+     "13",
+     "100.00",
+     "0",
+     "Team lunch"
+    ],
+    [
+     "35",
+     "0",
+     "100.00",
+     "Team lunch"
+    ]
+   ]
+  },
+  {
+   "id": "202607158",
+   "type": "Invoice",
+   "date": "2026-07-05",
+   "doc": "INV-202607-58",
+   "contact": [
+    "Customer",
+    "58",
+    "Acme Corporation"
+   ],
+   "lines": [
+    [
+     "84",
+     "3600.00",
+     "0",
+     "Services"
+    ],
+    [
+     "1",
+     "0",
+     "3600.00",
+     "Services"
+    ]
+   ]
+  },
+  {
+   "id": "202607159",
+   "type": "Invoice",
+   "date": "2026-07-05",
+   "doc": "INV-202607-59",
+   "contact": [
+    "Customer",
+    "59",
+    "Birch & Co"
+   ],
+   "lines": [
+    [
+     "84",
+     "2400.00",
+     "0",
+     "Services"
+    ],
+    [
+     "1",
+     "0",
+     "2400.00",
+     "Services"
+    ]
+   ]
+  },
+  {
+   "id": "202607200",
+   "type": "Bill",
+   "date": "2026-07-01",
+   "doc": "RENT-202607",
+   "contact": [
+    "Vendor",
+    "61",
+    "Landlord LLC"
+   ],
+   "lines": [
+    [
+     "7",
+     "2400.00",
+     "0",
+     "Office rent"
+    ],
+    [
+     "33",
+     "0",
+     "2400.00",
+     "Office rent"
+    ]
+   ]
+  },
+  {
+   "id": "202607300",
+   "type": "Expense",
+   "date": "2026-07-20",
+   "doc": "",
+   "contact": [
+    "Vendor",
+    "63",
+    "Corner Cafe"
+   ],
+   "lines": [
+    [
+     "13",
+     "100.00",
+     "0",
+     "Team lunch"
+    ],
+    [
+     "35",
+     "0",
+     "100.00",
+     "Team lunch"
+    ]
+   ]
+  },
+  {
+   "id": "202608158",
+   "type": "Invoice",
+   "date": "2026-08-05",
+   "doc": "INV-202608-58",
+   "contact": [
+    "Customer",
+    "58",
+    "Acme Corporation"
+   ],
+   "lines": [
+    [
+     "84",
+     "3600.00",
+     "0",
+     "Services"
+    ],
+    [
+     "1",
+     "0",
+     "3600.00",
+     "Services"
+    ]
+   ]
+  },
+  {
+   "id": "202608159",
+   "type": "Invoice",
+   "date": "2026-08-05",
+   "doc": "INV-202608-59",
+   "contact": [
+    "Customer",
+    "59",
+    "Birch & Co"
+   ],
+   "lines": [
+    [
+     "84",
+     "2400.00",
+     "0",
+     "Services"
+    ],
+    [
+     "1",
+     "0",
+     "2400.00",
+     "Services"
+    ]
+   ]
+  },
+  {
+   "id": "202608200",
+   "type": "Bill",
+   "date": "2026-08-01",
+   "doc": "RENT-202608",
+   "contact": [
+    "Vendor",
+    "61",
+    "Landlord LLC"
+   ],
+   "lines": [
+    [
+     "7",
+     "2400.00",
+     "0",
+     "Office rent"
+    ],
+    [
+     "33",
+     "0",
+     "2400.00",
+     "Office rent"
+    ]
+   ]
+  },
+  {
+   "id": "202608300",
+   "type": "Expense",
+   "date": "2026-08-20",
+   "doc": "",
+   "contact": [
+    "Vendor",
+    "63",
+    "Corner Cafe"
+   ],
+   "lines": [
+    [
+     "13",
+     "100.00",
+     "0",
+     "Team lunch"
+    ],
+    [
+     "35",
+     "0",
+     "100.00",
+     "Team lunch"
+    ]
+   ]
+  },
+  {
+   "id": "202609158",
+   "type": "Invoice",
+   "date": "2026-09-05",
+   "doc": "INV-202609-58",
+   "contact": [
+    "Customer",
+    "58",
+    "Acme Corporation"
+   ],
+   "lines": [
+    [
+     "84",
+     "3600.00",
+     "0",
+     "Services"
+    ],
+    [
+     "1",
+     "0",
+     "3600.00",
+     "Services"
+    ]
+   ]
+  },
+  {
+   "id": "202609159",
+   "type": "Invoice",
+   "date": "2026-09-05",
+   "doc": "INV-202609-59",
+   "contact": [
+    "Customer",
+    "59",
+    "Birch & Co"
+   ],
+   "lines": [
+    [
+     "84",
+     "2400.00",
+     "0",
+     "Services"
+    ],
+    [
+     "1",
+     "0",
+     "2400.00",
+     "Services"
+    ]
+   ]
+  },
+  {
+   "id": "202609200",
+   "type": "Bill",
+   "date": "2026-09-01",
+   "doc": "RENT-202609",
+   "contact": [
+    "Vendor",
+    "61",
+    "Landlord LLC"
+   ],
+   "lines": [
+    [
+     "7",
+     "2400.00",
+     "0",
+     "Office rent"
+    ],
+    [
+     "33",
+     "0",
+     "2400.00",
+     "Office rent"
+    ]
+   ]
+  },
+  {
+   "id": "202609300",
+   "type": "Expense",
+   "date": "2026-09-20",
+   "doc": "",
+   "contact": [
+    "Vendor",
+    "63",
+    "Corner Cafe"
+   ],
+   "lines": [
+    [
+     "13",
+     "100.00",
+     "0",
+     "Team lunch"
+    ],
+    [
+     "35",
+     "0",
+     "100.00",
+     "Team lunch"
+    ]
+   ]
+  },
+  {
+   "id": "202610158",
+   "type": "Invoice",
+   "date": "2026-10-05",
+   "doc": "INV-202610-58",
+   "contact": [
+    "Customer",
+    "58",
+    "Acme Corporation"
+   ],
+   "lines": [
+    [
+     "84",
+     "4338.09",
+     "0",
+     "Services"
+    ],
+    [
+     "1",
+     "0",
+     "4338.09",
+     "Services"
+    ]
+   ]
+  },
+  {
+   "id": "202610159",
+   "type": "Invoice",
+   "date": "2026-10-05",
+   "doc": "INV-202610-59",
+   "contact": [
+    "Customer",
+    "59",
+    "Birch & Co"
+   ],
+   "lines": [
+    [
+     "84",
+     "2892.06",
+     "0",
+     "Services"
+    ],
+    [
+     "1",
+     "0",
+     "2892.06",
+     "Services"
+    ]
+   ]
+  },
+  {
+   "id": "202610200",
+   "type": "Bill",
+   "date": "2026-10-01",
+   "doc": "RENT-202610",
+   "contact": [
+    "Vendor",
+    "61",
+    "Landlord LLC"
+   ],
+   "lines": [
+    [
+     "7",
+     "2400.00",
+     "0",
+     "Office rent"
+    ],
+    [
+     "33",
+     "0",
+     "2400.00",
+     "Office rent"
+    ]
+   ]
+  },
+  {
+   "id": "202610300",
+   "type": "Expense",
+   "date": "2026-10-20",
+   "doc": "",
+   "contact": [
+    "Vendor",
+    "63",
+    "Corner Cafe"
+   ],
+   "lines": [
+    [
+     "13",
+     "100.00",
+     "0",
+     "Team lunch"
+    ],
+    [
+     "35",
+     "0",
+     "100.00",
+     "Team lunch"
+    ]
+   ]
+  }
+ ]
+}

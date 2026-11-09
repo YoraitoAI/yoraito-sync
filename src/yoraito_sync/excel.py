@@ -33,6 +33,7 @@ from pathlib import Path
 _KEY = re.compile(r"^[A-Za-z0-9_-]{20,128}$")
 _TENANT = re.compile(r"^[A-Za-z0-9_.-]{1,128}$")
 _REPORT = re.compile(r"^[A-Za-z]{2,64}$")
+_TABLE = re.compile(r"^[a-z][a-z-]{1,63}$")
 
 TB_COLUMNS = [
     ("account_code", "type text"),
@@ -117,21 +118,34 @@ in
 {last}"""
 
 
-def report_m(report_name: str, port: int = 8765, key_query: str = "YoraitoKey",
-             tenant_query: str = "YoraitoTenant") -> str:
-    """Any stored report in its own layout (``/reports/<name>/table``); the
-    daemon says which columns are money."""
-    if not _REPORT.match(report_name):
-        raise ValueError("invalid report name")
-    path = f'"api/v1/tenants/" & {tenant_query} & "/reports/{report_name}/table"'
+def _shaped_m(path: str, port: int, key_query: str) -> str:
+    """A table the daemon has already shaped: it lists the columns and says
+    which are money or percentages, so one query fits every report and analysis."""
     return f"""let
 {_request_m(port, path, key_query)}
     Names = List.Transform(Checked[columns], each [name]),
     Rows = Table.FromRecords(Checked[rows], Names, MissingField.UseNull),
-    Types = List.Transform(Checked[columns], each {{[name], if [type] = "money" then Currency.Type else type text}}),
+    Types = List.Transform(Checked[columns], each {{[name],
+        if [type] = "money" then Currency.Type else if [type] = "percent" then type number else type text}}),
     Typed = Table.TransformColumnTypes(Rows, Types)
 in
     Typed"""
+
+
+def report_m(report_name: str, port: int = 8765, key_query: str = "YoraitoKey",
+             tenant_query: str = "YoraitoTenant") -> str:
+    """Any stored report in its own layout (``/reports/<name>/table``)."""
+    if not _REPORT.match(report_name):
+        raise ValueError("invalid report name")
+    return _shaped_m(f'"api/v1/tenants/" & {tenant_query} & "/reports/{report_name}/table"', port, key_query)
+
+
+def table_m(table_name: str, port: int = 8765, key_query: str = "YoraitoKey",
+            tenant_query: str = "YoraitoTenant") -> str:
+    """A table computed from the normalized ledger (``/tables/<name>``)."""
+    if not _TABLE.match(table_name):
+        raise ValueError("invalid table name")
+    return _shaped_m(f'"api/v1/tenants/" & {tenant_query} & "/tables/{table_name}"', port, key_query)
 
 
 class BuildError(Exception):

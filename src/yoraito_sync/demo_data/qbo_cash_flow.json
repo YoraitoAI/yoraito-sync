@@ -1,0 +1,184 @@
+{
+ "Header": {
+  "ReportName": "CashFlow",
+  "StartPeriod": "2026-10-01",
+  "EndPeriod": "2026-10-31",
+  "Currency": "USD",
+  "Option": [
+   {
+    "Name": "NoReportData",
+    "Value": "false"
+   }
+  ]
+ },
+ "Columns": {
+  "Column": [
+   {
+    "ColTitle": "",
+    "ColType": "Account",
+    "MetaData": [
+     {
+      "Name": "ColKey",
+      "Value": "account"
+     }
+    ]
+   },
+   {
+    "ColTitle": "Oct 2026",
+    "ColType": "Money",
+    "MetaData": [
+     {
+      "Name": "StartDate",
+      "Value": "2026-10-01"
+     },
+     {
+      "Name": "EndDate",
+      "Value": "2026-10-31"
+     },
+     {
+      "Name": "ColKey",
+      "Value": "Oct 2026"
+     }
+    ]
+   }
+  ]
+ },
+ "Rows": {
+  "Row": [
+   {
+    "type": "Section",
+    "group": "OperatingActivities",
+    "Header": {
+     "ColData": [
+      {
+       "value": "OPERATING ACTIVITIES"
+      },
+      {
+       "value": ""
+      }
+     ]
+    },
+    "Rows": {
+     "Row": [
+      {
+       "type": "Data",
+       "group": "NetIncome",
+       "ColData": [
+        {
+         "value": "Net Income"
+        },
+        {
+         "value": "4730.15"
+        }
+       ]
+      },
+      {
+       "type": "Section",
+       "group": "OperatingAdjustments",
+       "Header": {
+        "ColData": [
+         {
+          "value": "Adjustments to reconcile Net Income to Net Cash provided by operations:"
+         },
+         {
+          "value": ""
+         }
+        ]
+       },
+       "Rows": {
+        "Row": [
+         {
+          "type": "Data",
+          "ColData": [
+           {
+            "value": "Accounts Receivable (A/R)",
+            "id": "84"
+           },
+           {
+            "value": "-1400.00"
+           }
+          ]
+         },
+         {
+          "type": "Data",
+          "ColData": [
+           {
+            "value": "Accounts Payable (A/P)",
+            "id": "33"
+           },
+           {
+            "value": "1320.10"
+           }
+          ]
+         }
+        ]
+       },
+       "Summary": {
+        "ColData": [
+         {
+          "value": "Total Adjustments to reconcile Net Income to Net Cash provided by operations:"
+         },
+         {
+          "value": "-79.90"
+         }
+        ]
+       }
+      }
+     ]
+    },
+    "Summary": {
+     "ColData": [
+      {
+       "value": "Net cash provided by operating activities"
+      },
+      {
+       "value": "4650.25"
+      }
+     ]
+    }
+   },
+   {
+    "type": "Section",
+    "group": "CashIncrease",
+    "Summary": {
+     "ColData": [
+      {
+       "value": "NET CASH INCREASE FOR PERIOD"
+      },
+      {
+       "value": "4650.25"
+      }
+     ]
+    }
+   },
+   {
+    "type": "Section",
+    "group": "BeginningCash",
+    "Summary": {
+     "ColData": [
+      {
+       "value": "Cash at beginning of period"
+      },
+      {
+       "value": "43500.00"
+      }
+     ]
+    }
+   },
+   {
+    "type": "Section",
+    "group": "EndingCash",
+    "Summary": {
+     "ColData": [
+      {
+       "value": "CASH AT END OF PERIOD"
+      },
+      {
+       "value": "48150.25"
+      }
+     ]
+    }
+   }
+  ]
+ }
+}

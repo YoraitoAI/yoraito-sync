@@ -6,6 +6,9 @@ id), so formulas elsewhere in a workbook can look values up by key and keep
 working when a refresh adds or removes rows.
 
 First batch: trial balance, P&L by month, balance sheet, AR aging, AP aging.
+Second: P&L by quarter against last year, cash flow, budget versus actual,
+revenue by customer, expense by vendor. All of the second batch except cash
+flow is computed from the normalized ledger, so it works for every connector.
 """
 
 from __future__ import annotations
@@ -21,8 +24,9 @@ class Template:
     title: str
     sheet: str
     query: str
-    report: str | None  # stored QuickBooks report; None for the trial balance
+    report: str | None  # a stored report (report_cells); None for the trial balance and ledger tables
     description: str
+    table: str | None = None  # a table computed from the normalized ledger (analysis_tables)
 
 
 TEMPLATES: dict[str, Template] = {
@@ -38,10 +42,24 @@ TEMPLATES: dict[str, Template] = {
                  "What each customer owes, by age: current, 1-30, 31-60, 61-90, over 90 days."),
         Template("ap-aging", "Accounts payable aging", "AP Aging", "APAging", "AgedPayables",
                  "What is owed to each vendor, by age."),
+        Template("pnl-quarterly", "Profit and loss by quarter, against last year", "P&L by Quarter",
+                 "ProfitAndLossByQuarter", None,
+                 "This fiscal year's quarters so far, the same quarters last year, and the change year to date.",
+                 table="pnl-quarterly"),
+        Template("cash-flow", "Statement of cash flows", "Cash Flow", "CashFlowByMonth", "CashFlow",
+                 "Operating, investing and financing cash flows by month."),
+        Template("budget-vs-actual", "Budget versus actual", "Budget vs Actual", "BudgetVsActual", None,
+                 "This fiscal year's budget against the books, year to date and for the full year.",
+                 table="budget-vs-actual"),
+        Template("revenue-by-customer", "Revenue by customer", "Revenue by Customer", "RevenueByCustomer", None,
+                 "Revenue per customer for the last twelve months, largest first.", table="revenue-by-customer"),
+        Template("expense-by-vendor", "Expenses by vendor", "Expense by Vendor", "ExpenseByVendor", None,
+                 "Expenses per vendor for the last twelve months, largest first.", table="expense-by-vendor"),
     ]
 }
 
 FIRST_BATCH = ["trial-balance", "pnl-monthly", "balance-sheet", "ar-aging", "ap-aging"]
+ALL_TEMPLATES = list(TEMPLATES)
 
 
 def workbook_spec(template_ids: list[str], tenant_id: str, port: int = 8765) -> dict:
@@ -55,7 +73,10 @@ def workbook_spec(template_ids: list[str], tenant_id: str, port: int = 8765) -> 
     sheets = []
     for template_id in dict.fromkeys(template_ids):
         t = TEMPLATES[template_id]
-        if t.report:
+        if t.table:
+            formula = excel.table_m(t.table, port)
+            hide, kind = ["Section", "Kind"], "Kind"
+        elif t.report:
             formula = excel.report_m(t.report, port)
             hide, kind = ["Section", "Kind"], "Kind"
         else:

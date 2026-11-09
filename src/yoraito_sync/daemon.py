@@ -13,7 +13,7 @@ import secrets
 import threading
 import time
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 import httpx
@@ -35,7 +35,7 @@ from yoraito_core.ratelimit import RateLimiter
 from yoraito_core.secretstore import SecretStore
 from yoraito_core.storage import SnapshotStore
 
-from . import APP, __version__, excel, report_tables, sheets, templates
+from . import APP, __version__, analysis_tables, excel, report_tables, sheets, templates
 from .settings import Settings
 from .sync_loop import ConnectionRegistry, SyncLog, SyncRunner, SyncStateStore
 
@@ -230,6 +230,31 @@ def create_app(services: Services) -> LocalGuard:
             table = None
         if table is None:
             raise HTTPException(404, "no_report")
+        return table
+
+    @api.get("/api/v1/tenants/{tenant_id}/tables/{table_name}")
+    def analysis(tenant_id: str, table_name: str, as_of: date | None = None, fiscal_start_month: int | None = None):
+        if table_name not in analysis_tables.ANALYSES:
+            raise HTTPException(404, "unknown_table")
+        month = fiscal_start_month
+        if month is None:
+            try:
+                state = s.states.load(tenant_id)
+            except ValueError:
+                raise HTTPException(404, "unknown_tenant") from None
+            # The sync's history starts on the first day of a fiscal year.
+            month = date.fromisoformat(state.history_start).month if state else 1
+        if not 1 <= month <= 12:
+            raise HTTPException(400, "bad_fiscal_start_month")
+        try:
+            # Default to the last complete month: comparing a few days of this month with all of
+            # the same month last year (or a full month of budget) misleads.
+            through = as_of or (date.today().replace(day=1) - timedelta(days=1))
+            table = analysis_tables.analysis_table(s.store, tenant_id, table_name, through, month)
+        except ValueError:
+            table = None
+        if table is None:
+            raise HTTPException(404, "no_data")
         return table
 
     @api.get("/api/v1/excel/templates")
