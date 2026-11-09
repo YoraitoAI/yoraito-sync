@@ -16,6 +16,9 @@
     yoraito-sync google connect             open the Google login (Sheets)
     yoraito-sync sheets push --tenant demo  write the latest trial balance to a sheet
     yoraito-sync open                       open the daemon's pages in the browser
+    yoraito-sync mcp                        the MCP server for AI clients (stdio; the client starts it)
+    yoraito-sync mcp config                 the snippet to add yoraito-sync to Claude Desktop, Cursor and others
+    yoraito-sync mcp log                    the last MCP tool calls, and whether the log is intact
 """
 
 from __future__ import annotations
@@ -57,6 +60,32 @@ def _call(client: httpx.Client, method: str, path: str, **kw) -> dict:
     return response.json()
 
 
+def _mcp(action: str, settings: Settings, store: SecretStore) -> None:
+    from yoraito_core.mcp import ToolAudit
+    from yoraito_core.paths import app_dir
+
+    audit = ToolAudit(app_dir(APP) / "mcp_tool_calls.jsonl")
+    if action == "config":
+        # The client starts the server itself; the same Python that runs this command runs it.
+        print(json.dumps({"mcpServers": {"yoraito-sync": {
+            "command": sys.executable, "args": ["-m", "yoraito_sync.cli", "mcp"]}}}, indent=2))
+        return
+    if action == "log":
+        intact, broken_at = audit.verify()
+        print("audit log intact" if intact else f"audit log BROKEN at line {broken_at}: edited or deleted entries")
+        for entry in audit.entries(20):
+            print(f"{entry['finished_at'][:19]}  {entry['status']:<5}  {entry['tool']:<14}  "
+                  f"{entry['summary'] or entry['error']}")
+        return
+    from yoraito_core.mcp import DaemonClient
+
+    from .mcp_server import run_stdio
+
+    key = installkey.load_or_create(store, APP)
+    daemon = DaemonClient(settings.base_url, key, start_hint="Start it with: yoraito-sync serve")
+    run_stdio(daemon, audit, app_dir(APP) / "exports", key, settings.port)
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="yoraito-sync")
     parser.add_argument("--no-keychain", action="store_true", help="keep secrets in memory only (testing)")
@@ -93,6 +122,8 @@ def main(argv: list[str] | None = None) -> None:
     sh.add_argument("--tenant", required=True)
     sh.add_argument("--spreadsheet-id")
     sub.add_parser("open")
+    mc = sub.add_parser("mcp")
+    mc.add_argument("action", nargs="?", default="run", choices=["run", "config", "log"])
     args = parser.parse_args(argv)
 
     settings = Settings.load()
@@ -109,6 +140,8 @@ def main(argv: list[str] | None = None) -> None:
         services.runner.start_schedule()
         # Access logs off: OAuth callback query strings carry codes and sealed tokens.
         uvicorn.run(create_app(services), host="127.0.0.1", port=settings.port, access_log=False)
+    elif args.cmd == "mcp":
+        _mcp(args.action, settings, store)
     elif args.cmd == "key":
         value = installkey.rotate(store, APP) if args.action == "rotate" else installkey.load_or_create(store, APP)
         print(value)

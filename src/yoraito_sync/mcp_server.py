@@ -1,0 +1,245 @@
+"""yoraito-sync's MCP server: its tools for AI clients (Claude, Cursor, OpenCode, ...).
+
+It runs over stdio, started by the client (``yoraito-sync mcp``), and talks to
+the yoraito-sync daemon on 127.0.0.1 with the per-install key, like Excel does.
+Every number it returns comes from the daemon (stored snapshots, DuckDB); the
+model chooses tools and explains. Every call is written to a hash-chained
+audit log (``~/.yoraito/sync/mcp_tool_calls.jsonl``).
+
+Tool names follow the PRD's ``sync.*`` list with underscores (``sync_pull``),
+because some clients reject dots in tool names. ``sync.coa_map`` waits for the
+chart-of-accounts mapping; it is not built yet.
+"""
+
+from __future__ import annotations
+
+import csv
+import logging
+import re
+import sys
+import time
+from datetime import date
+from importlib import resources
+from pathlib import Path
+from typing import Any, Literal
+
+from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
+from mcp.types import ToolAnnotations
+
+from yoraito_core.mcp import DaemonClient, DaemonError, ToolAudit, audited, create_server, server_instructions
+
+from . import __version__, excel
+from . import templates as template_catalog
+from .analysis_tables import ANALYSES
+
+SKILL_URI = "yoraito://skills/yoraito-sync"
+_FILE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 _.-]{0,100}$")
+
+READ = ToolAnnotations(read_only_hint=True, open_world_hint=False)
+CHANGES = ToolAnnotations(read_only_hint=False, destructive_hint=False, open_world_hint=False)
+CALLS_ACCOUNTING = ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=True,
+                                   open_world_hint=True)
+
+PRODUCT = """\
+yoraito-sync keeps a local, versioned copy of a company's accounting data (QuickBooks Online, Xero) on this \
+computer: general ledger, trial balance, reports, budgets and master data. These tools read that copy, start \
+syncs, trace numbers to their source and export them to Excel or CSV. Nothing here writes to the accounting system."""
+
+WORKFLOW = """\
+Typical workflow:
+1. sync_status: which companies are connected (their tenant_id) and when each last synced.
+2. sync_pull if the data is stale (ask first; it calls the accounting system).
+3. sync_reports, then sync_report for statements and analyses, or sync_query for anything else (SQL over \
+general_ledger, trial_balance, master_data, budget, report_cells).
+4. sync_diff to see what changed between syncs; sync_lineage to trace a trial balance figure to ledger lines.
+5. sync_export to hand the user an Excel workbook or a CSV file."""
+
+
+def skill_text() -> str:
+    return resources.files("yoraito_sync").joinpath("skills", "yoraito-sync.md").read_text(encoding="utf-8")
+
+
+def _rows(table: dict, max_rows: int) -> dict:
+    rows = table.get("rows") or []
+    out = {k: v for k, v in table.items() if k != "rows"}
+    out["rows"] = rows[:max_rows]
+    out["total_rows"] = len(rows)
+    out["truncated"] = len(rows) > max_rows
+    return out
+
+
+def build_server(daemon: DaemonClient, audit: ToolAudit, exports_dir: Path, install_key: str,
+                 port: int = 8765) -> MCPServer:
+    server = create_server("yoraito-sync", server_instructions(PRODUCT, WORKFLOW), version=__version__)
+
+    def report_table(tenant_id: str, name: str, as_of: str | None = None) -> dict:
+        if name in ("TrialBalance", "trial-balance", "trial_balance"):
+            return daemon.get(f"/api/v1/tenants/{tenant_id}/trial-balance")
+        if name in ANALYSES:
+            return daemon.get(f"/api/v1/tenants/{tenant_id}/tables/{name}", as_of=as_of)
+        if not re.fullmatch(r"[A-Za-z]{2,64}", name):
+            raise ValueError(f"unknown report {name!r}; call sync_reports for the list")
+        return daemon.get(f"/api/v1/tenants/{tenant_id}/reports/{name}/table")
+
+    @server.tool(name="sync_status", annotations=READ)
+    @audited(audit, "sync_status")
+    def sync_status() -> dict[str, Any]:
+        """Connected companies (tenant_id, system, name), whether a sync is running, when each last synced and
+        how it went, and the sync schedule."""
+        status = daemon.get("/api/v1/sync/status")
+        status["schedule"] = daemon.get("/api/v1/sync/schedule")
+        return status
+
+    @server.tool(name="sync_connect", annotations=CHANGES)
+    @audited(audit, "sync_connect")
+    def sync_connect(provider: Literal["quickbooks", "xero"],
+                     quickbooks_mode: Literal["hosted", "byo"] = "hosted",
+                     environment: Literal["production", "sandbox"] = "production") -> dict[str, Any]:
+        """Start connecting a QuickBooks or Xero company. Returns a login link: show it to the user, who opens it,
+        signs in and picks the company. The first sync then starts by itself."""
+        if provider == "quickbooks":
+            reply = daemon.post("/api/v1/qbo/connect", {"mode": quickbooks_mode, "environment": environment})
+        else:
+            try:
+                reply = daemon.post("/api/v1/xero/connect")
+            except DaemonError as exc:
+                if exc.status == 404:
+                    raise ToolError("This version of yoraito-sync cannot connect Xero yet.") from None
+                raise
+        return {"authorize_url": reply["authorize_url"],
+                "next_step": "Open this link in a browser on this computer, sign in and choose the company."}
+
+    @server.tool(name="sync_pull", annotations=CALLS_ACCOUNTING)
+    @audited(audit, "sync_pull")
+    def sync_pull(tenant_id: str, full: bool = False, wait_seconds: int = 0) -> dict[str, Any]:
+        """Sync one company now from its accounting system. full=True pulls everything again instead of only
+        what changed. With wait_seconds (up to 600), wait for the sync to finish and return its result."""
+        started = daemon.post(f"/api/v1/connections/{tenant_id}/sync", {"mode": "full" if full else "auto"})
+        deadline = time.monotonic() + max(0, min(wait_seconds, 600))
+        while time.monotonic() < deadline:
+            time.sleep(1)
+            company = next((c for c in daemon.get("/api/v1/sync/status")["companies"]
+                            if c["tenant_id"] == tenant_id), None)
+            if company and not company["running"]:
+                return {"tenant_id": tenant_id, "status": "finished", "result": company["last_sync"]}
+        return {"tenant_id": tenant_id, "status": "started" if wait_seconds <= 0 else "still running",
+                "mode": started.get("mode")}
+
+    @server.tool(name="sync_reports", annotations=READ)
+    @audited(audit, "sync_reports")
+    def sync_reports(tenant_id: str) -> dict[str, Any]:
+        """What sync_report can return for a company: the stored accounting reports, the trial balance, and the
+        analyses computed from the ledger."""
+        stored = daemon.get(f"/api/v1/tenants/{tenant_id}/reports")["reports"]
+        latest: dict[str, dict] = {}
+        for run in stored:
+            if run["report"] and (run["report"] not in latest or run["created_at"] > latest[run["report"]]["pulled_at"]):
+                latest[run["report"]] = {"report": run["report"], "pulled_at": run["created_at"],
+                                         "params": run.get("params", {})}
+        return {"tenant_id": tenant_id, "reports": sorted(latest.values(), key=lambda r: r["report"]),
+                "always": ["TrialBalance"], "analyses": list(ANALYSES)}
+
+    @server.tool(name="sync_report", annotations=READ)
+    @audited(audit, "sync_report")
+    def sync_report(tenant_id: str, name: str, max_rows: int = 200, as_of: str | None = None) -> dict[str, Any]:
+        """One report as a table: a stored report (ProfitAndLoss, BalanceSheet, CashFlow, AgedReceivables,
+        AgedPayables), TrialBalance, or an analysis (pnl-quarterly, budget-vs-actual, revenue-by-customer,
+        expense-by-vendor; as_of YYYY-MM-DD picks the month they run through). Rows keep the report's layout;
+        Kind marks headings and totals."""
+        return _rows(report_table(tenant_id, name, as_of), max(1, min(max_rows, 2000)))
+
+    @server.tool(name="sync_query", annotations=READ)
+    @audited(audit, "sync_query")
+    def sync_query(tenant_id: str, sql: str, max_rows: int = 200) -> dict[str, Any]:
+        """Run one read-only SQL SELECT (DuckDB) over the company's tables: general_ledger, trial_balance,
+        master_data, budget, report_cells. Use it for totals, filters and comparisons instead of calculating.
+        Amounts come back as exact decimal text."""
+        return daemon.post(f"/api/v1/tenants/{tenant_id}/query",
+                           {"sql": sql, "limit": max(1, min(max_rows, 10_000))})
+
+    @server.tool(name="sync_diff", annotations=READ)
+    @audited(audit, "sync_diff")
+    def sync_diff(tenant_id: str, from_snapshot: str | None = None, to_snapshot: str | None = None) -> dict[str, Any]:
+        """Accounts whose trial balance changed between two syncs (default: the last two)."""
+        if not (from_snapshot and to_snapshot):
+            snaps = daemon.get(f"/api/v1/tenants/{tenant_id}/snapshots", dataset="trial_balance")["snapshots"]
+            if len(snaps) < 2:
+                raise ToolError("Only one trial balance has been stored so far, so there is nothing to compare.")
+            from_snapshot = from_snapshot or snaps[-2]["snapshot_id"]
+            to_snapshot = to_snapshot or snaps[-1]["snapshot_id"]
+        diff = daemon.get(f"/api/v1/tenants/{tenant_id}/trial-balance/diff",
+                          from_snapshot=from_snapshot, to_snapshot=to_snapshot)
+        return {"tenant_id": tenant_id, "from_snapshot": from_snapshot, "to_snapshot": to_snapshot, **diff}
+
+    @server.tool(name="sync_lineage", annotations=READ)
+    @audited(audit, "sync_lineage")
+    def sync_lineage(tenant_id: str, account_id: str, snapshot: str | None = None) -> dict[str, Any]:
+        """Where a trial balance figure came from: its snapshot and source reference in the accounting system,
+        the account's ledger lines by month, the largest lines, and how far the stored ledger explains it."""
+        return daemon.get(f"/api/v1/tenants/{tenant_id}/lineage/trial-balance/{account_id}", snapshot=snapshot)
+
+    @server.tool(name="sync_schedule", annotations=CHANGES)
+    @audited(audit, "sync_schedule")
+    def sync_schedule(interval_minutes: int | None = None) -> dict[str, Any]:
+        """Read the sync schedule, or set how often every company syncs (minutes, 0 turns it off). Ask the user
+        before changing it."""
+        if interval_minutes is None:
+            return daemon.get("/api/v1/sync/schedule")
+        return daemon.put("/api/v1/sync/schedule", {"interval_minutes": interval_minutes})
+
+    @server.tool(name="sync_export", annotations=CHANGES)
+    @audited(audit, "sync_export")
+    def sync_export(tenant_id: str, format: Literal["xlsx", "csv"] = "xlsx", templates: list[str] | None = None,
+                    report: str | None = None, file_name: str | None = None) -> dict[str, Any]:
+        """Write a file the user can open, in yoraito-sync's exports folder (never overwriting).
+        xlsx: an Excel workbook of templates that refresh from yoraito-sync (Windows with Excel; default all ten).
+        csv: one report or analysis as a CSV file (name it in report)."""
+        exports_dir.mkdir(parents=True, exist_ok=True)
+        stem = file_name or f"{tenant_id}-{report or 'templates'}-{date.today().isoformat()}"
+        stem = stem.rsplit(".", 1)[0] if stem.lower().endswith((".xlsx", ".csv")) else stem
+        if not _FILE_NAME.match(stem):
+            raise ValueError("file_name: letters, digits, spaces, '.', '_' and '-' only")
+        path = exports_dir / f"{stem}.{format}"
+        if path.exists():
+            raise ValueError(f"{path.name} already exists in the exports folder; choose another file_name")
+        if format == "xlsx":
+            spec = template_catalog.workbook_spec(templates or template_catalog.ALL_TEMPLATES, tenant_id, port)
+            try:
+                built = excel.build_workbook(spec, path, install_key)
+            except excel.BuildError as exc:
+                raise ToolError(str(exc)) from None
+            return {"path": str(path), "sheets": built["sheets"]}
+        if not report:
+            raise ValueError("csv export needs report (a name from sync_reports)")
+        table = report_table(tenant_id, report)
+        columns = [c["name"] if isinstance(c, dict) else c for c in table.get("columns") or []] or \
+            list((table.get("rows") or [{}])[0].keys())
+        with path.open("w", newline="", encoding="utf-8-sig") as fh:
+            writer = csv.DictWriter(fh, fieldnames=columns, extrasaction="ignore")
+            writer.writeheader()
+            for row in table.get("rows") or []:
+                writer.writerow(row)
+        return {"path": str(path), "rows": len(table.get("rows") or [])}
+
+    @server.resource(SKILL_URI, name="yoraito-sync skill", mime_type="text/markdown",
+                     description="How to use these tools for a month-end review, a variance question or an export.")
+    def skill() -> str:
+        return skill_text()
+
+    @server.prompt(name="review_month", description="Review one company's month: freshness, statements, "
+                                                    "what changed, and where the big numbers come from.")
+    def review_month(tenant_id: str, month: str) -> str:
+        return (f"Review {month} for {tenant_id} with the yoraito-sync tools. Check sync_status first and offer "
+                f"sync_pull if the last sync is old. Then read ProfitAndLoss and BalanceSheet with sync_report, "
+                f"run sync_diff, and for the three largest movements use sync_lineage. Every figure must come "
+                f"from a tool result, with its snapshot id.")
+
+    return server
+
+
+def run_stdio(daemon: DaemonClient, audit: ToolAudit, exports_dir: Path, install_key: str, port: int) -> None:
+    # stdout carries the protocol; anything else goes to stderr, and per-request HTTP logs are noise there.
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+    print("yoraito-sync MCP server on stdio", file=sys.stderr)
+    build_server(daemon, audit, exports_dir, install_key, port).run("stdio")

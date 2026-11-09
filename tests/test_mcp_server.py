@@ -1,0 +1,149 @@
+"""The MCP server end to end in-process: an MCP client, the server, the daemon app, demo data."""
+
+import asyncio
+import sys
+
+import pytest
+from starlette.testclient import TestClient
+
+from conftest import PORT
+from yoraito_core.mcp import DaemonClient, ToolAudit
+from yoraito_sync.daemon import create_app
+from yoraito_sync.demo import load_demo
+from yoraito_sync.mcp_server import SKILL_URI, build_server
+
+mcp = pytest.importorskip("mcp")
+from mcp import Client  # noqa: E402
+
+
+@pytest.fixture
+def server(services, key, tmp_path):
+    load_demo(services.store)
+    app = TestClient(create_app(services), base_url=f"http://127.0.0.1:{PORT}")
+    daemon = DaemonClient(f"http://127.0.0.1:{PORT}", key, http=app)
+    audit = ToolAudit(tmp_path / "mcp_tool_calls.jsonl")
+    srv = build_server(daemon, audit, tmp_path / "exports", key, PORT)
+    srv.audit = audit
+    srv.exports = tmp_path / "exports"
+    return srv
+
+
+def call(server, *calls):
+    async def main():
+        async with Client(server) as client:
+            return [await client.call_tool(name, args) for name, args in calls]
+
+    return asyncio.run(main())
+
+
+def test_tools_and_annotations(server):
+    async def main():
+        async with Client(server) as client:
+            return (await client.list_tools()).tools
+
+    tools = {t.name: t for t in asyncio.run(main())}
+    assert set(tools) == {"sync_status", "sync_connect", "sync_pull", "sync_reports", "sync_report", "sync_query",
+                          "sync_diff", "sync_lineage", "sync_schedule", "sync_export"}
+    for name in ("sync_status", "sync_reports", "sync_report", "sync_query", "sync_diff", "sync_lineage"):
+        assert tools[name].annotations.read_only_hint is True, name
+    assert tools["sync_pull"].annotations.open_world_hint is True
+    assert tools["sync_export"].annotations.read_only_hint is False
+
+
+def test_reading_tools(server):
+    status, reports, pnl, tb, query, lineage = call(
+        server,
+        ("sync_status", {}),
+        ("sync_reports", {"tenant_id": "demo"}),
+        ("sync_report", {"tenant_id": "demo", "name": "ProfitAndLoss", "max_rows": 5}),
+        ("sync_report", {"tenant_id": "demo", "name": "TrialBalance"}),
+        ("sync_query", {"tenant_id": "demo", "sql": "SELECT sum(credit) - sum(debit) AS revenue FROM general_ledger "
+                        "WHERE account_id = '1' AND transaction_date >= DATE '2026-01-01'"}),
+        ("sync_lineage", {"tenant_id": "demo", "account_id": "1"}),
+    )
+    assert not any(r.is_error for r in (status, reports, pnl, tb, query, lineage))
+    assert status.structured_content["schedule"] == {"interval_minutes": 0, "on": False}
+    assert {r["report"] for r in reports.structured_content["reports"]} >= {"ProfitAndLoss", "BalanceSheet"}
+    assert "budget-vs-actual" in reports.structured_content["analyses"]
+    assert len(pnl.structured_content["rows"]) == 5 and pnl.structured_content["truncated"] is True
+    assert len(tb.structured_content["rows"]) == 8
+    assert query.structured_content["rows"] == [["61230.1500"]]
+    assert lineage.structured_content["ledger"]["difference_from_trial_balance"] == "0.0000"
+
+
+def test_diff_between_the_last_two_syncs(server, services):
+    (first,) = call(server, ("sync_diff", {"tenant_id": "demo"}))
+    assert first.is_error and "Only one trial balance" in first.content[0].text
+    load_demo(services.store, variant=2)
+    (diff,) = call(server, ("sync_diff", {"tenant_id": "demo"}))
+    changes = {c["account_id"]: c["delta"] for c in diff.structured_content["changes"]}
+    assert changes == {"35": -250.0, "7": 250.0}
+
+
+def test_errors_reach_the_model_as_messages(server):
+    unknown, refused, missing = call(
+        server,
+        ("sync_report", {"tenant_id": "nobody", "name": "ProfitAndLoss"}),
+        ("sync_query", {"tenant_id": "demo", "sql": "COPY (SELECT 1) TO 'x.csv'"}),
+        ("sync_pull", {"tenant_id": "qbo-404"}),
+    )
+    assert unknown.is_error and "no_report" in unknown.content[0].text
+    assert refused.is_error and "single read-only SELECT" in refused.content[0].text
+    assert missing.is_error and "not_connected" in missing.content[0].text
+
+
+def test_connect_returns_a_link_for_the_user(server):
+    (qbo,) = call(server, ("sync_connect", {"provider": "quickbooks"}))
+    assert not qbo.is_error
+    assert qbo.structured_content["authorize_url"].startswith("https://appcenter.intuit.com/connect/oauth2?")
+    # Xero needs the app's client id in settings; without it the daemon says so.
+    (xero,) = call(server, ("sync_connect", {"provider": "xero"}))
+    assert xero.is_error and "xero_client_not_configured" in xero.content[0].text
+
+
+def test_schedule_change(server, services):
+    (changed,) = call(server, ("sync_schedule", {"interval_minutes": 180}))
+    assert changed.structured_content == {"interval_minutes": 180, "on": True}
+    services.runner.stop()
+
+
+def test_csv_export_never_overwrites(server):
+    ok, again = call(
+        server,
+        ("sync_export", {"tenant_id": "demo", "format": "csv", "report": "AgedReceivables", "file_name": "ar"}),
+        ("sync_export", {"tenant_id": "demo", "format": "csv", "report": "AgedReceivables", "file_name": "ar"}),
+    )
+    path = server.exports / "ar.csv"
+    assert ok.structured_content == {"path": str(path), "rows": 3}
+    text = path.read_text(encoding="utf-8-sig")
+    assert text.splitlines()[0].startswith("Line,") and "Acme Corporation" in text
+    assert again.is_error and "already exists" in again.content[0].text
+    (bad,) = call(server, ("sync_export", {"tenant_id": "demo", "format": "csv", "report": "AgedReceivables",
+                                           "file_name": "../escape"}))
+    assert bad.is_error and not (server.exports.parent / "escape.csv").exists()
+
+
+def test_xlsx_export_explains_when_excel_is_missing(server, monkeypatch):
+    monkeypatch.setattr(sys, "platform", "darwin")
+    (result,) = call(server, ("sync_export", {"tenant_id": "demo"}))
+    assert result.is_error and "Excel for Windows" in result.content[0].text
+
+
+def test_every_call_is_audited(server):
+    call(server, ("sync_status", {}), ("sync_query", {"tenant_id": "demo", "sql": "DROP TABLE trial_balance"}))
+    entries = server.audit.entries()
+    assert [(e["tool"], e["status"]) for e in entries] == [("sync_query", "error"), ("sync_status", "ok")]
+    assert entries[0]["arguments"]["sql"] == "DROP TABLE trial_balance"
+    assert server.audit.verify() == (True, None)
+
+
+def test_skill_resource_and_prompt(server):
+    async def main():
+        async with Client(server) as client:
+            skill = await client.read_resource(SKILL_URI)
+            prompt = await client.get_prompt("review_month", {"tenant_id": "demo", "month": "2026-10"})
+            return skill, prompt
+
+    skill, prompt = asyncio.run(main())
+    assert skill.contents[0].text.startswith("---\nname: yoraito-sync")
+    assert "sync_lineage" in prompt.messages[0].content.text
