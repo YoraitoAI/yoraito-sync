@@ -8,6 +8,7 @@ from fake_company import REALM, FakeCompany
 from yoraito_core import installkey
 from yoraito_core.connectors.quickbooks.auth import DirectExchanger, TokenSet, TokenVault
 from yoraito_core.connectors.quickbooks.client import QboClient
+from yoraito_core.connectors.quickbooks.connector import QuickBooksConnector
 from yoraito_core.ratelimit import RateLimiter
 from yoraito_core.secretstore import MemorySecretStore
 from yoraito_core.storage import SnapshotStore
@@ -68,7 +69,8 @@ def parts(tmp_path):
 
 def sync(client, parts, **kw):
     store, states, log = parts
-    return run_sync(client, store, states, log, today=kw.pop("now", NOW).date(), now=kw.pop("at", NOW), **kw)
+    return run_sync(QuickBooksConnector(client), store, states, log, today=kw.pop("now", NOW).date(),
+                    now=kw.pop("at", NOW), **kw)
 
 
 def test_default_history_starts_at_previous_fiscal_year():
@@ -87,11 +89,11 @@ def test_first_sync_is_full(company, client, parts):
     assert requests[0] == ("2025-04-01", "2025-04-30")
     assert requests[-1] == ("2026-11-01", "2026-11-30")
     assert len(requests) == 20
-    state = states.load(REALM)
+    state = states.load(TENANT)
     assert (state.history_start, state.cdc_since, state.last_full_at) == ("2025-04-01", NOW.isoformat(), NOW.isoformat())
     _, ledger = store.read_current(TENANT, "general_ledger")
     assert sorted(set(ledger.column("transaction_id").to_pylist())) == ["120", "130"]
-    assert log.entries(REALM)[0]["mode"] == "full"
+    assert log.entries(TENANT)[0]["mode"] == "full"
 
 
 def test_incremental_pulls_only_changed_and_recent_months(company, client, parts):
@@ -120,7 +122,7 @@ def test_incremental_pulls_only_changed_and_recent_months(company, client, parts
     store, states, _ = parts
     _, ledger = store.read_current(TENANT, "general_ledger")
     assert sorted(set(ledger.column("transaction_id").to_pylist())) == ["120", "300"]
-    assert states.load(REALM).cdc_since == later.isoformat()
+    assert states.load(TENANT).cdc_since == later.isoformat()
 
 
 @pytest.mark.parametrize("prepare, reason", [
@@ -131,9 +133,9 @@ def test_incremental_pulls_only_changed_and_recent_months(company, client, parts
 ])
 def test_falls_back_to_full_sync(company, client, parts, prepare, reason):
     store, states, _ = parts
-    states.save(SyncState(realm_id=REALM, history_start="2026-09-01", cdc_since=(NOW - timedelta(hours=1)).isoformat(),
+    states.save(SyncState(tenant_id=TENANT, history_start="2026-09-01", cdc_since=(NOW - timedelta(hours=1)).isoformat(),
                           last_full_at=(NOW - timedelta(days=1)).isoformat()))
-    state = states.load(REALM)
+    state = states.load(TENANT)
     prepare(state, company)
     states.save(state)
     result = sync(client, parts)
@@ -143,13 +145,13 @@ def test_falls_back_to_full_sync(company, client, parts, prepare, reason):
 
 def test_failed_sync_keeps_the_old_checkpoint(company, client, parts):
     store, states, log = parts
-    states.save(SyncState(realm_id=REALM, history_start="2026-09-01", cdc_since="2026-11-07T11:00:00+00:00",
+    states.save(SyncState(tenant_id=TENANT, history_start="2026-09-01", cdc_since="2026-11-07T11:00:00+00:00",
                           last_full_at="2026-11-06T00:00:00+00:00"))
     company.unbalanced = True
     result = sync(client, parts, mode="full")
     assert not result.ok and "does not balance" in result.error
-    assert states.load(REALM).cdc_since == "2026-11-07T11:00:00+00:00"
-    assert log.entries(REALM)[0]["ok"] is False
+    assert states.load(TENANT).cdc_since == "2026-11-07T11:00:00+00:00"
+    assert log.entries(TENANT)[0]["ok"] is False
 
 
 def test_daemon_sync_endpoints(company, http, tmp_path, monkeypatch):
@@ -161,7 +163,7 @@ def test_daemon_sync_endpoints(company, http, tmp_path, monkeypatch):
     secrets.set("qbo:byo-app", '{"client_id": "id", "client_secret": "secret"}')
     now = datetime.now().timestamp()
     services.vault().save(TokenSet("acc", "ref", now + 3600, now + 8_640_000, REALM), "sandbox", "byo")
-    services.registry.add(REALM, "sandbox", "Cobalt Ridge")
+    services.registry.add(TENANT, "quickbooks", REALM, "Cobalt Ridge", environment="sandbox")
     api = TestClient(create_app(services), base_url="http://127.0.0.1:8765")
     api.headers[installkey.KEY_HEADER] = installkey.load_or_create(secrets, APP)
 
@@ -169,12 +171,20 @@ def test_daemon_sync_endpoints(company, http, tmp_path, monkeypatch):
     assert api.post(f"/api/v1/qbo/{REALM}/sync", json={"mode": "sometimes"}).status_code == 400
     started = api.post(f"/api/v1/qbo/{REALM}/sync", json={"mode": "full"})
     assert started.status_code == 202
-    wait_until_idle(services.runner, REALM)
+    wait_until_idle(services.runner, TENANT)
     status = api.get("/api/v1/sync/status").json()
     company_status = status["companies"][0]
-    assert company_status["realm_id"] == REALM and company_status["running"] is False
+    assert (company_status["tenant_id"], company_status["provider"], company_status["account_id"]) == (
+        TENANT, "quickbooks", REALM)
+    assert company_status["running"] is False
     assert company_status["last_sync"]["ok"] is True, company_status["last_sync"]["error"]
     assert api.get("/api/v1/sync/log", params={"realm_id": REALM}).json()["entries"][0]["mode"] == "full"
+    assert api.get("/api/v1/sync/log", params={"tenant_id": TENANT}).json()["entries"][0]["provider"] == "quickbooks"
+    assert [c["tenant_id"] for c in api.get("/api/v1/connections").json()["connections"]] == [TENANT]
+    again = api.post(f"/api/v1/connections/{TENANT}/sync", json={})
+    assert again.status_code == 202
+    wait_until_idle(services.runner, TENANT)
+    assert api.post("/api/v1/connections/xero-nobody/sync", json={}).status_code == 404
     # The trial balance pull reads the April fiscal year start from the month name.
     pulled = api.post(f"/api/v1/qbo/{REALM}/pull/trial-balance", json={"as_of": "2026-10-31"})
     assert pulled.status_code == 200, pulled.text
@@ -223,7 +233,68 @@ def test_connecting_a_company_starts_its_first_sync(company, http, tmp_path, mon
     state = parse_qs(urlparse(url).query)["state"][0]
     page = api.get("/oauth/qbo/callback", params={"code": "c", "state": state, "realmId": REALM})
     assert page.status_code == 200 and "first sync has started" in page.text
-    assert services.registry.all()[REALM]["company_name"] == "Cobalt Ridge"
-    wait_until_idle(services.runner, REALM)
-    entry = services.sync_log.entries(REALM)[0]
+    assert services.registry.get(TENANT) == {"provider": "quickbooks", "account_id": REALM,
+                                             "company_name": "Cobalt Ridge", "environment": "sandbox"}
+    wait_until_idle(services.runner, TENANT)
+    entry = services.sync_log.entries(TENANT)[0]
     assert (entry["mode"], entry["reason"], entry["ok"]) == ("full", "requested", True)
+
+
+class NoChangeTracking:
+    """A connector for a system that cannot list changes, as Tally cannot."""
+
+    provider = "fake"
+    account_id = "1"
+    tenant_id = "fake-1"
+
+    def __init__(self):
+        self.recent_calls = []
+
+    def company_settings(self):
+        from yoraito_core.connectors.base import CompanySettings
+
+        return CompanySettings("Fake", "USD", False, False, False, 1)
+
+    def pull_all(self, store, start, end, basis="Accrual"):
+        return {"general_ledger": {}}
+
+    def pull_recent(self, store, months, history_start, end, today, basis="Accrual"):
+        self.recent_calls.append(list(months))
+        return {"general_ledger": {f"{basis}.{m}": None for m in months}}
+
+    def changed_months(self, store, since, now):
+        return None
+
+
+def test_system_without_change_tracking_repulls_recent_months(parts):
+    from yoraito_core.connectors.base import Connector
+
+    store, states, log = parts
+    fake = NoChangeTracking()
+    assert isinstance(fake, Connector)
+    states.save(SyncState(tenant_id="fake-1", history_start="2025-01-01", cdc_since=NOW.isoformat(),
+                          last_full_at=NOW.isoformat()))
+    result = run_sync(fake, store, states, log, today=NOW.date(), now=NOW, recent_months=3)
+    assert result.ok and result.mode == "incremental"
+    assert fake.recent_calls == [["2026-09", "2026-10", "2026-11"]]
+    assert "cannot list changes" in result.reason
+
+
+def test_months_back():
+    from yoraito_sync.sync_loop import months_back
+
+    assert months_back(date(2026, 1, 15), 3) == {"2026-01", "2025-12", "2025-11"}
+
+
+def test_registry_reads_the_old_realm_keyed_file(tmp_path):
+    import json as _json
+
+    from yoraito_sync.sync_loop import ConnectionRegistry
+
+    path = tmp_path / "connections.json"
+    path.write_text(_json.dumps({REALM: {"environment": "sandbox", "company_name": "Old"}}), encoding="utf-8")
+    registry = ConnectionRegistry(path)
+    assert registry.get(TENANT) == {"provider": "quickbooks", "account_id": REALM, "environment": "sandbox",
+                                    "company_name": "Old"}
+    registry.add("xero-abc", "xero", "abc", "New")
+    assert set(registry.all()) == {TENANT, "xero-abc"}

@@ -23,7 +23,9 @@ from pydantic import BaseModel
 
 from yoraito_core import installkey
 from yoraito_core.connectors.quickbooks import auth as qbo_auth
+from yoraito_core.connectors.base import Connector
 from yoraito_core.connectors.quickbooks.client import QboClient
+from yoraito_core.connectors.quickbooks.connector import QuickBooksConnector
 from yoraito_core.connectors.quickbooks.pull import company_settings, pull_trial_balance, tenant_id_for
 from yoraito_core.localapi import LocalGuard
 from yoraito_core.oauth.sealed import new_keypair, open_sealed
@@ -64,7 +66,7 @@ class Services:
         self.registry = self.registry or ConnectionRegistry(home / "connections.json")
         self.states = self.states or SyncStateStore(home)
         self.sync_log = self.sync_log or SyncLog(home / "sync_log.jsonl")
-        self.runner = self.runner or SyncRunner(self.qbo_client, self.store, self.states, self.sync_log,
+        self.runner = self.runner or SyncRunner(self.connector, self.store, self.states, self.sync_log,
                                                 self.registry, self.settings.sync_interval_minutes)
 
     def install_key(self) -> str:
@@ -99,6 +101,15 @@ class Services:
         if connection is None:
             raise qbo_auth.QboAuthError(f"QuickBooks company {realm_id} is not connected")
         return QboClient(realm_id, vault, self.http, environment=connection.environment, limiter=self.limiter)
+
+    def connector(self, tenant_id: str) -> Connector:
+        """The connector for a connected company, whatever system it is in."""
+        entry = self.registry.get(tenant_id)
+        if entry is None:
+            raise KeyError(f"{tenant_id} is not connected")
+        if entry["provider"] == "quickbooks":
+            return QuickBooksConnector(self.qbo_client(entry["account_id"]))
+        raise KeyError(f"no connector for {entry['provider']}")
 
     def google(self) -> sheets.GoogleAuth:
         if not self.settings.google_client_id:
@@ -268,9 +279,10 @@ def create_app(services: Services) -> LocalGuard:
             vault.save(tokens, environment, mode, name)
         except Exception:  # the login worked; the name is only a label
             pass
-        s.registry.add(tokens.realm_id, environment, name)
+        tenant_id = tenant_id_for(tokens.realm_id)
+        s.registry.add(tenant_id, "quickbooks", tokens.realm_id, name, environment=environment)
         if s.settings.sync_on_connect:
-            s.runner.run_now(tokens.realm_id, "full")
+            s.runner.run_now(tenant_id, "full")
         label = html.escape(name or tokens.realm_id)
         return _page("QuickBooks connected",
                      f"<p>{label} is connected to yoraito-sync. The first sync has started; "
@@ -326,35 +338,49 @@ def create_app(services: Services) -> LocalGuard:
 
     # -- sync ----------------------------------------------------------------------
 
+    @api.get("/api/v1/connections")
+    def connections():
+        return {"connections": [{"tenant_id": t, **{k: v for k, v in info.items()}}
+                                for t, info in s.registry.all().items()]}
+
+    def _start_sync(tenant_id: str, mode: str):
+        if mode not in ("auto", "full"):
+            raise HTTPException(400, "bad_mode")
+        if s.registry.get(tenant_id) is None:
+            raise HTTPException(404, "not_connected")
+        if not s.runner.run_now(tenant_id, mode):
+            raise HTTPException(409, "sync_already_running")
+        return JSONResponse({"started": True, "tenant_id": tenant_id, "mode": mode}, status_code=202)
+
+    @api.post("/api/v1/connections/{tenant_id}/sync")
+    def connection_sync(tenant_id: str, body: SyncBody):
+        return _start_sync(tenant_id, body.mode)
+
     @api.post("/api/v1/qbo/{realm_id}/sync")
     def qbo_sync(realm_id: str, body: SyncBody):
-        if body.mode not in ("auto", "full"):
-            raise HTTPException(400, "bad_mode")
-        if s.vault().connection(realm_id) is None:
-            raise HTTPException(404, "not_connected")
-        if not s.runner.run_now(realm_id, body.mode):
-            raise HTTPException(409, "sync_already_running")
-        return JSONResponse({"started": True, "realm_id": realm_id, "mode": body.mode}, status_code=202)
+        return _start_sync(tenant_id_for(realm_id), body.mode)
 
     @api.get("/api/v1/sync/status")
     def sync_status():
         companies = []
-        for realm_id, info in s.registry.all().items():
-            state = s.states.load(realm_id)
-            last = s.sync_log.entries(realm_id, limit=1)
+        for tenant_id, info in s.registry.all().items():
+            state = s.states.load(tenant_id)
+            last = s.sync_log.entries(tenant_id, limit=1)
             companies.append({
-                "realm_id": realm_id,
-                "tenant_id": tenant_id_for(realm_id),
+                "tenant_id": tenant_id,
+                "provider": info.get("provider", ""),
+                "account_id": info.get("account_id", ""),
                 "company_name": info.get("company_name", ""),
-                "running": s.runner.is_running(realm_id),
+                "running": s.runner.is_running(tenant_id),
                 "history_start": state.history_start if state else None,
                 "last_sync": last[0] if last else None,
             })
         return {"interval_minutes": s.settings.sync_interval_minutes, "companies": companies}
 
     @api.get("/api/v1/sync/log")
-    def sync_log(realm_id: str | None = None, limit: int = 50):
-        return {"entries": s.sync_log.entries(realm_id, max(1, min(limit, 500)))}
+    def sync_log(tenant_id: str | None = None, realm_id: str | None = None, limit: int = 50):
+        tenant = tenant_id or (tenant_id_for(realm_id) if realm_id else None)
+        return {"entries": s.sync_log.entries(tenant, max(1, min(limit, 500)))}
 
     # -- Google Sheets ------------------------------------------------------------
 
