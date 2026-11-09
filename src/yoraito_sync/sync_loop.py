@@ -300,7 +300,11 @@ class SyncRunner:
             return
 
         def loop():
-            while not self._stop.wait(self.interval_minutes * 60):
+            # The interval can change while this runs (PUT /api/v1/sync/schedule). Zero means off:
+            # wait a minute and sync nothing, rather than wait(0) and start syncs back to back.
+            while not self._stop.wait(max(self.interval_minutes, 1) * 60):
+                if self.interval_minutes <= 0:
+                    continue
                 for tenant_id in self.due(datetime.now(timezone.utc)):
                     self.run_now(tenant_id)
 
