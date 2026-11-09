@@ -26,6 +26,9 @@ from yoraito_core.connectors.quickbooks import auth as qbo_auth
 from yoraito_core.connectors.base import Connector
 from yoraito_core.connectors.quickbooks.client import QboClient
 from yoraito_core.connectors.quickbooks.connector import QuickBooksConnector
+from yoraito_core.connectors.xero import auth as xero_auth
+from yoraito_core.connectors.xero.client import XeroClient
+from yoraito_core.connectors.xero.connector import XeroConnector
 from yoraito_core.connectors.quickbooks.pull import company_settings, pull_trial_balance, tenant_id_for
 from yoraito_core.localapi import LocalGuard
 from yoraito_core.oauth.sealed import new_keypair, open_sealed
@@ -59,7 +62,10 @@ class Services:
     # One limiter for every QuickBooks call the daemon makes, so a background
     # sync and an API request together stay under Intuit's per-company limits.
     limiter: RateLimiter = field(default_factory=RateLimiter)
+    # Xero allows 60 calls a minute per organisation.
+    xero_limiter: RateLimiter = field(default_factory=lambda: RateLimiter(per_minute=55, per_second=5))
     _vault: qbo_auth.TokenVault | None = None
+    _xero: xero_auth.XeroAuth | None = None
 
     def __post_init__(self) -> None:
         home = app_dir(APP)
@@ -67,7 +73,8 @@ class Services:
         self.states = self.states or SyncStateStore(home)
         self.sync_log = self.sync_log or SyncLog(home / "sync_log.jsonl")
         self.runner = self.runner or SyncRunner(self.connector, self.store, self.states, self.sync_log,
-                                                self.registry, self.settings.sync_interval_minutes)
+                                                self.registry, self.settings.sync_interval_minutes,
+                                                {"xero": self.settings.xero_sync_interval_minutes})
 
     def install_key(self) -> str:
         return installkey.load_or_create(self.secrets, APP)
@@ -109,7 +116,20 @@ class Services:
             raise KeyError(f"{tenant_id} is not connected")
         if entry["provider"] == "quickbooks":
             return QuickBooksConnector(self.qbo_client(entry["account_id"]))
+        if entry["provider"] == "xero":
+            client = XeroClient(entry["account_id"], entry["auth_id"], self.xero(), self.http,
+                                limiter=self.xero_limiter)
+            return XeroConnector(client)
         raise KeyError(f"no connector for {entry['provider']}")
+
+    def xero(self) -> xero_auth.XeroAuth:
+        """One Xero token store for the daemon's life, like the QuickBooks vault."""
+        if not self.settings.xero_client_id:
+            raise HTTPException(409, "xero_client_not_configured")
+        with self.lock:
+            if self._xero is None or self._xero.client_id != self.settings.xero_client_id:
+                self._xero = xero_auth.XeroAuth(self.settings.xero_client_id, self.secrets, self.http)
+            return self._xero
 
     def google(self) -> sheets.GoogleAuth:
         if not self.settings.google_client_id:
@@ -406,6 +426,47 @@ def create_app(services: Services) -> LocalGuard:
     def sync_log(tenant_id: str | None = None, realm_id: str | None = None, limit: int = 50):
         tenant = tenant_id or (tenant_id_for(realm_id) if realm_id else None)
         return {"entries": s.sync_log.entries(tenant, max(1, min(limit, 500)))}
+
+    # -- Xero ----------------------------------------------------------------------
+
+    # Xero allows http redirects to localhost (and nothing else that is not https).
+    xero_redirect = f"http://localhost:{port}/oauth/xero/callback"
+
+    @api.post("/api/v1/xero/connect")
+    def xero_connect():
+        s.xero()
+        verifier, challenge = pkce_pair()
+        nonce = s.pending.start("xero", verifier=verifier)
+        return {"authorize_url": xero_auth.authorize_url(s.settings.xero_client_id, xero_redirect,
+                                                          make_state(nonce, port), challenge)}
+
+    @api.get("/oauth/xero/callback")
+    def xero_callback(state: str = "", code: str = "", error: str = ""):
+        try:
+            pending = s.pending.finish(parse_state(state).nonce, "xero")
+        except (KeyError, ValueError):
+            return _page("Login link expired", "<p>Start the connection again from yoraito-sync.</p>", 400)
+        if error or not code:
+            return _page("Xero login cancelled", "<p>Nothing was connected.</p>", 400)
+        try:
+            login = s.xero().exchange_code(code, pending.data["verifier"], xero_redirect)
+            organisations = s.xero().connections(login.auth_id)
+        except xero_auth.XeroAuthError as exc:
+            return _page("Xero login failed", f"<p>{html.escape(str(exc))}</p>", 502)
+        if not organisations:
+            return _page("No organisation chosen", "<p>Xero did not share any organisation. Connect again and "
+                         "tick at least one.</p>", 400)
+        names = []
+        for org in organisations:
+            tenant_id = f"xero-{org['tenantId']}"
+            s.registry.add(tenant_id, "xero", org["tenantId"], org.get("tenantName") or "",
+                           auth_id=login.auth_id)
+            names.append(html.escape(org.get("tenantName") or org["tenantId"]))
+            if s.settings.sync_on_connect:
+                s.runner.run_now(tenant_id, "full")
+        listed = "".join(f"<li>{n}</li>" for n in names)
+        return _page("Xero connected", f"<p>Connected to yoraito-sync:</p><ul>{listed}</ul>"
+                     "<p>The first sync has started; you can close this tab.</p>")
 
     # -- Google Sheets ------------------------------------------------------------
 

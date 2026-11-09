@@ -12,6 +12,7 @@
     yoraito-sync qbo sync --realm ID [--full]   sync one QuickBooks company now
     yoraito-sync sync now --tenant ID [--full]  sync one connected company now (any system)
     yoraito-sync sync status | log [--tenant ID]
+    yoraito-sync xero connect               open the Xero login (any organisations you tick)
     yoraito-sync google connect             open the Google login (Sheets)
     yoraito-sync sheets push --tenant demo  write the latest trial balance to a sheet
     yoraito-sync open                       open the daemon's pages in the browser
@@ -83,6 +84,8 @@ def main(argv: list[str] | None = None) -> None:
     st.add_argument("--tenant")
     st.add_argument("--realm", help=argparse.SUPPRESS)
     st.add_argument("--full", action="store_true")
+    xr = sub.add_parser("xero")
+    xr.add_argument("action", choices=["connect"])
     g = sub.add_parser("google")
     g.add_argument("action", choices=["connect"])
     sh = sub.add_parser("sheets")
@@ -174,6 +177,10 @@ def main(argv: list[str] | None = None) -> None:
             path = "/api/v1/sync/status" if args.action == "status" else "/api/v1/sync/log"
             params = {"tenant_id": tenant} if tenant else None
             print(json.dumps(_call(_api(settings, store), "GET", path, params=params), indent=2))
+    elif args.cmd == "xero":
+        reply = _call(_api(settings, store), "POST", "/api/v1/xero/connect")
+        webbrowser.open(reply["authorize_url"])
+        print("Finish the login in your browser.")
     elif args.cmd == "google":
         reply = _call(_api(settings, store), "POST", "/api/v1/google/connect")
         webbrowser.open(reply["authorize_url"])
