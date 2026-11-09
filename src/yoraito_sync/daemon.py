@@ -38,7 +38,7 @@ from yoraito_core.ratelimit import RateLimiter
 from yoraito_core.secretstore import SecretStore
 from yoraito_core.storage import SnapshotStore
 
-from . import APP, __version__, analysis_tables, excel, report_tables, sheets, templates
+from . import APP, __version__, ai_api, analysis_tables, excel, report_tables, sheets, templates
 from .settings import Settings
 from .sync_loop import ConnectionRegistry, SyncLog, SyncRunner, SyncStateStore
 
@@ -568,6 +568,8 @@ def create_app(services: Services) -> LocalGuard:
     @api.exception_handler(qbo_auth.QboAuthError)
     async def auth_error(request: Request, exc: qbo_auth.QboAuthError):
         return JSONResponse({"error": "quickbooks_auth", "detail": str(exc)}, status_code=401)
+
+    ai_api.register(api, s)
 
     return LocalGuard(api, port=port, install_key=s.install_key,
                       open_paths=("/api/health", SESSION_PATH), open_prefixes=("/oauth/",))
