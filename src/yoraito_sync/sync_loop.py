@@ -70,6 +70,7 @@ class SyncResult:
     reason: str = ""
     months: list[str] = field(default_factory=list)
     new_snapshots: int = 0
+    notes: list[str] = field(default_factory=list)
     error: str = ""
 
     def to_dict(self) -> dict:
@@ -229,7 +230,8 @@ def run_sync(connector: Connector, store: SnapshotStore, states: SyncStateStore,
                 result.reason = f"{len(months)} month(s) changed or recent"
             months = {m for m in months if month_end(date(int(m[:4]), int(m[5:7]), 1)) >= history}
             pulled = connector.pull_recent(store, sorted(months), history, end, today, state.basis)
-        created = count_new_snapshots({k: v for k, v in pulled.items() if k != "settings"})
+        created = count_new_snapshots({k: v for k, v in pulled.items() if k not in ("settings", "notes")})
+        result.notes = list(pulled.get("notes") or [])
         result.months = sorted(pulled.get("general_ledger", {}))
         # Changes made while this sync ran are picked up next time.
         state.cdc_since = now.isoformat()
@@ -249,13 +251,16 @@ class SyncRunner:
     """Runs syncs in background threads, one at a time per company, and on a schedule."""
 
     def __init__(self, make_connector: Callable[[str], Connector], store: SnapshotStore, states: SyncStateStore,
-                 sync_log: SyncLog, registry: ConnectionRegistry, interval_minutes: int = 60) -> None:
+                 sync_log: SyncLog, registry: ConnectionRegistry, interval_minutes: int = 60,
+                 provider_intervals: dict[str, int] | None = None) -> None:
         self.make_connector = make_connector
         self.store = store
         self.states = states
         self.sync_log = sync_log
         self.registry = registry
         self.interval_minutes = interval_minutes
+        # Some systems allow fewer calls a day (Xero: 1,000 per organisation on its free tier).
+        self.provider_intervals = provider_intervals or {}
         self._running: set[str] = set()
         self._lock = threading.Lock()
         self._stop = threading.Event()
@@ -296,11 +301,22 @@ class SyncRunner:
 
         def loop():
             while not self._stop.wait(self.interval_minutes * 60):
-                for tenant_id in self.registry.all():
+                for tenant_id in self.due(datetime.now(timezone.utc)):
                     self.run_now(tenant_id)
 
         self._thread = threading.Thread(target=loop, name="sync-schedule", daemon=True)
         self._thread.start()
+
+    def due(self, now: datetime) -> list[str]:
+        """Connected companies whose provider's interval has passed since their last sync."""
+        due = []
+        for tenant_id, info in self.registry.all().items():
+            minutes = self.provider_intervals.get(info.get("provider", ""), self.interval_minutes)
+            last = self.sync_log.entries(tenant_id, limit=1)
+            started = datetime.fromisoformat(last[0]["started_at"]) if last else None
+            if started is None or now - started >= timedelta(minutes=minutes) - timedelta(seconds=30):
+                due.append(tenant_id)
+        return due
 
     def stop(self) -> None:
         self._stop.set()

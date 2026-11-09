@@ -32,6 +32,10 @@ class Settings:
     # and a full sync right after a company is connected.
     sync_interval_minutes: int = 60
     sync_on_connect: bool = True
+    # Xero: the app's client id (PKCE, no secret), and a longer schedule because
+    # Xero allows 1,000 calls a day per organisation on its free app tier.
+    xero_client_id: str = ""
+    xero_sync_interval_minutes: int = 240
 
     @classmethod
     def load(cls) -> Settings:
