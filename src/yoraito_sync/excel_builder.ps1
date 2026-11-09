@@ -20,6 +20,7 @@ $key = $env:YORAITO_KEY
 if (-not $key -or $key -notmatch '^[A-Za-z0-9_-]{20,128}$') { throw "YORAITO_KEY is missing or malformed" }
 
 $MoneyFormat = '#,##0.00;(#,##0.00);"-"'
+$PercentFormat = '0.0"%";-0.0"%";"-"'
 
 function Test-Numeric($range) {
     $values = $range.Value2
@@ -68,7 +69,9 @@ try {
 
         foreach ($col in $lo.ListColumns) {
             if ($null -ne $col.DataBodyRange -and (Test-Numeric $col.DataBodyRange)) {
-                $col.DataBodyRange.NumberFormat = $MoneyFormat
+                # Columns named "% ..." hold percentages (94.2 means 94.2%), the rest money.
+                if ($col.Name.StartsWith("%")) { $col.DataBodyRange.NumberFormat = $PercentFormat }
+                else { $col.DataBodyRange.NumberFormat = $MoneyFormat }
             }
         }
         if ($s.kind_column) {

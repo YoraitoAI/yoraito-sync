@@ -67,15 +67,16 @@ def test_duplicate_column_titles_get_distinct_names(services):
 def test_report_endpoints(api, services):
     load_demo(services.store)
     listed = api.get("/api/v1/tenants/demo/reports").json()["reports"]
-    assert {r["report"] for r in listed} == {"ProfitAndLoss", "BalanceSheet", "AgedReceivables", "AgedPayables"}
+    assert {r["report"] for r in listed} == {"ProfitAndLoss", "BalanceSheet", "CashFlow", "AgedReceivables",
+                                             "AgedPayables"}
     table = api.get("/api/v1/tenants/demo/reports/BalanceSheet/table").json()
     totals = {r["Line"]: r["Oct 2026"] for r in table["rows"] if r["Kind"] == "summary"}
     assert totals["TOTAL ASSETS"] == totals["TOTAL LIABILITIES AND EQUITY"] == 72550.25
-    assert api.get("/api/v1/tenants/demo/reports/CashFlow/table").status_code == 404
+    assert api.get("/api/v1/tenants/demo/reports/GeneralLedger/table").status_code == 404
     assert api.get("/api/v1/tenants/nobody/reports/BalanceSheet/table").status_code == 404
     assert api.get("/api/v1/tenants/demo/reports/BalanceSheet/table", headers={"X-Yoraito-Key": "no"}).status_code == 401
     ids = [t["id"] for t in api.get("/api/v1/excel/templates").json()["templates"]]
-    assert ids == templates.FIRST_BATCH
+    assert ids == templates.ALL_TEMPLATES and ids[:5] == templates.FIRST_BATCH
 
 
 def test_workbook_spec():

@@ -1,0 +1,305 @@
+{
+ "QueryResponse": {
+  "Budget": [
+   {
+    "Id": "3",
+    "Name": "FY2026 Budget",
+    "StartDate": "2026-01-01",
+    "EndDate": "2026-12-31",
+    "BudgetType": "ProfitAndLoss",
+    "BudgetEntryType": "Monthly",
+    "Active": true,
+    "BudgetDetail": [
+     {
+      "Amount": 6500.0,
+      "AccountRef": {
+       "name": "Services",
+       "value": "1"
+      },
+      "BudgetDate": "2026-01-01"
+     },
+     {
+      "Amount": 2400.0,
+      "AccountRef": {
+       "name": "Rent or Lease",
+       "value": "7"
+      },
+      "BudgetDate": "2026-01-01"
+     },
+     {
+      "Amount": 150.0,
+      "AccountRef": {
+       "name": "Meals and Entertainment",
+       "value": "13"
+      },
+      "BudgetDate": "2026-01-01"
+     },
+     {
+      "Amount": 6500.0,
+      "AccountRef": {
+       "name": "Services",
+       "value": "1"
+      },
+      "BudgetDate": "2026-02-01"
+     },
+     {
+      "Amount": 2400.0,
+      "AccountRef": {
+       "name": "Rent or Lease",
+       "value": "7"
+      },
+      "BudgetDate": "2026-02-01"
+     },
+     {
+      "Amount": 150.0,
+      "AccountRef": {
+       "name": "Meals and Entertainment",
+       "value": "13"
+      },
+      "BudgetDate": "2026-02-01"
+     },
+     {
+      "Amount": 6500.0,
+      "AccountRef": {
+       "name": "Services",
+       "value": "1"
+      },
+      "BudgetDate": "2026-03-01"
+     },
+     {
+      "Amount": 2400.0,
+      "AccountRef": {
+       "name": "Rent or Lease",
+       "value": "7"
+      },
+      "BudgetDate": "2026-03-01"
+     },
+     {
+      "Amount": 150.0,
+      "AccountRef": {
+       "name": "Meals and Entertainment",
+       "value": "13"
+      },
+      "BudgetDate": "2026-03-01"
+     },
+     {
+      "Amount": 6500.0,
+      "AccountRef": {
+       "name": "Services",
+       "value": "1"
+      },
+      "BudgetDate": "2026-04-01"
+     },
+     {
+      "Amount": 2400.0,
+      "AccountRef": {
+       "name": "Rent or Lease",
+       "value": "7"
+      },
+      "BudgetDate": "2026-04-01"
+     },
+     {
+      "Amount": 150.0,
+      "AccountRef": {
+       "name": "Meals and Entertainment",
+       "value": "13"
+      },
+      "BudgetDate": "2026-04-01"
+     },
+     {
+      "Amount": 6500.0,
+      "AccountRef": {
+       "name": "Services",
+       "value": "1"
+      },
+      "BudgetDate": "2026-05-01"
+     },
+     {
+      "Amount": 2400.0,
+      "AccountRef": {
+       "name": "Rent or Lease",
+       "value": "7"
+      },
+      "BudgetDate": "2026-05-01"
+     },
+     {
+      "Amount": 150.0,
+      "AccountRef": {
+       "name": "Meals and Entertainment",
+       "value": "13"
+      },
+      "BudgetDate": "2026-05-01"
+     },
+     {
+      "Amount": 6500.0,
+      "AccountRef": {
+       "name": "Services",
+       "value": "1"
+      },
+      "BudgetDate": "2026-06-01"
+     },
+     {
+      "Amount": 2400.0,
+      "AccountRef": {
+       "name": "Rent or Lease",
+       "value": "7"
+      },
+      "BudgetDate": "2026-06-01"
+     },
+     {
+      "Amount": 150.0,
+      "AccountRef": {
+       "name": "Meals and Entertainment",
+       "value": "13"
+      },
+      "BudgetDate": "2026-06-01"
+     },
+     {
+      "Amount": 6500.0,
+      "AccountRef": {
+       "name": "Services",
+       "value": "1"
+      },
+      "BudgetDate": "2026-07-01"
+     },
+     {
+      "Amount": 2400.0,
+      "AccountRef": {
+       "name": "Rent or Lease",
+       "value": "7"
+      },
+      "BudgetDate": "2026-07-01"
+     },
+     {
+      "Amount": 150.0,
+      "AccountRef": {
+       "name": "Meals and Entertainment",
+       "value": "13"
+      },
+      "BudgetDate": "2026-07-01"
+     },
+     {
+      "Amount": 6500.0,
+      "AccountRef": {
+       "name": "Services",
+       "value": "1"
+      },
+      "BudgetDate": "2026-08-01"
+     },
+     {
+      "Amount": 2400.0,
+      "AccountRef": {
+       "name": "Rent or Lease",
+       "value": "7"
+      },
+      "BudgetDate": "2026-08-01"
+     },
+     {
+      "Amount": 150.0,
+      "AccountRef": {
+       "name": "Meals and Entertainment",
+       "value": "13"
+      },
+      "BudgetDate": "2026-08-01"
+     },
+     {
+      "Amount": 6500.0,
+      "AccountRef": {
+       "name": "Services",
+       "value": "1"
+      },
+      "BudgetDate": "2026-09-01"
+     },
+     {
+      "Amount": 2400.0,
+      "AccountRef": {
+       "name": "Rent or Lease",
+       "value": "7"
+      },
+      "BudgetDate": "2026-09-01"
+     },
+     {
+      "Amount": 150.0,
+      "AccountRef": {
+       "name": "Meals and Entertainment",
+       "value": "13"
+      },
+      "BudgetDate": "2026-09-01"
+     },
+     {
+      "Amount": 6500.0,
+      "AccountRef": {
+       "name": "Services",
+       "value": "1"
+      },
+      "BudgetDate": "2026-10-01"
+     },
+     {
+      "Amount": 2400.0,
+      "AccountRef": {
+       "name": "Rent or Lease",
+       "value": "7"
+      },
+      "BudgetDate": "2026-10-01"
+     },
+     {
+      "Amount": 150.0,
+      "AccountRef": {
+       "name": "Meals and Entertainment",
+       "value": "13"
+      },
+      "BudgetDate": "2026-10-01"
+     },
+     {
+      "Amount": 6500.0,
+      "AccountRef": {
+       "name": "Services",
+       "value": "1"
+      },
+      "BudgetDate": "2026-11-01"
+     },
+     {
+      "Amount": 2400.0,
+      "AccountRef": {
+       "name": "Rent or Lease",
+       "value": "7"
+      },
+      "BudgetDate": "2026-11-01"
+     },
+     {
+      "Amount": 150.0,
+      "AccountRef": {
+       "name": "Meals and Entertainment",
+       "value": "13"
+      },
+      "BudgetDate": "2026-11-01"
+     },
+     {
+      "Amount": 6500.0,
+      "AccountRef": {
+       "name": "Services",
+       "value": "1"
+      },
+      "BudgetDate": "2026-12-01"
+     },
+     {
+      "Amount": 2400.0,
+      "AccountRef": {
+       "name": "Rent or Lease",
+       "value": "7"
+      },
+      "BudgetDate": "2026-12-01"
+     },
+     {
+      "Amount": 150.0,
+      "AccountRef": {
+       "name": "Meals and Entertainment",
+       "value": "13"
+      },
+      "BudgetDate": "2026-12-01"
+     }
+    ]
+   }
+  ]
+ }
+}

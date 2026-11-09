@@ -69,7 +69,7 @@ def main(argv: list[str] | None = None) -> None:
     ex = sub.add_parser("excel")
     ex.add_argument("action", choices=["m", "template", "templates"])
     ex.add_argument("--tenant")
-    ex.add_argument("--template", action="append", help="template id; repeat for several (default: first batch)")
+    ex.add_argument("--template", action="append", help="template id; repeat for several (default: all)")
     ex.add_argument("--out", help="template: the .xlsx file to write")
     qbo = sub.add_parser("qbo")
     qbo.add_argument("action", choices=["set-app", "connect", "pull", "sync"])
@@ -132,7 +132,7 @@ def main(argv: list[str] | None = None) -> None:
         if not args.out:
             sys.exit("--out is required, for example --out Yoraito-Reports.xlsx")
         try:
-            spec = templates.workbook_spec(args.template or templates.FIRST_BATCH, args.tenant, settings.port)
+            spec = templates.workbook_spec(args.template or templates.ALL_TEMPLATES, args.tenant, settings.port)
             result = excel.build_workbook(spec, Path(args.out), installkey.load_or_create(store, APP))
         except (ValueError, excel.BuildError) as exc:
             sys.exit(str(exc))
