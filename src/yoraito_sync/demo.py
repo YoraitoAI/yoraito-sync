@@ -1,7 +1,7 @@
 """A demo company for trying the spreadsheet side without an accounting login.
 
 Its trial balance, reports (P&L by month, balance sheet, cash flow, AR/AP
-aging) and budget are QuickBooks-shaped and go through the same parser and
+aging summary and detail) and budget are QuickBooks-shaped and go through the same parser and
 checks as a real pull. Its general ledger (Jan 2025 to Oct 2026) is written
 in the normalized form directly; the 2026 totals match the P&L report.
 """
@@ -54,7 +54,9 @@ DEMO_REPORTS = [
     ("qbo_cash_flow.json", "CashFlow", {"start_date": "2026-10-01", "end_date": "2026-10-31",
                                         "summarize_column_by": "Month"}),
     ("qbo_aged_receivables.json", "AgedReceivables", {"report_date": "2026-10-31"}),
+    ("qbo_aged_receivable_detail.json", "AgedReceivableDetail", {"report_date": "2026-10-31"}),
     ("qbo_aged_payables.json", "AgedPayables", {"report_date": "2026-10-31"}),
+    ("qbo_aged_payable_detail.json", "AgedPayableDetail", {"report_date": "2026-10-31"}),
 ]
 
 

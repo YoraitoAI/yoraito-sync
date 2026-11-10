@@ -64,4 +64,4 @@ ORDER BY amount DESC LIMIT 10
 
 ## Hand over a file
 
-`sync_export(tenant_id)` builds an Excel workbook of the ten templates (Windows with Excel), which refreshes from yoraito-sync when opened. `sync_export(tenant_id, format="csv", report="AgedReceivables")` writes one table as CSV. Files go to yoraito-sync's exports folder and are never overwritten; give the user the returned path.
+`sync_export(tenant_id)` builds an Excel workbook of every template (Windows with Excel), which refreshes from yoraito-sync when opened. `sync_export(tenant_id, format="csv", report="AgedReceivables")` writes one table as CSV. Files go to yoraito-sync's exports folder and are never overwritten; give the user the returned path.

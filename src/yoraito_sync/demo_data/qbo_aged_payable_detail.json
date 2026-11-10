@@ -1,0 +1,49 @@
+{
+ "Header": {
+  "ReportName": "AgedPayableDetail",
+  "StartPeriod": "",
+  "EndPeriod": "2026-10-31",
+  "Currency": "USD",
+  "Option": [
+   {"Name": "report_date", "Value": "2026-10-31"},
+   {"Name": "NoReportData", "Value": "false"}
+  ],
+  "Time": "2026-11-01T09:00:00-07:00"
+ },
+ "Columns": {
+  "Column": [
+   {"ColTitle": "Date", "ColType": "Date", "MetaData": [{"Name": "ColKey", "Value": "tx_date"}]},
+   {"ColTitle": "Transaction Type", "ColType": "String", "MetaData": [{"Name": "ColKey", "Value": "txn_type"}]},
+   {"ColTitle": "Num", "ColType": "String", "MetaData": [{"Name": "ColKey", "Value": "doc_num"}]},
+   {"ColTitle": "Vendor", "ColType": "String", "MetaData": [{"Name": "ColKey", "Value": "vend_name"}]},
+   {"ColTitle": "Due Date", "ColType": "Date", "MetaData": [{"Name": "ColKey", "Value": "due_date"}]},
+   {"ColTitle": "Amount", "ColType": "Money", "MetaData": [{"Name": "ColKey", "Value": "subt_amount"}]},
+   {"ColTitle": "Open Balance", "ColType": "Money", "MetaData": [{"Name": "ColKey", "Value": "subt_open_bal"}]}
+  ]
+ },
+ "Rows": {
+  "Row": [
+   {
+    "type": "Section",
+    "Header": {"ColData": [{"value": "Current"}, {"value": ""}, {"value": ""}, {"value": ""}, {"value": ""}, {"value": ""}, {"value": ""}]},
+    "Rows": {"Row": [
+     {"type": "Data", "ColData": [{"value": "2026-10-01"}, {"value": "Bill", "id": "202610200"}, {"value": "RENT-202610"}, {"value": "Landlord LLC", "id": "61"}, {"value": "2026-10-31"}, {"value": "2400.00"}, {"value": "2400.00"}]}
+    ]},
+    "Summary": {"ColData": [{"value": "Total for Current"}, {"value": ""}, {"value": ""}, {"value": ""}, {"value": ""}, {"value": "2400.00"}, {"value": "2400.00"}]}
+   },
+   {
+    "type": "Section",
+    "Header": {"ColData": [{"value": "1 - 30 days past due"}, {"value": ""}, {"value": ""}, {"value": ""}, {"value": ""}, {"value": ""}, {"value": ""}]},
+    "Rows": {"Row": [
+     {"type": "Data", "ColData": [{"value": "2026-09-12"}, {"value": "Bill", "id": "9120"}, {"value": "OD-55812"}, {"value": "Office Depot", "id": "62"}, {"value": "2026-10-12"}, {"value": "3920.10"}, {"value": "3920.10"}]}
+    ]},
+    "Summary": {"ColData": [{"value": "Total for 1 - 30 days past due"}, {"value": ""}, {"value": ""}, {"value": ""}, {"value": ""}, {"value": "3920.10"}, {"value": "3920.10"}]}
+   },
+   {
+    "type": "Section",
+    "group": "GrandTotal",
+    "Summary": {"ColData": [{"value": "TOTAL"}, {"value": ""}, {"value": ""}, {"value": ""}, {"value": ""}, {"value": "6320.10"}, {"value": "6320.10"}]}
+   }
+  ]
+ }
+}
