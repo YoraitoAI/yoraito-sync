@@ -26,6 +26,15 @@ Click **Load demo company**. A company called `demo` appears in the Company list
 
 The login uses the method in `settings.json` (see Settings below). With the hosted login, which Yoraito sets up, you only need your QuickBooks sign-in. Without it you need your own Intuit developer app, which is set up from the command line (`yoraito-sync qbo set-app`); ask whoever installed Yoraito Sync for you.
 
+### Connect Xero or Zoho Books
+
+The window has no buttons for these yet; connect them from a command prompt while Yoraito Sync is running:
+
+- Xero: set `xero_client_id` in `settings.json`, then run `yoraito-sync xero connect` and tick the organisations to connect.
+- Zoho Books: run `yoraito-sync zoho set-app` once to save the Zoho app's client id and secret in the keychain, then `yoraito-sync zoho connect`. Every Zoho Books organisation of that login is connected.
+
+Connected organisations appear in the Company list like QuickBooks companies.
+
 ### Build an Excel workbook
 
 1. Pick the company, and either **All templates** or one template (trial balance, P&L by month, balance sheet, AR and AP aging, and others).

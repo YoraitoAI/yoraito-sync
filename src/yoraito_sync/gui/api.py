@@ -27,7 +27,9 @@ from ..settings import Settings
 # What the daemon's error codes mean to someone using the window.
 MESSAGES = {
     "install_key_required": "the daemon refused this app's install key. If the key was rotated, restart Yoraito Sync.",
-    "not_connected": "that company is not connected to QuickBooks or Xero, so there is nothing to sync.",
+    "not_connected": "that company is not connected to QuickBooks, Xero or Zoho Books, so there is nothing to sync.",
+    "zoho_app_not_configured": "no Zoho app is set up. Save its client id and secret with `yoraito-sync zoho set-app`.",
+    "xero_client_not_configured": "Xero is not set up. Fill in xero_client_id in settings.json.",
     "sync_already_running": "a sync for that company is already running.",
     "hosted_exchange_not_configured": "the hosted QuickBooks login is not set up. Fill in qbo_hosted_exchange_url "
                                       "and qbo_hosted_client_id in settings.json, or use your own Intuit app "
