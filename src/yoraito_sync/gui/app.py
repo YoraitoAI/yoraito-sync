@@ -55,6 +55,7 @@ class YoraitoSyncGUI:
 
         self._build_ui()
         self._start_daemon()
+        self._start_tray()
 
     def _build_ui(self):
         # Header
@@ -138,6 +139,22 @@ class YoraitoSyncGUI:
                 self.root.after(0, lambda: self.status_label.config(text=f"Error: {e}", foreground="red"))
 
         threading.Thread(target=run, daemon=True).start()
+
+    def _start_tray(self):
+        """Start the system tray icon in a separate thread."""
+        try:
+            from .tray import TrayIcon, HAS_TRAY
+            if HAS_TRAY:
+                self.tray = TrayIcon(
+                    daemon_url=BASE_URL,
+                    on_sync_now=self._sync_now,
+                    on_open_excel=self._open_excel,
+                    on_open_settings=self._open_settings,
+                    on_quit=lambda: self.root.destroy()
+                )
+                self.tray.run_detached()
+        except Exception:
+            pass  # Tray is optional
 
     def _connect_qbo(self):
         """Open browser to connect QuickBooks."""
