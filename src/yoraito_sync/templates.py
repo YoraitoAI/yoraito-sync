@@ -12,7 +12,9 @@ flow is computed from the normalized ledger, so it works for every connector.
 Third: gross margin by month, expense by account, current and quick ratio
 (from the trial balance), the general ledger, AR and AP aging detail
 (QuickBooks' detail reports) and cash flow by quarter (the monthly cash flow
-report rolled up).
+report rolled up). Fourth: net income and operating margin by month, working
+capital and DSO/DPO (balances from the trial balance), and budget versus
+actual by month.
 """
 
 from __future__ import annotations
@@ -84,15 +86,24 @@ TEMPLATES: dict[str, Template] = {
                  "cash flows; cash at the beginning and end of each quarter are balances, not sums.",
                  table="cash-flow-quarterly"),
         Template("net-income-by-month", "Net income by month", "Net Income by Month", "NetIncomeByMonth", None,
-                 "Revenue, expenses, and net income for each month.", table="net-income-by-month"),
+                 "Revenue, expenses and net income for every month of the fiscal year to date, empty months as zero.",
+                 table="net-income-by-month"),
         Template("operating-margin", "Operating margin by month", "Operating Margin", "OperatingMarginByMonth", None,
-                 "Operating margin percentage by month.", table="operating-margin-by-month"),
+                 "Revenue, operating expenses, operating income and operating margin % for each month of the fiscal "
+                 "year to date. Other income and other expense are left out, so this is not the net margin.",
+                 table="operating-margin-by-month"),
         Template("working-capital", "Working capital", "Working Capital", "WorkingCapital", None,
-                 "Total assets, total liabilities, total equity, and working capital.", table="working-capital"),
+                 "Current assets less current liabilities from the latest trial balance, account by account.",
+                 table="working-capital"),
         Template("dso-dpo", "DSO and DPO", "DSO and DPO", "DSODPO", None,
-                 "Days sales outstanding and days payable outstanding.", table="dso-dpo"),
-        Template("budget-vs-actual-monthly", "Budget vs. actual by month", "Budget vs Actual Monthly", "BudgetVsActualMonthly", None,
-                 "Monthly budget vs. actual breakdown.", table="budget-vs-actual-by-month"),
+                 "Days sales outstanding (receivables / average daily revenue) and days payable outstanding "
+                 "(payables / average daily cost of goods sold, or all expenses without it) for the fiscal year "
+                 "to date, with balances from the latest trial balance.", table="dso-dpo"),
+        Template("budget-vs-actual-monthly", "Budget vs. actual by month", "Budget vs Actual Monthly",
+                 "BudgetVsActualMonthly", None,
+                 "Budget, actual and variance for revenue, expenses and net income, each month of the fiscal year "
+                 "to date and year to date, with the full-year budget in its own column.",
+                 table="budget-vs-actual-by-month"),
     ]
 }
 

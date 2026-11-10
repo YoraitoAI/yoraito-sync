@@ -23,12 +23,23 @@ Ready-made report sheets that refresh from yoraito-sync on your computer. Each s
 | `ar-aging-detail` | AR Aging Detail | Each open invoice by age, with its customer, due date and open balance (QuickBooks and Zoho; Xero has no such report) | AR aging detail report |
 | `ap-aging-detail` | AP Aging Detail | Each unpaid bill by age, with its vendor, due date and open balance (QuickBooks and Zoho; Xero has no such report) | AP aging detail report |
 | `cash-flow-quarterly` | Cash Flow Quarterly | Operating, investing and financing cash flows by fiscal quarter | cash flow report |
+| `net-income-by-month` | Net Income by Month | Revenue, expenses and net income for every month of the fiscal year to date | general ledger |
+| `operating-margin` | Operating Margin | Revenue, operating expenses, operating income and operating margin % by month | general ledger |
+| `working-capital` | Working Capital | Current assets less current liabilities, account by account | trial balance |
+| `dso-dpo` | DSO and DPO | Days sales outstanding and days payable outstanding for the fiscal year to date | trial balance + general ledger |
+| `budget-vs-actual-monthly` | Budget vs Actual Monthly | Budget, actual and variance for revenue, expenses and net income, by month, year to date and full-year budget | budget + general ledger |
 
 The ones built from the general ledger use the normalized ledger every connector writes, so they look the same whether the books are in QuickBooks, Xero or another system. They run through the **last complete month** (on 9 November: through 31 October), so a few days of this month are never compared with a whole month last year or a whole month of budget. Revenue is credits minus debits and expenses debits minus credits, so both read as positive numbers.
 
 Gross margin finds cost of goods sold by account type (QuickBooks `Cost of Goods Sold`, Xero `DIRECTCOSTS`, Zoho `cost_of_goods_sold`), never by account name, and leaves other income out of revenue, as the P&L's Gross Profit line does.
 
 The current and quick ratio comes from the latest trial balance, not from adding up the ledger, which starts partway through a company's history. Current assets are bank, receivable and other current asset accounts; current liabilities are payable, credit card and other current liability accounts (Xero and Zoho by their own account types). Liabilities count as credits minus debits, so they are positive. The quick ratio is (cash + receivables) / current liabilities. Xero has no receivables account type, so its receivables are the total of the aged receivables report.
+
+Operating margin leaves other income out of revenue and other expense out of expenses (by account type), so it differs from the net margin whenever a company has either.
+
+Working capital and DSO/DPO take their balances from the same trial balance as the ratios. DSO is receivables / (revenue for the fiscal year to date / days in that period); DPO is payables / (cost of goods sold for the period / days). A company with no cost of goods sold in the period gets all its expenses as the cost base, and the row says so. Xero's payables, like its receivables, are the total of its aging report.
+
+Budget versus actual by month sorts each budget line into revenue or expenses by its account's classification, the same way the year-to-date budget sheet does, and keeps the full-year budget in a column of its own, so it is never set against year-to-date actuals.
 
 Cash flow by quarter adds each quarter's months together, except cash at the beginning of the period (the quarter's first month) and cash at the end (its last month), which are balances.
 
