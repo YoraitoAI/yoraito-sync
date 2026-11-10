@@ -36,6 +36,12 @@ class Settings:
     # Xero allows 1,000 calls a day per organisation on its free app tier.
     xero_client_id: str = ""
     xero_sync_interval_minutes: int = 240
+    # Zoho Books: client id and secret (standard OAuth, no PKCE), and a
+    # schedule. Zoho allows 100 calls a minute per organisation, so 120 minutes
+    # is a reasonable default.
+    zoho_client_id: str = ""
+    zoho_client_secret: str = ""
+    zoho_sync_interval_minutes: int = 120
 
     @classmethod
     def load(cls) -> Settings:

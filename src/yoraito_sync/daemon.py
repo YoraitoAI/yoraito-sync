@@ -29,6 +29,9 @@ from yoraito_core.connectors.quickbooks.connector import QuickBooksConnector
 from yoraito_core.connectors.xero import auth as xero_auth
 from yoraito_core.connectors.xero.client import XeroClient
 from yoraito_core.connectors.xero.connector import XeroConnector
+from yoraito_core.connectors.zoho import auth as zoho_auth
+from yoraito_core.connectors.zoho.client import ZohoClient
+from yoraito_core.connectors.zoho.connector import ZohoConnector
 from yoraito_core.connectors.quickbooks.pull import company_settings, pull_trial_balance, tenant_id_for
 from yoraito_core.localapi import LocalGuard
 from yoraito_core.oauth.sealed import new_keypair, open_sealed
@@ -64,8 +67,11 @@ class Services:
     limiter: RateLimiter = field(default_factory=RateLimiter)
     # Xero allows 60 calls a minute per organisation.
     xero_limiter: RateLimiter = field(default_factory=lambda: RateLimiter(per_minute=55, per_second=5))
+    # Zoho allows 100 calls a minute per organisation.
+    zoho_limiter: RateLimiter = field(default_factory=lambda: RateLimiter(per_minute=90, per_second=5))
     _vault: qbo_auth.TokenVault | None = None
     _xero: xero_auth.XeroAuth | None = None
+    _zoho_vault: zoho_auth.TokenVault | None = None
 
     def __post_init__(self) -> None:
         home = app_dir(APP)
@@ -74,7 +80,7 @@ class Services:
         self.sync_log = self.sync_log or SyncLog(home / "sync_log.jsonl")
         self.runner = self.runner or SyncRunner(self.connector, self.store, self.states, self.sync_log,
                                                 self.registry, self.settings.sync_interval_minutes,
-                                                {"xero": self.settings.xero_sync_interval_minutes})
+                                                {"xero": self.settings.xero_sync_interval_minutes, "zoho": self.settings.zoho_sync_interval_minutes})
 
     def install_key(self) -> str:
         return installkey.load_or_create(self.secrets, APP)
@@ -121,6 +127,15 @@ class Services:
                                 limiter=self.xero_limiter)
             return XeroConnector(client)
         raise KeyError(f"no connector for {entry['provider']}")
+        if entry["provider"] == "zoho":
+            vault = self.zoho_vault()
+            connection = vault.connection(entry["account_id"])
+            if connection is None:
+                raise KeyError(f"Zoho organization {entry['account_id']} is not connected")
+            client = ZohoClient(vault.access_token(entry["account_id"]), entry["account_id"],
+                                api_domain=connection.api_domain, http=self.http)
+            return ZohoConnector(client)
+        raise KeyError(f"no connector for {entry['provider']}")
 
     def xero(self) -> xero_auth.XeroAuth:
         """One Xero token store for the daemon's life, like the QuickBooks vault."""
@@ -130,6 +145,20 @@ class Services:
             if self._xero is None or self._xero.client_id != self.settings.xero_client_id:
                 self._xero = xero_auth.XeroAuth(self.settings.xero_client_id, self.secrets, self.http)
             return self._xero
+
+    def zoho(self, org_id: str) -> zoho_auth.DirectExchanger:
+        """Zoho uses standard OAuth (client ID + secret). The daemon holds both."""
+        if not (self.settings.zoho_client_id and self.settings.zoho_client_secret):
+            raise HTTPException(409, "zoho_client_not_configured")
+        return zoho_auth.DirectExchanger(self.settings.zoho_client_id, self.settings.zoho_client_secret, self.http)
+
+    def zoho_vault(self) -> zoho_auth.TokenVault:
+        """One Zoho token vault for the daemon's life."""
+        with self.lock:
+            if not hasattr(self, "_zoho_vault") or self._zoho_vault is None:
+                self._zoho_vault = zoho_auth.TokenVault(self.secrets, {})
+            self._zoho_vault.exchangers = {"direct": self.zoho("")}
+            return self._zoho_vault
 
     def google(self) -> sheets.GoogleAuth:
         if not self.settings.google_client_id:
@@ -467,6 +496,57 @@ def create_app(services: Services) -> LocalGuard:
         listed = "".join(f"<li>{n}</li>" for n in names)
         return _page("Xero connected", f"<p>Connected to yoraito-sync:</p><ul>{listed}</ul>"
                      "<p>The first sync has started; you can close this tab.</p>")
+
+    # -- Zoho Books --------------------------------------------------------------
+
+    # Zoho allows http redirects to localhost (like Xero).
+    zoho_redirect = f"http://localhost:{port}/oauth/zoho/callback"
+
+    @api.post("/api/v1/zoho/connect")
+    def zoho_connect():
+        if not (s.settings.zoho_client_id and s.settings.zoho_client_secret):
+            raise HTTPException(409, "zoho_client_not_configured")
+        nonce = s.pending.start("zoho", redirect_uri=zoho_redirect)
+        return {"authorize_url": zoho_auth.authorize_url(s.settings.zoho_client_id, zoho_redirect,
+                                                          make_state(nonce, port))}
+
+    @api.get("/oauth/zoho/callback")
+    def zoho_callback(state: str = "", code: str = "", error: str = "", location: str = ""):
+        try:
+            pending = s.pending.finish(parse_state(state).nonce, "zoho")
+        except (KeyError, ValueError):
+            return _page("Login link expired", "<p>Start the connection again from yoraito-sync.</p>", 400)
+        if error or not code:
+            return _page("Zoho login cancelled", "<p>Nothing was connected.</p>", 400)
+        exchanger = s.zoho("")
+        try:
+            tokens = exchanger.exchange_code(code, zoho_redirect, "")
+        except zoho_auth.ZohoAuthError as exc:
+            return _page("Zoho login failed", f"<p>{html.escape(str(exc))}</p>", 502)
+        api_domain = tokens.api_domain
+        # Zoho returns organization_id in the token response for some flows,
+        # but we always fetch the organization list to get the name.
+        client = ZohoClient(tokens.access_token, tokens.organization_id or "", api_domain=api_domain, http=s.http)
+        try:
+            orgs = client.all("organizations", "organizations")
+        except Exception:
+            orgs = []
+        if not orgs:
+            return _page("Zoho login failed", "<p>No organization found.</p>", 400)
+        org = orgs[0]
+        org_id = org.get("organization_id", "")
+        name = org.get("name", org_id)
+        # Update tokens with the org_id if it wasn't in the response
+        if not tokens.organization_id:
+            tokens.organization_id = org_id
+        vault = s.zoho_vault()
+        vault.save(tokens, "direct", name)
+        tenant_id = f"zoho-{org_id}"
+        s.registry.add(tenant_id, "zoho", org_id, name, api_domain=api_domain)
+        if s.settings.sync_on_connect:
+            s.runner.run_now(tenant_id, "full")
+        return _page("Zoho connected", f"<p>{html.escape(name)} is connected to yoraito-sync. "
+                     f"The first sync has started; you can close this tab.</p>")
 
     # -- Google Sheets ------------------------------------------------------------
 

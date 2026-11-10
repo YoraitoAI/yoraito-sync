@@ -115,6 +115,8 @@ def main(argv: list[str] | None = None) -> None:
     st.add_argument("--full", action="store_true")
     xr = sub.add_parser("xero")
     xr.add_argument("action", choices=["connect"])
+    zo = sub.add_parser("zoho")
+    zo.add_argument("action", choices=["set-app", "connect"])
     g = sub.add_parser("google")
     g.add_argument("action", choices=["connect"])
     sh = sub.add_parser("sheets")
@@ -212,6 +214,18 @@ def main(argv: list[str] | None = None) -> None:
             print(json.dumps(_call(_api(settings, store), "GET", path, params=params), indent=2))
     elif args.cmd == "xero":
         reply = _call(_api(settings, store), "POST", "/api/v1/xero/connect")
+        webbrowser.open(reply["authorize_url"])
+        print("Finish the login in your browser.")
+    elif args.cmd == "zoho" and args.action == "set-app":
+        client_id = input("Zoho client ID: ").strip()
+        client_secret = getpass.getpass("Zoho client secret (not shown): ").strip()
+        store.set("zoho:app", json.dumps({"client_id": client_id, "client_secret": client_secret}))
+        settings.zoho_client_id = client_id
+        settings.zoho_client_secret = client_secret
+        settings.save()
+        print("Saved to the keychain.")
+    elif args.cmd == "zoho" and args.action == "connect":
+        reply = _call(_api(settings, store), "POST", "/api/v1/zoho/connect")
         webbrowser.open(reply["authorize_url"])
         print("Finish the login in your browser.")
     elif args.cmd == "google":
