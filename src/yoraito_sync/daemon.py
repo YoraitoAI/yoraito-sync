@@ -36,7 +36,7 @@ from yoraito_core.connectors.quickbooks.pull import company_settings, pull_trial
 from yoraito_core.localapi import LocalGuard
 from yoraito_core.oauth.sealed import new_keypair, open_sealed
 from yoraito_core.oauth.state import PendingLogins, make_state, parse_state, pkce_pair
-from yoraito_core.paths import app_dir
+from yoraito_core.paths import app_dir, storage_root
 from yoraito_core.ratelimit import RateLimiter
 from yoraito_core.secretstore import SecretStore
 from yoraito_core.storage import SnapshotStore
@@ -660,3 +660,15 @@ def create_app(services: Services) -> LocalGuard:
 
     return LocalGuard(api, port=port, install_key=s.install_key,
                       open_paths=("/api/health", SESSION_PATH), open_prefixes=("/oauth/",))
+
+
+def serve(settings: Settings, secrets: SecretStore) -> None:
+    """Run the daemon on 127.0.0.1 until the process ends: ``yoraito-sync serve`` and the window."""
+    import uvicorn
+
+    services = Services(settings=settings, secrets=secrets, store=SnapshotStore(storage_root()),
+                        http=httpx.Client(timeout=130.0))
+    services.install_key()
+    services.runner.start_schedule()
+    # Access logs off: OAuth callback query strings carry codes and sealed tokens.
+    uvicorn.run(create_app(services), host="127.0.0.1", port=settings.port, access_log=False)

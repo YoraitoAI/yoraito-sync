@@ -1,20 +1,22 @@
-"""System tray icon for yoraito-sync.
+"""The tray icon: the daemon's status every 30 seconds, and quick actions.
 
-Provides a tray icon with status indicators, quick actions, and notifications.
-Uses pystray (pip install pystray) which works on Windows, Mac, Linux.
+Needs the ``gui`` extra (pystray and Pillow). Every daemon call goes through
+:class:`~yoraito_sync.gui.api.DaemonApi`, so it carries the install key.
 
-Usage:
-    from yoraito_sync.gui.tray import TrayIcon
-    tray = TrayIcon(daemon_url="http://127.0.0.1:8765")
-    tray.run()  # blocks; run in a separate thread
+    tray = TrayIcon(DaemonApi(settings, secrets))
+    tray.run()  # blocks; run_detached() runs it on its own thread
 """
 
 from __future__ import annotations
 
 import threading
-import time
 import webbrowser
-from typing import Callable
+from collections.abc import Callable
+
+from yoraito_core.paths import app_dir
+
+from .. import APP
+from .api import DaemonApi, DaemonError, open_path
 
 try:
     import pystray
@@ -23,180 +25,184 @@ try:
 except ImportError:
     HAS_TRAY = False
 
+POLL_SECONDS = 30
+
 
 def _create_icon_image(size: int = 64, status: str = "running") -> "Image.Image":
-    """Create a tray icon image with status indicator."""
+    """A tray icon image with a status colour."""
     img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     draw = ImageDraw.Draw(img)
 
-    # Background circle
     colors = {
         "running": (67, 97, 238, 255),    # blue
         "syncing": (255, 193, 7, 255),     # yellow
         "error": (220, 53, 69, 255),       # red
         "offline": (108, 117, 125, 255),   # gray
     }
-    color = colors.get(status, colors["running"])
-    draw.ellipse([4, 4, size - 4, size - 4], fill=color)
+    draw.ellipse([4, 4, size - 4, size - 4], fill=colors.get(status, colors["running"]))
 
-    # "Y" text
     try:
         font = ImageFont.truetype("arial.ttf", size // 2)
     except (IOError, OSError):
         font = ImageFont.load_default()
     draw.text((size // 2 - 6, size // 2 - 10), "Y", fill=(255, 255, 255, 255), font=font)
 
-    # Status indicator dot
-    if status == "syncing":
+    if status in ("syncing", "error"):
         draw.ellipse([size - 16, size - 16, size - 4, size - 4], fill=(255, 255, 255, 255))
-    elif status == "error":
-        draw.ellipse([size - 16, size - 16, size - 4, size - 4], fill=(255, 255, 255, 255))
-
     return img
 
 
 class TrayIcon:
-    """System tray icon with status indicators, quick actions, and notifications."""
+    """The window passes callbacks for what it shows itself; without them the tray works alone."""
 
-    def __init__(self, daemon_url: str = "http://127.0.0.1:8765",
-                 on_sync_now=None, on_open_excel=None, on_open_settings=None, on_quit=None):
-        self.daemon_url = daemon_url
-        self.on_sync_now = on_sync_now
+    def __init__(self, api: DaemonApi, *, on_show: Callable[[], None] | None = None,
+                 on_open_excel: Callable[[], None] | None = None,
+                 on_open_settings: Callable[[], None] | None = None,
+                 on_quit: Callable[[], None] | None = None) -> None:
+        self.api = api
+        self.on_show = on_show
         self.on_open_excel = on_open_excel
         self.on_open_settings = on_open_settings
         self.on_quit = on_quit
         self._icon = None
         self._status = "running"
-        self._status_text = "Running"
-        self._running = False
-        self._poll_thread = None
+        self._status_text = "Starting"
+        self._stop = threading.Event()
 
     def _build_menu(self):
         if not HAS_TRAY:
             return None
-        return pystray.Menu(
-            pystray.MenuItem("Yoraito Sync", lambda icon, item: None, enabled=False),
-            pystray.MenuItem(f"Status: {self._status_text}", lambda icon, item: None, enabled=False),
-            pystray.Menu.SEPARATOR,
-            pystray.MenuItem("Sync Now", self._sync_now),
-            pystray.MenuItem("Open in Excel", self._open_excel),
-            pystray.MenuItem("Open Google Sheets", self._open_sheets),
-            pystray.Menu.SEPARATOR,
-            pystray.MenuItem("Settings", self._open_settings),
-            pystray.MenuItem("Open Dashboard", self._open_dashboard),
-            pystray.MenuItem("Check for Updates", self._check_updates),
-            pystray.Menu.SEPARATOR,
-            pystray.MenuItem("Quit", self._quit),
-        )
+        Item = pystray.MenuItem
+        items = [Item("Open Yoraito Sync", self._show, default=True) if self.on_show
+                 else Item("Yoraito Sync", None, enabled=False),
+                 Item(f"Status: {self._status_text}", None, enabled=False),
+                 pystray.Menu.SEPARATOR,
+                 Item("Sync all companies", self._sync_all)]
+        if self.on_open_excel:
+            items.append(Item("Open workbook", self._open_excel))
+        items += [Item("Open dashboard", self._open_dashboard),
+                  Item("Open Google Sheets", self._open_sheets),
+                  pystray.Menu.SEPARATOR,
+                  Item("Settings", self._open_settings),
+                  Item("Quit", self._quit)]
+        return pystray.Menu(*items)
 
-    def _sync_now(self, icon, item):
-        if self.on_sync_now:
-            self.on_sync_now()
+    # -- actions (pystray calls these on its own thread) ------------------------------
+
+    def _show(self, icon=None, item=None) -> None:
+        if self.on_show:
+            self.on_show()
+
+    def _sync_all(self, icon=None, item=None) -> None:
+        threading.Thread(target=self.sync_all, daemon=True).start()
+
+    def sync_all(self) -> None:
+        """Start a sync for every connected company and say what happened."""
+        try:
+            started, busy = self.api.sync_all()
+        except Exception as exc:
+            self.notify("Sync failed", self.api.safe_message(exc))
+            return
+        if started:
+            self.notify("Sync started", f"Syncing {len(started)} {'company' if len(started) == 1 else 'companies'}.")
+        elif busy:
+            self.notify("Already syncing", "Every connected company is syncing now.")
         else:
-            import httpx
-            try:
-                httpx.post(f"{self.daemon_url}/api/v1/connections/demo/sync", json={"mode": "full"}, timeout=10)
-                self.notify("Sync started", "A full sync has been triggered.")
-            except Exception:
-                self.notify("Sync failed", "Could not start sync. Is the daemon running?")
+            self.notify("Nothing to sync", "No company is connected yet.")
+        self.refresh_status()
 
-    def _open_excel(self, icon, item):
+    def _open_excel(self, icon=None, item=None) -> None:
         if self.on_open_excel:
             self.on_open_excel()
-        else:
-            import subprocess, sys
-            from pathlib import Path
-            files = sorted(Path.home().glob("*.xlsx"), key=lambda f: f.stat().st_mtime, reverse=True)
-            if files:
-                if sys.platform == "win32":
-                    subprocess.run(["start", str(files[0])], shell=True)
-                elif sys.platform == "darwin":
-                    subprocess.run(["open", str(files[0])])
-                else:
-                    subprocess.run(["xdg-open", str(files[0])])
-            else:
-                self.notify("No files found", "Generate a workbook first.")
 
-    def _open_sheets(self, icon, item):
+    def _open_dashboard(self, icon=None, item=None) -> None:
+        def run():
+            try:
+                webbrowser.open(self.api.session_url())
+            except Exception as exc:
+                self.notify("Could not open the dashboard", self.api.safe_message(exc))
+        threading.Thread(target=run, daemon=True).start()
+
+    def _open_sheets(self, icon=None, item=None) -> None:
         webbrowser.open("https://sheets.google.com")
 
-    def _open_settings(self, icon, item):
+    def _open_settings(self, icon=None, item=None) -> None:
         if self.on_open_settings:
             self.on_open_settings()
         else:
-            webbrowser.open(f"{self.daemon_url}")
+            open_path(app_dir(APP))  # the folder with settings.json
 
-    def _open_dashboard(self, icon, item):
-        webbrowser.open(f"{self.daemon_url}")
-
-    def _check_updates(self, icon, item):
-        # TODO: Check GitHub releases for new version
-        self.notify("Updates", "You are running the latest version.")
-
-    def _quit(self, icon, item):
+    def _quit(self, icon=None, item=None) -> None:
+        self.stop()
         if self.on_quit:
             self.on_quit()
-        icon.stop()
 
-    def _poll_status(self):
-        """Poll daemon status every 30 seconds and update tray icon."""
-        import httpx
-        while self._running:
-            try:
-                resp = httpx.get(f"{self.daemon_url}/api/v1/sync/status", timeout=5)
-                if resp.status_code == 200:
-                    self._set_status("running", "Running")
-                else:
-                    self._set_status("error", "Error")
-            except Exception:
-                self._set_status("offline", "Offline")
-            time.sleep(30)
+    # -- status ------------------------------------------------------------------------
 
-    def _set_status(self, status: str, text: str):
-        if status != self._status:
-            self._status = status
-            self._status_text = text
-            if self._icon:
-                self._icon.icon = _create_icon_image(status=status)
-                self._icon.title = f"Yoraito Sync — {text}"
-                self._icon.menu = self._build_menu()
-
-    def run(self):
-        if not HAS_TRAY:
-            print("pystray not available. Install with: pip install pystray Pillow")
+    def refresh_status(self) -> None:
+        try:
+            status = self.api.sync_status()
+        except DaemonError as exc:
+            if exc.status == 0:
+                self._set_status("offline", "Not running")
+            else:
+                self._set_status("error", "Error")
             return
-        self._running = True
-        self._poll_thread = threading.Thread(target=self._poll_status, daemon=True)
-        self._poll_thread.start()
+        companies = status.get("companies", [])
+        if any(c.get("running") for c in companies):
+            self._set_status("syncing", "Syncing")
+        elif any(c.get("last_sync") and not c["last_sync"].get("ok") for c in companies):
+            self._set_status("error", "Last sync failed")
+        else:
+            self._set_status("running", "Running")
 
-        self._icon = pystray.Icon(
-            "yoraito-sync",
-            _create_icon_image(status=self._status),
-            f"Yoraito Sync — {self._status_text}",
-            self._build_menu()
-        )
+    def _poll_status(self) -> None:
+        while not self._stop.is_set():
+            self.refresh_status()
+            self._stop.wait(POLL_SECONDS)
+
+    def _set_status(self, status: str, text: str) -> None:
+        if (status, text) == (self._status, self._status_text):
+            return
+        self._status, self._status_text = status, text
+        if self._icon:
+            self._icon.icon = _create_icon_image(status=status)
+            self._icon.title = f"Yoraito Sync: {text}"
+            self._icon.menu = self._build_menu()
+
+    # -- life cycle ----------------------------------------------------------------------
+
+    def run(self) -> None:
+        if not HAS_TRAY:
+            return
+        self._icon = pystray.Icon("yoraito-sync", _create_icon_image(status=self._status),
+                                  f"Yoraito Sync: {self._status_text}", self._build_menu())
+        threading.Thread(target=self._poll_status, daemon=True).start()
         self._icon.run()
 
-    def run_detached(self):
-        """Run the tray icon in a separate thread."""
+    def run_detached(self) -> threading.Thread | None:
+        """Run the tray icon on its own thread."""
         if not HAS_TRAY:
             return None
         thread = threading.Thread(target=self.run, daemon=True)
         thread.start()
         return thread
 
-    def stop(self):
-        self._running = False
+    @property
+    def alive(self) -> bool:
+        """True while the icon is in the tray, so a hidden window can be brought back."""
+        return self._icon is not None and bool(getattr(self._icon, "visible", False)) and not self._stop.is_set()
+
+    def stop(self) -> None:
+        if self._stop.is_set():
+            return
+        self._stop.set()
         if self._icon:
             self._icon.stop()
 
-    def notify(self, title: str, message: str):
-        """Show a notification."""
+    def notify(self, title: str, message: str) -> None:
         if self._icon:
             try:
                 self._icon.notify(message, title)
-            except Exception:
+            except Exception:  # some Linux trays have no notifications
                 pass
-
-    def update_status(self, text: str, status: str = "running"):
-        self._set_status(status, text)

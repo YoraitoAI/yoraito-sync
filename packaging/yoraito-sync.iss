@@ -1,11 +1,14 @@
 ; Inno Setup script for yoraito-sync
-; Build: iscc packaging/yoraito-sync.iss
+; Build from the repository root after PyInstaller: iscc packaging\yoraito-sync.iss
+; Output: dist\yoraito-sync-setup.exe
 
 [Setup]
 AppName=Yoraito Sync
 AppVersion=0.1.0
 AppPublisher=Yoraito
 AppURL=https://yoraito.ai
+; Relative paths below are from the repository root, not from this folder.
+SourceDir=..
 DefaultDirName={autopf}\Yoraito Sync
 DefaultGroupName=Yoraito Sync
 OutputDir=dist
@@ -23,12 +26,13 @@ Source: "packaging\README.txt"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\Yoraito Sync"; Filename: "{app}\yoraito-sync.exe"
+Name: "{group}\Read me"; Filename: "{app}\README.txt"
 Name: "{group}\Uninstall Yoraito Sync"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\Yoraito Sync"; Filename: "{app}\yoraito-sync.exe"; Tasks: desktopicon
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a &desktop shortcut"; GroupDescription: "Additional icons:"
-Name: "startup"; Description: "Start Yoraito Sync on Windows boot"; GroupDescription: "Startup:"
+Name: "startup"; Description: "Start Yoraito Sync when I sign in to Windows"; GroupDescription: "Startup:"
 
 [Registry]
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "YoraitoSync"; ValueData: """{app}\yoraito-sync.exe"""; Flags: uninsdeletevalue; Tasks: startup
@@ -36,5 +40,5 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 [Run]
 Filename: "{app}\yoraito-sync.exe"; Description: "Launch Yoraito Sync"; Flags: nowait postinstall skipifsilent
 
-[UninstallDelete]
-Type: filesandordirs; Name: "{userappdata}\Yoraito"
+; No [UninstallDelete]: the ledger, settings and sync history in %USERPROFILE%\.yoraito are the
+; user's data and are shared with other Yoraito tools, so uninstalling keeps them (see README.txt).
