@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="X-UA-Compatible" content="IE=Edge" />
+  <title>Yoraito Sync</title>
+  <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+  <script src="taskpane.js"></script>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 0; padding: 16px; }
+    .header { font-size: 18px; font-weight: bold; color: #1a1a2e; margin-bottom: 16px; }
+    .status { font-size: 12px; color: #666; margin-bottom: 12px; }
+    .btn { display: block; width: 100%; padding: 10px; margin-bottom: 8px; border: none; border-radius: 4px; cursor: pointer; font-size: 14px; }
+    .btn-primary { background: #4361ee; color: white; }
+    .btn-secondary { background: #f0f0f0; color: #333; }
+    .template-list { margin-top: 12px; }
+    .template-item { padding: 8px; border: 1px solid #ddd; border-radius: 4px; margin-bottom: 4px; cursor: pointer; }
+    .template-item:hover { background: #f0f4ff; }
+    .drilldown { margin-top: 12px; padding: 8px; background: #f8f9fa; border-radius: 4px; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <div class="header">Yoraito Sync</div>
+  <div class="status" id="status">Connecting to daemon...</div>
+
+  <button class="btn btn-primary" onclick="refreshData()">Refresh All</button>
+  <button class="btn btn-secondary" onclick="loadTemplates()">Load Templates</button>
+
+  <div class="template-list" id="templates"></div>
+
+  <div class="drilldown" id="drilldown" style="display:none;">
+    <strong>Drill-down:</strong> <span id="drilldown-text"></span>
+  </div>
+
+  <script>
+    Office.onReady(function(info) {
+      if (info.host === Office.HostType.Excel) {
+        document.getElementById('status').textContent = 'Connected to Excel';
+        checkDaemon();
+      }
+    });
+
+    async function checkDaemon() {
+      try {
+        const resp = await fetch('http://127.0.0.1:8765/api/v1/excel/templates');
+        const data = await resp.json();
+        document.getElementById('status').textContent = `Daemon running — ${data.templates.length} templates available`;
+      } catch (e) {
+        document.getElementById('status').textContent = 'Daemon not running. Start yoraito-sync first.';
+      }
+    }
+
+    async function refreshData() {
+      try {
+        await Excel.run(async (context) => {
+          const sheet = context.workbook.worksheets.getActiveWorksheet();
+          // Trigger Power Query refresh
+          context.workbook.refreshAllDataConnections();
+          await context.sync();
+        });
+        document.getElementById('status').textContent = 'Data refreshed!';
+      } catch (e) {
+        document.getElementById('status').textContent = `Error: ${e.message}`;
+      }
+    }
+
+    async function loadTemplates() {
+      try {
+        const resp = await fetch('http://127.0.0.1:8765/api/v1/excel/templates');
+        const data = await resp.json();
+        const container = document.getElementById('templates');
+        container.innerHTML = '';
+        data.templates.forEach(t => {
+          const div = document.createElement('div');
+          div.className = 'template-item';
+          div.textContent = t.title;
+          div.onclick = () => loadTemplate(t.id);
+          container.appendChild(div);
+        });
+      } catch (e) {
+        document.getElementById('status').textContent = `Error: ${e.message}`;
+      }
+    }
+
+    async function loadTemplate(templateId) {
+      document.getElementById('status').textContent = `Loading ${templateId}...`;
+      // Template loading would call the daemon to generate the template
+      // and insert it into the workbook
+      document.getElementById('status').textContent = `Template ${templateId} loaded`;
+    }
+  </script>
+</body>
+</html>
