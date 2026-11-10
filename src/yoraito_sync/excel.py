@@ -177,6 +177,8 @@ def build_workbook(spec: dict, out: Path, install_key: str, timeout: int = 600) 
             ["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", str(script_path),
              "-SpecPath", str(spec_path), "-Out", str(out)],
             capture_output=True, text=True, env=env, timeout=timeout,
+            # From the windowed app, PowerShell would otherwise open a console window for the build.
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
     lines = [line for line in proc.stdout.splitlines() if line.strip().startswith("{")]
     if proc.returncode != 0 or not lines:

@@ -1,0 +1,62 @@
+# Packaging yoraito-sync for Windows
+
+The Windows build is one program, `yoraito-sync.exe`: the window, the tray icon and the daemon. An Inno Setup installer wraps it.
+
+| File | What it is |
+|---|---|
+| `src/yoraito_sync/gui/app.py` | The Tkinter window. It uses the daemon already running on the configured port, or starts one in the same process. |
+| `src/yoraito_sync/gui/tray.py` | The tray icon (pystray and Pillow, the `gui` extra): status every 30 seconds, sync all companies, open the dashboard, quit. |
+| `src/yoraito_sync/gui/api.py` | The window's and the tray's client for the daemon. It sends the install key on every call. |
+| `packaging/yoraito-sync.spec` | The PyInstaller spec, one windowed `.exe`. |
+| `packaging/yoraito-sync.iss` | The Inno Setup script. It installs for the current user, so no admin rights are needed. |
+| `packaging/README.txt` | Installed next to the `.exe`: what the app does, how to start it, where the data lives. |
+| `scripts/build-windows.sh` | Runs the whole build. |
+
+The hosted QuickBooks exchange is not part of this repository. It lives in yoraito-core, next to the exchange code, and is built and deployed from there.
+
+## Prerequisites
+
+- Windows 10 or 11 (x64), with Git Bash
+- [uv](https://docs.astral.sh/uv/). It installs Python 3.11+, the app and PyInstaller from `uv.lock`.
+- [Inno Setup 6](https://jrsoftware.org/isdl.php), for the installer only
+
+## Build
+
+From Git Bash:
+
+```bash
+bash scripts/build-windows.sh
+```
+
+The script stops at the first failing step. It runs:
+
+1. `uv sync --extra gui`
+2. `uv run --no-sync --with "pyinstaller>=6" pyinstaller packaging/yoraito-sync.spec --clean --noconfirm`, which writes `dist/yoraito-sync.exe`
+3. `ISCC.exe packaging/yoraito-sync.iss`, which writes `dist/yoraito-sync-setup.exe`. It looks for Inno Setup on PATH and in its default install folders, and skips this step with a message if it is not installed.
+
+The `.exe` uses PyInstaller's icon unless there is a `packaging/yoraito-sync.ico`.
+
+## What the spec bundles
+
+Package files that are read at run time through `importlib.resources` have to be listed in the spec's `datas`, because PyInstaller only follows imports:
+
+- `excel_builder.ps1`, which builds template workbooks through Excel
+- `demo_data/*.json`, the demo company
+- `skills/*.md`, the MCP skill text
+
+If you add a file that is loaded with `importlib.resources`, add it to `datas` too. The spec also bundles keyring's package metadata, which keyring needs to find Windows Credential Manager, and pystray's Windows backend.
+
+## Test on a clean Windows machine
+
+1. Run `yoraito-sync-setup.exe`. It installs to `%LOCALAPPDATA%\Programs\Yoraito Sync` without asking for admin rights.
+2. Leave "Launch Yoraito Sync" ticked. The window opens and the header says "Running".
+3. Click **Load demo company**. `demo` appears in the company list.
+4. Click **Generate workbook**, save it, and open it. Excel refreshes the queries from the daemon.
+5. Close the window. The app stays in the tray; right-click the tray icon and choose **Quit** to end it.
+6. Uninstall from Settings > Apps. The data in `%USERPROFILE%\.yoraito` stays (see `packaging/README.txt`).
+
+## Troubleshooting
+
+- **PyInstaller reports a missing module at run time:** add it to `hiddenimports` in the spec. Modules imported by name (`importlib.import_module`, `importlib.resources.files("pkg")`) are the usual cause.
+- **The window says it could not start on port 8765:** another program, or another copy of yoraito-sync started with a different keychain, holds the port. Set `port` in `%USERPROFILE%\.yoraito\sync\settings.json`.
+- **The windowed `.exe` shows no errors:** it has no console. Run the same code from source with `uv run yoraito-sync gui` to see tracebacks.

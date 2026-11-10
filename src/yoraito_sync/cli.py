@@ -8,7 +8,7 @@
                                             build a template workbook with Excel (Windows)
     yoraito-sync excel templates            list the templates
     yoraito-sync qbo set-app                save your own Intuit app's keys (BYO)
-    yoraito-sync qbo connect [--mode byo]   open the QuickBooks login
+    yoraito-sync qbo connect [--mode byo]   open the QuickBooks login (mode and environment default to settings)
     yoraito-sync qbo sync --realm ID [--full]   sync one QuickBooks company now
     yoraito-sync sync now --tenant ID [--full]  sync one connected company now (any system)
     yoraito-sync sync status | log [--tenant ID]
@@ -18,6 +18,7 @@
     yoraito-sync google connect             open the Google login (Sheets)
     yoraito-sync sheets push --tenant demo  write the latest trial balance to a sheet
     yoraito-sync open                       open the daemon's pages in the browser
+    yoraito-sync gui                        the window and tray icon (starts the daemon if it is not running)
     yoraito-sync mcp                        the MCP server for AI clients (stdio; the client starts it)
     yoraito-sync mcp config                 the snippet to add yoraito-sync to Claude Desktop, Cursor and others
     yoraito-sync mcp log                    the last MCP tool calls, and whether the log is intact
@@ -105,8 +106,8 @@ def main(argv: list[str] | None = None) -> None:
     ex.add_argument("--out", help="template: the .xlsx file to write")
     qbo = sub.add_parser("qbo")
     qbo.add_argument("action", choices=["set-app", "connect", "pull", "sync"])
-    qbo.add_argument("--mode", default="hosted", choices=["hosted", "byo"])
-    qbo.add_argument("--environment", default="production", choices=["production", "sandbox"])
+    qbo.add_argument("--mode", choices=["hosted", "byo"], help="default: qbo_mode in settings")
+    qbo.add_argument("--environment", choices=["production", "sandbox"], help="default: qbo_environment in settings")
     qbo.add_argument("--realm")
     qbo.add_argument("--as-of")
     qbo.add_argument("--full", action="store_true", help="sync: pull everything again")
@@ -126,6 +127,7 @@ def main(argv: list[str] | None = None) -> None:
     sh.add_argument("--tenant", required=True)
     sh.add_argument("--spreadsheet-id")
     sub.add_parser("open")
+    sub.add_parser("gui", help="open the graphical interface")
     mc = sub.add_parser("mcp")
     mc.add_argument("action", nargs="?", default="run", choices=["run", "config", "log"])
     args = parser.parse_args(argv)
@@ -134,16 +136,9 @@ def main(argv: list[str] | None = None) -> None:
     store = _secrets(args)
 
     if args.cmd == "serve":
-        import uvicorn
+        from .daemon import serve
 
-        from .daemon import Services, create_app
-
-        services = Services(settings=settings, secrets=store, store=SnapshotStore(storage_root()),
-                            http=httpx.Client(timeout=130.0))
-        services.install_key()
-        services.runner.start_schedule()
-        # Access logs off: OAuth callback query strings carry codes and sealed tokens.
-        uvicorn.run(create_app(services), host="127.0.0.1", port=settings.port, access_log=False)
+        serve(settings, store)
     elif args.cmd == "mcp":
         _mcp(args.action, settings, store)
     elif args.cmd == "key":
@@ -190,7 +185,7 @@ def main(argv: list[str] | None = None) -> None:
         print("Saved to the keychain.")
     elif args.cmd == "qbo" and args.action == "connect":
         reply = _call(_api(settings, store), "POST", "/api/v1/qbo/connect",
-                      json={"mode": args.mode, "environment": args.environment})
+                      json=settings.qbo_login(args.mode, args.environment))
         webbrowser.open(reply["authorize_url"])
         print("Finish the login in your browser.")
     elif args.cmd == "qbo" and args.action == "pull":
@@ -237,6 +232,10 @@ def main(argv: list[str] | None = None) -> None:
                                json={"spreadsheet_id": args.spreadsheet_id}), indent=2))
     elif args.cmd == "open":
         webbrowser.open(_call(_api(settings, store), "POST", "/api/v1/session-code")["url"])
+    elif args.cmd == "gui":
+        from .gui.app import main as gui_main
+
+        gui_main(store)
 
 
 if __name__ == "__main__":

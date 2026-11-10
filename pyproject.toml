@@ -11,8 +11,12 @@ dependencies = [
     "uvicorn>=0.30",
 ]
 
+[project.optional-dependencies]
+gui = ["pystray>=0.19", "Pillow>=10.0"]
+
 [project.scripts]
 yoraito-sync = "yoraito_sync.cli:main"
+yoraito-sync-gui = "yoraito_sync.gui.app:main"
 
 [dependency-groups]
 dev = ["pytest>=8"]

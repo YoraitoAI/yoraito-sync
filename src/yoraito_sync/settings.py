@@ -24,6 +24,11 @@ class Settings:
     # user's Intuit app. A relay page for production, or
     # http://localhost:<port>/oauth/qbo/callback for sandbox.
     qbo_byo_redirect_uri: str = ""
+    # How "Connect QuickBooks" (the window, and `qbo connect` without flags) logs in:
+    # "hosted", "byo", or "" for whichever of the two is configured, hosted first.
+    qbo_mode: str = ""
+    # "production" or "sandbox" (an Intuit developer sandbox company).
+    qbo_environment: str = "production"
     # Google desktop OAuth client. For desktop clients Google treats the
     # secret as not confidential; it is still sent on the token request.
     google_client_id: str = ""
@@ -67,3 +72,10 @@ class Settings:
     @property
     def base_url(self) -> str:
         return f"http://127.0.0.1:{self.port}"
+
+    def qbo_login(self, mode: str | None = None, environment: str | None = None) -> dict:
+        """The body for ``POST /api/v1/qbo/connect``; arguments override the settings."""
+        if not mode:
+            hosted = bool(self.qbo_hosted_exchange_url and self.qbo_hosted_client_id)
+            mode = self.qbo_mode or ("byo" if self.qbo_byo_redirect_uri and not hosted else "hosted")
+        return {"mode": mode, "environment": environment or self.qbo_environment}
