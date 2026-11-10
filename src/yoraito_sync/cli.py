@@ -13,6 +13,8 @@
     yoraito-sync sync now --tenant ID [--full]  sync one connected company now (any system)
     yoraito-sync sync status | log [--tenant ID]
     yoraito-sync xero connect               open the Xero login (any organisations you tick)
+    yoraito-sync zoho set-app               save your Zoho app's client id and secret (keychain)
+    yoraito-sync zoho connect               open the Zoho Books login (every organisation of that user)
     yoraito-sync google connect             open the Google login (Sheets)
     yoraito-sync sheets push --tenant demo  write the latest trial balance to a sheet
     yoraito-sync open                       open the daemon's pages in the browser
@@ -115,6 +117,8 @@ def main(argv: list[str] | None = None) -> None:
     st.add_argument("--full", action="store_true")
     xr = sub.add_parser("xero")
     xr.add_argument("action", choices=["connect"])
+    zo = sub.add_parser("zoho")
+    zo.add_argument("action", choices=["set-app", "connect"])
     g = sub.add_parser("google")
     g.add_argument("action", choices=["connect"])
     sh = sub.add_parser("sheets")
@@ -212,6 +216,16 @@ def main(argv: list[str] | None = None) -> None:
             print(json.dumps(_call(_api(settings, store), "GET", path, params=params), indent=2))
     elif args.cmd == "xero":
         reply = _call(_api(settings, store), "POST", "/api/v1/xero/connect")
+        webbrowser.open(reply["authorize_url"])
+        print("Finish the login in your browser.")
+    elif args.cmd == "zoho" and args.action == "set-app":
+        client_id = input("Zoho client ID: ").strip()
+        client_secret = getpass.getpass("Zoho client secret (not shown): ").strip()
+        store.set("zoho:app", json.dumps({"client_id": client_id, "client_secret": client_secret}))
+        print("Saved to the keychain. In Zoho's API console, add the redirect URI "
+              f"http://localhost:{settings.port}/oauth/zoho/callback and turn on Multi DC.")
+    elif args.cmd == "zoho" and args.action == "connect":
+        reply = _call(_api(settings, store), "POST", "/api/v1/zoho/connect")
         webbrowser.open(reply["authorize_url"])
         print("Finish the login in your browser.")
     elif args.cmd == "google":

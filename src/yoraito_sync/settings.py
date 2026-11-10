@@ -36,6 +36,11 @@ class Settings:
     # Xero allows 1,000 calls a day per organisation on its free app tier.
     xero_client_id: str = ""
     xero_sync_interval_minutes: int = 240
+    # Zoho Books: the app's client id and secret live in the keychain
+    # (`yoraito-sync zoho set-app`). Zoho's Free plan allows 1,000 calls a day per
+    # organisation and a sync costs about one call per account plus 15, so Zoho
+    # companies sync every 6 hours by default.
+    zoho_sync_interval_minutes: int = 360
 
     @classmethod
     def load(cls) -> Settings:
