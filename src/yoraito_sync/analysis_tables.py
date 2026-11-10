@@ -32,7 +32,8 @@ from .report_tables import _with_section_headings, latest_report, report_table
 
 ANALYSES = ("pnl-quarterly", "budget-vs-actual", "revenue-by-customer", "expense-by-vendor",
             "gross-margin-by-month", "expense-by-account", "current-quick-ratio", "general-ledger",
-            "cash-flow-quarterly")
+            "cash-flow-quarterly", "net-income-by-month", "operating-margin-by-month", "working-capital",
+            "dso-dpo", "budget-vs-actual-by-month")
 HELPERS = ("Key", "Section", "Kind")
 ZERO = Decimal(0)
 
@@ -580,6 +581,200 @@ def cash_flow_quarterly(store: SnapshotStore, tenant_id: str, today: date, fisca
                   end_date=max(e for _, e in months.values()).isoformat(), report_snapshot_id=info.snapshot_id)
 
 
+def net_income_by_month(store: SnapshotStore, tenant_id: str, today: date, fiscal_start_month: int = 1) -> dict | None:
+    """Net income by month: revenue, expenses, and net income for each month."""
+    if not _has_ledger(store, tenant_id):
+        return None
+    fy_start, _ = fiscal_year_bounds(today, fiscal_start_month)
+    ytd_end = _add_months(_month_start(today), 1) - timedelta(days=1)
+    by_month: dict[str, dict] = {}
+    for r in _monthly_by_account(store, tenant_id, fy_start, ytd_end):
+        m = by_month.setdefault(r["month"], {"revenue": ZERO, "expenses": ZERO})
+        if r["cls"] == "Revenue":
+            m["revenue"] += r["amount"] or ZERO
+        else:
+            m["expenses"] += r["amount"] or ZERO
+    months = sorted(by_month.keys())
+    columns = [f"{date(int(m[:4]), int(m[5:7]), 1):%b %Y}" for m in months]
+    revenue_row = {"Line": "Revenue"}
+    expense_row = {"Line": "Expenses"}
+    net_row = {"Line": "Net Income"}
+    for i, m in enumerate(months):
+        col = columns[i]
+        rev = by_month[m]["revenue"]
+        exp = by_month[m]["expenses"]
+        revenue_row[col] = rev
+        expense_row[col] = exp
+        net_row[col] = rev - exp
+    rev_total = sum((revenue_row.get(c, ZERO) or ZERO for c in columns), ZERO)
+    exp_total = sum((expense_row.get(c, ZERO) or ZERO for c in columns), ZERO)
+    revenue_row["Total"] = rev_total
+    expense_row["Total"] = exp_total
+    net_row["Total"] = rev_total - exp_total
+    columns_total = columns + ["Total"]
+    rows = [
+        _row("Revenue", {c: revenue_row.get(c) for c in columns_total}, key="revenue"),
+        _row("Expenses", {c: expense_row.get(c) for c in columns_total}, key="expenses"),
+        _row("Net Income", {c: net_row.get(c) for c in columns_total}, "summary", key="net_income"),
+    ]
+    return _shape("net-income-by-month", tenant_id, columns_total, rows,
+                  start_date=f"{months[0][:4]}-{months[0][5:7]}-01" if months else None,
+                  end_date=f"{months[-1][:4]}-{months[-1][5:7]}-01" if months else None)
+
+
+def operating_margin_by_month(store: SnapshotStore, tenant_id: str, today: date, fiscal_start_month: int = 1) -> dict | None:
+    """Operating margin percentage by month."""
+    if not _has_ledger(store, tenant_id):
+        return None
+    fy_start, _ = fiscal_year_bounds(today, fiscal_start_month)
+    ytd_end = _add_months(_month_start(today), 1) - timedelta(days=1)
+    by_month: dict[str, dict] = {}
+    for r in _monthly_by_account(store, tenant_id, fy_start, ytd_end):
+        m = by_month.setdefault(r["month"], {"revenue": ZERO, "expenses": ZERO})
+        if r["cls"] == "Revenue":
+            m["revenue"] += r["amount"] or ZERO
+        else:
+            m["expenses"] += r["amount"] or ZERO
+    months = sorted(by_month.keys())
+    columns = [f"{date(int(m[:4]), int(m[5:7]), 1):%b %Y}" for m in months]
+    margin_row = {"Line": "Operating Margin %"}
+    for i, m in enumerate(months):
+        rev = by_month[m]["revenue"]
+        exp = by_month[m]["expenses"]
+        om = round((rev - exp) / rev * 100, 1) if rev else None
+        margin_row[columns[i]] = om
+    rev_total = sum((by_month[m]["revenue"] for m in months), ZERO)
+    exp_total = sum((by_month[m]["expenses"] for m in months), ZERO)
+    om_total = round((rev_total - exp_total) / rev_total * 100, 1) if rev_total else None
+    margin_row["Total"] = om_total
+    columns_total = columns + ["Total"]
+    rows = [_row("Operating Margin %", {c: margin_row.get(c) for c in columns_total}, "summary", key="operating_margin")]
+    return _shape("operating-margin-by-month", tenant_id, columns_total, rows,
+                  start_date=f"{months[0][:4]}-{months[0][5:7]}-01" if months else None,
+                  end_date=f"{months[-1][:4]}-{months[-1][5:7]}-01" if months else None)
+
+
+def working_capital(store: SnapshotStore, tenant_id: str, today: date, fiscal_start_month: int = 1) -> dict | None:
+    """Working capital: current assets, current liabilities, and working capital."""
+    if not _has_ledger(store, tenant_id):
+        return None
+    data = store.sql(tenant_id, """
+        SELECT account_classification, sum(debit - credit) AS balance
+        FROM general_ledger
+        GROUP BY account_classification
+    """).to_pylist()
+    assets = sum((d["balance"] or 0 for d in data if d["account_classification"] == "Asset"), Decimal(0))
+    liabilities = sum((d["balance"] or 0 for d in data if d["account_classification"] == "Liability"), Decimal(0))
+    equity = sum((d["balance"] or 0 for d in data if d["account_classification"] == "Equity"), Decimal(0))
+    wc = assets - liabilities
+    columns = ["Value"]
+    rows = [
+        _row("Total Assets", {"Value": assets}, key="total_assets"),
+        _row("Total Liabilities", {"Value": liabilities}, key="total_liabilities"),
+        _row("Total Equity", {"Value": equity}, key="total_equity"),
+        _row("Working Capital", {"Value": wc}, "summary", key="working_capital"),
+    ]
+    return _shape("working-capital", tenant_id, columns, rows)
+
+
+def dso_dpo(store: SnapshotStore, tenant_id: str, today: date, fiscal_start_month: int = 1) -> dict | None:
+    """Days Sales Outstanding and Days Payable Outstanding."""
+    if not _has_ledger(store, tenant_id):
+        return None
+    fy_start, _ = fiscal_year_bounds(today, fiscal_start_month)
+    ytd_end = _add_months(_month_start(today), 1) - timedelta(days=1)
+    revenue = store.sql(tenant_id, """
+        SELECT sum(credit - debit) AS total FROM general_ledger
+        WHERE account_classification = 'Revenue' AND transaction_date BETWEEN ? AND ?
+    """, [fy_start, ytd_end]).to_pylist()
+    rev_total = revenue[0]["total"] if revenue and revenue[0]["total"] else Decimal(0)
+    cogs = store.sql(tenant_id, """
+        SELECT sum(debit - credit) AS total FROM general_ledger
+        WHERE account_classification = 'Expense' AND transaction_date BETWEEN ? AND ?
+    """, [fy_start, ytd_end]).to_pylist()
+    cogs_total = cogs[0]["total"] if cogs and cogs[0]["total"] else Decimal(0)
+    ar = store.sql(tenant_id, """
+        SELECT sum(debit - credit) AS total FROM general_ledger
+        WHERE account_classification = 'Asset'
+    """).to_pylist()
+    ar_balance = ar[0]["total"] if ar and ar[0]["total"] else Decimal(0)
+    ap = store.sql(tenant_id, """
+        SELECT sum(debit - credit) AS total FROM general_ledger
+        WHERE account_classification = 'Liability'
+    """).to_pylist()
+    ap_balance = ap[0]["total"] if ap and ap[0]["total"] else Decimal(0)
+    days = (ytd_end - fy_start).days + 1
+    dso = round(ar_balance / (rev_total / days) * 365, 1) if rev_total else None
+    dpo = round(ap_balance / (cogs_total / days) * 365, 1) if cogs_total else None
+    columns = ["Value"]
+    rows = [
+        _row("Accounts Receivable", {"Value": ar_balance}, key="ar_balance"),
+        _row("Accounts Payable", {"Value": ap_balance}, key="ap_balance"),
+        _row("Revenue (period)", {"Value": rev_total}, key="revenue"),
+        _row("COGS (period)", {"Value": cogs_total}, key="cogs"),
+        _row("Days Sales Outstanding (DSO)", {"Value": dso}, "summary", key="dso"),
+        _row("Days Payable Outstanding (DPO)", {"Value": dpo}, "summary", key="dpo"),
+    ]
+    return _shape("dso-dpo", tenant_id, columns, rows)
+
+
+def budget_vs_actual_by_month(store: SnapshotStore, tenant_id: str, today: date, fiscal_start_month: int = 1) -> dict | None:
+    """Budget vs. actual by month: monthly breakdown instead of YTD."""
+    if not store.current(tenant_id, "budget"):
+        return None
+    fy_start, fy_end = fiscal_year_bounds(today, fiscal_start_month)
+    ytd_end = _add_months(_month_start(today), 1) - timedelta(days=1)
+    budgets = store.sql(tenant_id, """
+        SELECT budget_id, any_value(budget_name) AS name, bool_or(coalesce(active, true)) AS active, count(*) AS n
+        FROM budget WHERE period_date BETWEEN ? AND ? GROUP BY budget_id
+        ORDER BY active DESC, n DESC, budget_id
+    """, [fy_start, fy_end]).to_pylist()
+    if not budgets:
+        return None
+    chosen = budgets[0]
+    budget_rows = store.sql(tenant_id, """
+        SELECT account_id, any_value(account_name) AS name, period_date, amount
+        FROM budget WHERE budget_id = ? AND period_date BETWEEN ? AND ?
+        GROUP BY account_id, period_date, amount
+    """, [chosen["budget_id"], fy_start, fy_end]).to_pylist()
+
+    by_month: dict[str, dict] = {}
+    for b in budget_rows:
+        m = b["period_date"][:7] if isinstance(b["period_date"], str) else f"{b['period_date']:%Y-%m}"
+        by_month.setdefault(m, {"budget": ZERO, "actual": ZERO})
+        by_month[m]["budget"] += b["amount"] or ZERO
+
+    if _has_ledger(store, tenant_id):
+        for r in _monthly_by_account(store, tenant_id, fy_start, ytd_end):
+            m = r["month"]
+            by_month.setdefault(m, {"budget": ZERO, "actual": ZERO})
+            by_month[m]["actual"] += r["amount"] or ZERO
+
+    months = sorted(by_month.keys())
+    columns = [f"{date(int(m[:4]), int(m[5:7]), 1):%b %Y}" for m in months] + ["Total"]
+    budget_row = {"Line": "Budget"}
+    actual_row = {"Line": "Actual"}
+    variance_row = {"Line": "Variance"}
+    for i, m in enumerate(months):
+        col = columns[i]
+        budget_row[col] = by_month[m]["budget"]
+        actual_row[col] = by_month[m]["actual"]
+        variance_row[col] = by_month[m]["actual"] - by_month[m]["budget"]
+    budget_total = sum((budget_row.get(c, ZERO) or ZERO for c in columns[:-1]), ZERO)
+    actual_total = sum((actual_row.get(c, ZERO) or ZERO for c in columns[:-1]), ZERO)
+    budget_row["Total"] = budget_total
+    actual_row["Total"] = actual_total
+    variance_row["Total"] = actual_total - budget_total
+    rows = [
+        _row("Budget", {c: budget_row.get(c) for c in columns}, key="budget"),
+        _row("Actual", {c: actual_row.get(c) for c in columns}, key="actual"),
+        _row("Variance (Actual - Budget)", {c: variance_row.get(c) for c in columns}, "summary", key="variance"),
+    ]
+    return _shape("budget-vs-actual-by-month", tenant_id, columns, rows,
+                  budget_id=chosen["budget_id"], budget_name=chosen["name"],
+                  start_date=fy_start.isoformat(), end_date=ytd_end.isoformat())
+
+
 def analysis_table(store: SnapshotStore, tenant_id: str, name: str, today: date, fiscal_start_month: int) -> dict | None:
     if name == "pnl-quarterly":
         return pnl_quarterly(store, tenant_id, today, fiscal_start_month)
@@ -599,4 +794,14 @@ def analysis_table(store: SnapshotStore, tenant_id: str, name: str, today: date,
         return general_ledger(store, tenant_id, today, fiscal_start_month)
     if name == "cash-flow-quarterly":
         return cash_flow_quarterly(store, tenant_id, today, fiscal_start_month)
+    if name == "net-income-by-month":
+        return net_income_by_month(store, tenant_id, today, fiscal_start_month)
+    if name == "operating-margin-by-month":
+        return operating_margin_by_month(store, tenant_id, today, fiscal_start_month)
+    if name == "working-capital":
+        return working_capital(store, tenant_id, today, fiscal_start_month)
+    if name == "dso-dpo":
+        return dso_dpo(store, tenant_id, today, fiscal_start_month)
+    if name == "budget-vs-actual-by-month":
+        return budget_vs_actual_by_month(store, tenant_id, today, fiscal_start_month)
     raise KeyError(name)

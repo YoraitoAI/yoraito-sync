@@ -144,7 +144,8 @@ def test_cash_flow_report_table(api, demo):
 
 ALL_IDS = ["trial-balance", "pnl-monthly", "balance-sheet", "ar-aging", "ap-aging", "pnl-quarterly", "cash-flow",
            "budget-vs-actual", "revenue-by-customer", "expense-by-vendor", "gross-margin", "expense-by-account",
-           "current-quick-ratio", "general-ledger", "ar-aging-detail", "ap-aging-detail", "cash-flow-quarterly"]
+           "current-quick-ratio", "general-ledger", "ar-aging-detail", "ap-aging-detail", "cash-flow-quarterly",
+           "net-income-by-month", "operating-margin", "working-capital", "dso-dpo", "budget-vs-actual-monthly"]
 
 
 def test_all_templates_in_one_workbook_spec():

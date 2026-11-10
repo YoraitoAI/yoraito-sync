@@ -83,6 +83,16 @@ TEMPLATES: dict[str, Template] = {
                  "Operating, investing and financing cash flows by fiscal quarter, from the monthly statement of "
                  "cash flows; cash at the beginning and end of each quarter are balances, not sums.",
                  table="cash-flow-quarterly"),
+        Template("net-income-by-month", "Net income by month", "Net Income by Month", "NetIncomeByMonth", None,
+                 "Revenue, expenses, and net income for each month.", table="net-income-by-month"),
+        Template("operating-margin", "Operating margin by month", "Operating Margin", "OperatingMarginByMonth", None,
+                 "Operating margin percentage by month.", table="operating-margin-by-month"),
+        Template("working-capital", "Working capital", "Working Capital", "WorkingCapital", None,
+                 "Total assets, total liabilities, total equity, and working capital.", table="working-capital"),
+        Template("dso-dpo", "DSO and DPO", "DSO and DPO", "DSODPO", None,
+                 "Days sales outstanding and days payable outstanding.", table="dso-dpo"),
+        Template("budget-vs-actual-monthly", "Budget vs. actual by month", "Budget vs Actual Monthly", "BudgetVsActualMonthly", None,
+                 "Monthly budget vs. actual breakdown.", table="budget-vs-actual-by-month"),
     ]
 }
 
