@@ -1,9 +1,12 @@
+import re
 from datetime import date
+from decimal import Decimal
 
 import pytest
 
+from yoraito_core.ledger import to_table
 from yoraito_sync import excel, templates
-from yoraito_sync.analysis_tables import analysis_table, fiscal_year_bounds
+from yoraito_sync.analysis_tables import ANALYSES, analysis_table, fiscal_year_bounds
 from yoraito_sync.demo import load_demo
 
 TODAY = date(2026, 10, 31)
@@ -18,6 +21,48 @@ def demo(services):
 def values(table, line):
     row = next(r for r in table["rows"] if r["Line"].strip() == line)
     return {c["name"]: row.get(c["name"]) for c in table["columns"] if c["type"] != "text"}
+
+
+def add_ledger_lines(store, lines, tenant_id="demo", source_system="quickbooks"):
+    """Extra journal lines in their own partition: (date, account id, code, name, type, classification,
+    debit, credit). Each pair of lines is one transaction."""
+    rows = []
+    for i, (day, account_id, code, name, account_type, cls, debit, credit) in enumerate(lines):
+        rows.append({"tenant_id": tenant_id, "source_system": source_system, "transaction_id": f"je-{i // 2}",
+                     "transaction_type": "JournalEntry", "line_item_id": str(i), "transaction_date": day,
+                     "account_id": account_id, "account_code": code, "account_name": name,
+                     "account_type": account_type, "account_classification": cls, "debit": Decimal(debit),
+                     "credit": Decimal(credit), "amount": Decimal(debit) - Decimal(credit), "currency": "USD",
+                     "entity_name": "Test", "is_deleted": False, "source_ref": f"test:{i}"})
+    store.write(tenant_id, "general_ledger", to_table("general_ledger", rows), {"source": "test"},
+                partition="Accrual.test")
+
+
+OCT = date(2026, 10, 15)
+# Cost of goods sold under a name without "cost of goods", plus other income and other expense.
+COGS_AND_OTHER = [
+    (OCT, "500", "5000", "Cost of Sales", "Cost of Goods Sold", "Expense", "1000", "0"),
+    (OCT, "35", "1000", "Checking", "Bank", "Asset", "0", "1000"),
+    (OCT, "35", "1000", "Checking", "Bank", "Asset", "200", "0"),
+    (OCT, "790", "7900", "Interest Earned", "Other Income", "Revenue", "0", "200"),
+    (OCT, "810", "8100", "Interest Paid", "Other Expense", "Expense", "50", "0"),
+    (OCT, "35", "1000", "Checking", "Bank", "Asset", "0", "50"),
+]
+
+
+def write_cells(store, tenant_id, report, columns, rows, source_system="quickbooks", groups=True):
+    """A stored report from (label, kind, group, path, values) rows; ``columns`` are
+    (title, start, end), start and end None for a column that is not a period."""
+    key = f"{report}.test"
+    cells = []
+    for r, (label, kind, group, path, values) in enumerate(rows, start=1):
+        for c, ((title, start, end), value) in enumerate(zip(columns, values), start=1):
+            cells.append({"tenant_id": tenant_id, "source_system": source_system, "report_name": report,
+                          "report_key": key, "row_index": r, "row_kind": kind, "row_group": group if groups else None,
+                          "row_path": path, "row_label": label, "column_index": c, "column_key": title,
+                          "column_title": title, "column_start": start, "column_end": end,
+                          "value_amount": None if value is None else Decimal(value), "source_ref": "test"})
+    store.write(tenant_id, "report_cells", to_table("report_cells", cells), {"report": report}, partition=key)
 
 
 def test_fiscal_year_bounds():
@@ -75,9 +120,9 @@ def test_revenue_by_customer_and_expense_by_vendor(demo):
     assert values(expenses, "TOTAL")["Total"] == 2500.0 * 12
 
 
-def test_no_ledger_means_no_table(services):
-    assert analysis_table(services.store, "demo", "pnl-quarterly", TODAY, 1) is None
-    assert analysis_table(services.store, "demo", "budget-vs-actual", TODAY, 1) is None
+def test_no_data_means_no_table(services):
+    for name in ANALYSES:
+        assert analysis_table(services.store, "demo", name, TODAY, 1) is None, name
 
 
 def test_tables_endpoint(api, demo):
@@ -97,9 +142,15 @@ def test_cash_flow_report_table(api, demo):
     assert end["Oct 2026"] == 48150.25
 
 
-def test_all_ten_templates_in_one_workbook_spec():
+ALL_IDS = ["trial-balance", "pnl-monthly", "balance-sheet", "ar-aging", "ap-aging", "pnl-quarterly", "cash-flow",
+           "budget-vs-actual", "revenue-by-customer", "expense-by-vendor", "gross-margin", "expense-by-account",
+           "current-quick-ratio", "general-ledger", "ar-aging-detail", "ap-aging-detail", "cash-flow-quarterly"]
+
+
+def test_all_templates_in_one_workbook_spec():
+    assert templates.ALL_TEMPLATES == ALL_IDS
     spec = templates.workbook_spec(templates.ALL_TEMPLATES, "demo")
-    assert len(spec["sheets"]) == 10
+    assert [s["name"] for s in spec["sheets"]] == [templates.TEMPLATES[i].sheet for i in ALL_IDS]
     formulas = {q["name"]: q["formula"] for q in spec["queries"]}
     assert '"/tables/budget-vs-actual"' in formulas["BudgetVsActual"]
     assert '"/reports/CashFlow/table"' in formulas["CashFlowByMonth"]
@@ -117,3 +168,161 @@ def test_tables_default_to_the_last_complete_month(api, demo):
         assert table["end_date"] == last_complete.isoformat()
     revenue = api.get("/api/v1/tenants/demo/tables/revenue-by-customer").json()
     assert revenue["end_date"] == last_complete.isoformat()
+
+
+def test_every_template_query_answers_for_the_demo(api, demo):
+    spec = templates.workbook_spec(templates.ALL_TEMPLATES, "demo")
+    for query in spec["queries"][1:]:
+        path = re.search(r'"api/v1/tenants/" & YoraitoTenant & "(/[^"]+)"', query["formula"]).group(1)
+        params = {"as_of": TODAY.isoformat()} if path.startswith("/tables/") else {}
+        response = api.get(f"/api/v1/tenants/demo{path}", params=params)
+        assert response.status_code == 200, (query["name"], path, response.text)
+        assert response.json()["rows"], (query["name"], path)
+
+
+def test_gross_margin_by_month(demo):
+    table = analysis_table(demo, "demo", "gross-margin-by-month", TODAY, 1)
+    names = [c["name"] for c in table["columns"]]
+    assert names[1] == "Jan 2026" and names[10] == "Oct 2026" and names[11] == "Total"
+    assert values(table, "Revenue")["Oct 2026"] == 7230.15 and values(table, "Revenue")["Total"] == 61230.15
+    assert values(table, "Cost of Goods Sold")["Total"] == 0.0  # the demo has no cost of goods sold
+    assert values(table, "Gross Margin %")["Oct 2026"] == 100.0
+
+    add_ledger_lines(demo, COGS_AND_OTHER)
+    table = analysis_table(demo, "demo", "gross-margin-by-month", TODAY, 1)
+    assert values(table, "Revenue")["Oct 2026"] == 7230.15  # interest earned is other income, not revenue
+    assert values(table, "Cost of Goods Sold")["Oct 2026"] == 1000.0  # found by type, whatever its name
+    assert values(table, "Gross Profit")["Oct 2026"] == 6230.15
+    assert values(table, "Gross Margin %")["Oct 2026"] == 86.2
+    assert values(table, "Gross Margin %")["Total"] == 98.4  # 60,230.15 / 61,230.15, not an average of months
+    assert values(table, "Gross Margin %")["Sep 2026"] == 100.0
+
+
+def test_expense_by_account(demo):
+    table = analysis_table(demo, "demo", "expense-by-account", TODAY, 1)
+    assert (table["start_date"], table["end_date"]) == ("2025-11-01", "2026-10-31")
+    assert [(r["Line"], r["Key"]) for r in table["rows"]] == [
+        ("6100 Rent or Lease", "7"), ("6200 Travel:Meals and Entertainment", "13"), ("TOTAL", "")]
+    assert values(table, "6100 Rent or Lease") == {"Amount": 28800.0, "% of Total": 96.0}
+    assert values(table, "6200 Travel:Meals and Entertainment") == {"Amount": 1200.0, "% of Total": 4.0}
+    assert values(table, "TOTAL") == {"Amount": 30000.0, "% of Total": 100.0}
+
+
+def test_current_and_quick_ratio_from_the_trial_balance(demo):
+    table = analysis_table(demo, "demo", "current-quick-ratio", TODAY, 1)
+    assert table["as_of"] == "2026-10-31"
+    value = {r["Key"]: r["Value"] for r in table["rows"]}
+    # Checking and A/R; the fixed asset (Old Equipment, 12,000) is not a current asset.
+    assert value["current_assets"] == 60550.25
+    assert (value["cash"], value["receivables"]) == (48150.25, 12400.0)
+    assert value["current_liabilities"] == 6320.1  # A/P, a credit balance, counted positive
+    assert value["current_ratio"] == 9.58  # 60,550.25 / 6,320.10
+    assert value["quick_ratio"] == 9.58  # (48,150.25 + 12,400.00) / 6,320.10: no other current assets
+
+
+XERO_TB = [  # account id, code, name, Xero type, classification, debit, credit
+    ("a1", "090", "Business Bank Account", "BANK", "Asset", "10000", "0"),
+    ("a2", "610", "Accounts Receivable", "CURRENT", "Asset", "5000", "0"),
+    ("a3", "620", "Prepayments", "PREPAYMENT", "Asset", "1000", "0"),
+    ("a4", "710", "Office Equipment", "FIXED", "Asset", "3000", "0"),
+    ("l1", "800", "Accounts Payable", "CURRLIAB", "Liability", "0", "2000"),
+    ("l2", "820", "GST", "CURRLIAB", "Liability", "0", "500"),
+    ("l3", "900", "Loan", "TERMLIAB", "Liability", "0", "4000"),
+    ("e1", "970", "Owner A Funds Introduced", "EQUITY", "Equity", "0", "12500"),
+]
+AGING_COLUMNS = [(t, None, None) for t in ("Current", "1 - 30", "31 - 60", "61 - 90", "91 and over", "Total")]
+
+
+def write_trial_balance(store, tenant_id, accounts, source_system):
+    rows = [{"tenant_id": tenant_id, "source_system": source_system, "as_of": TODAY, "account_id": account_id,
+             "account_code": code, "account_name": name, "account_type": account_type, "classification": cls,
+             "debit": Decimal(debit), "credit": Decimal(credit), "currency": "USD", "source_ref": "test"}
+            for account_id, code, name, account_type, cls, debit, credit in accounts]
+    store.write(tenant_id, "trial_balance", to_table("trial_balance", rows), {"as_of": TODAY.isoformat()})
+
+
+def write_xero_aging(store, tenant_id):
+    for report, owed in (("AgedReceivables", "5000"), ("AgedPayables", "2000")):
+        write_cells(store, tenant_id, report, AGING_COLUMNS, [
+            ("Some Contact", "data", None, None, [owed, None, None, None, None, owed]),
+            ("TOTAL", "summary", "GrandTotal", None, [owed, "0", "0", "0", "0", owed]),
+        ], source_system="xero")
+
+
+def test_xero_receivables_come_from_the_aging_report(services):
+    store = services.store
+    write_trial_balance(store, "xero-1", XERO_TB, "xero")
+    table = analysis_table(store, "xero-1", "current-quick-ratio", TODAY, 1)
+    value = {r["Key"]: r["Value"] for r in table["rows"]}
+    assert (value["current_assets"], value["cash"], value["current_liabilities"]) == (16000.0, 10000.0, 2500.0)
+    assert value["current_ratio"] == 6.4
+    # Xero has no receivables account type: without its aging report there is no quick ratio.
+    assert value["receivables"] is None and value["quick_ratio"] is None
+    write_xero_aging(store, "xero-1")
+    value = {r["Key"]: r["Value"] for r in analysis_table(store, "xero-1", "current-quick-ratio", TODAY, 1)["rows"]}
+    assert value["receivables"] == 5000.0
+    assert value["quick_ratio"] == 6.0  # (10,000 + 5,000) / 2,500; prepayments are not quick assets
+
+
+def test_balance_tables_need_a_known_system(services):
+    write_trial_balance(services.store, "other-1", XERO_TB, "tally")
+    assert analysis_table(services.store, "other-1", "current-quick-ratio", TODAY, 1) is None
+
+
+def test_general_ledger(api, demo):
+    table = analysis_table(demo, "demo", "general-ledger", TODAY, 1)
+    assert [c["name"] for c in table["columns"]] == ["Date", "Type", "Number", "Account", "Contact", "Memo", "Debit",
+                                                     "Credit", "Amount", "Key", "Section", "Kind"]
+    assert (table["start_date"], table["end_date"]) == ("2026-01-01", "2026-10-31")
+    rows = table["rows"]
+    assert len(rows) == 80  # ten months of two invoices, a bill and an expense, two lines each
+    assert all("2026-01-01" <= r["Date"] <= "2026-10-31" for r in rows)
+    debits, credits = round(sum(r["Debit"] for r in rows), 2), round(sum(r["Credit"] for r in rows), 2)
+    assert debits == credits == 86230.15  # 61,230.15 of invoices, 25,000.00 of bills and expenses
+    # By account code, then date.
+    assert rows[0]["Account"] == "1000 Checking" and rows[-1]["Account"] == "6200 Travel:Meals and Entertainment"
+    assert [r["Date"] for r in rows if r["Key"] == "7"] == sorted(r["Date"] for r in rows if r["Key"] == "7")
+    services = [r for r in rows if r["Key"] == "1"]
+    assert round(sum(r["Credit"] for r in services), 2) == 61230.15  # the P&L's revenue
+    acme = next(r for r in services if r["Number"] == "INV-202610-58")
+    assert acme == {"Date": "2026-10-05", "Type": "Invoice", "Number": "INV-202610-58", "Account": "4000 Services",
+                    "Contact": "Acme Corporation", "Memo": "Services", "Debit": 0.0, "Credit": 4338.09,
+                    "Amount": -4338.09, "Key": "1", "Section": "Revenue", "Kind": "data"}
+    assert api.get("/api/v1/tenants/demo/tables/general-ledger", params={"as_of": "2026-10-31"}).status_code == 200
+
+
+def test_cash_flow_by_quarter_from_the_demo(demo):
+    table = analysis_table(demo, "demo", "cash-flow-quarterly", TODAY, 1)
+    assert [c["name"] for c in table["columns"]][1:-3] == ["Q4 FY2026"]  # the demo report has October only
+    assert values(table, "Net Income")["Q4 FY2026"] == 4730.15
+    assert values(table, "Cash at beginning of period")["Q4 FY2026"] == 43500.0
+    assert values(table, "CASH AT END OF PERIOD")["Q4 FY2026"] == 48150.25
+
+
+MONTHS = [("Aug 2026", date(2026, 8, 1), date(2026, 8, 31)), ("Sep 2026", date(2026, 9, 1), date(2026, 9, 30)),
+          ("Oct 2026", date(2026, 10, 1), date(2026, 10, 31)), ("Nov 2026", date(2026, 11, 1), date(2026, 11, 30)),
+          ("Total", None, None)]
+
+
+@pytest.mark.parametrize("groups", [True, False], ids=["row groups", "labels only"])
+def test_cash_flow_by_quarter_sums_flows_not_balances(services, groups):
+    write_cells(services.store, "demo", "CashFlow", MONTHS, [
+        ("Net Income", "data", "NetIncome", "OPERATING ACTIVITIES", ["100", "200", "300", "999", "1599"]),
+        ("Net cash provided by operating activities", "summary", "OperatingActivities", "OPERATING ACTIVITIES",
+         ["100", "200", "300", "999", "1599"]),
+        ("NET CASH INCREASE FOR PERIOD", "summary", "CashIncrease", None, ["100", "200", "300", "999", "1599"]),
+        ("Cash at beginning of period", "summary", "BeginningCash", None, ["1000", "1100", "1300", "1600", "1000"]),
+        ("CASH AT END OF PERIOD", "summary", "EndingCash", None, ["1100", "1300", "1600", "2599", "2599"]),
+    ], groups=groups)
+    table = analysis_table(services.store, "demo", "cash-flow-quarterly", TODAY, 1)
+    # November is after the month the table runs through; the report's own Total column is not a month.
+    assert [c["name"] for c in table["columns"]][1:-3] == ["Q3 FY2026", "Q4 FY2026"]
+    assert (table["start_date"], table["end_date"]) == ("2026-08-01", "2026-10-31")
+    assert values(table, "Net Income") == {"Q3 FY2026": 300.0, "Q4 FY2026": 300.0}
+    assert values(table, "NET CASH INCREASE FOR PERIOD") == {"Q3 FY2026": 300.0, "Q4 FY2026": 300.0}
+    assert values(table, "Cash at beginning of period") == {"Q3 FY2026": 1000.0, "Q4 FY2026": 1300.0}
+    assert values(table, "CASH AT END OF PERIOD") == {"Q3 FY2026": 1300.0, "Q4 FY2026": 1600.0}
+    assert [r["Line"] for r in table["rows"]][:2] == ["OPERATING ACTIVITIES", "  Net Income"]
+
+    april = analysis_table(services.store, "demo", "cash-flow-quarterly", TODAY, 4)
+    assert [c["name"] for c in april["columns"]][1:-3] == ["Q2 FY2027", "Q3 FY2027"]  # Jul-Sep, Oct-Dec

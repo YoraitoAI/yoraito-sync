@@ -2,7 +2,7 @@
 
 Ready-made report sheets that refresh from yoraito-sync on your computer. Each sheet is one Power Query table; Data, then Refresh All, updates every sheet, and the workbook also refreshes when it is opened.
 
-## The ten templates
+## The templates
 
 | Template id | Sheet | What it shows | Built from |
 |---|---|---|---|
@@ -16,8 +16,21 @@ Ready-made report sheets that refresh from yoraito-sync on your computer. Each s
 | `budget-vs-actual` | Budget vs Actual | This fiscal year's budget against the books: year to date, over or under, % of budget, full-year budget | budget + general ledger |
 | `revenue-by-customer` | Revenue by Customer | Revenue per customer for the last twelve months, largest first | general ledger |
 | `expense-by-vendor` | Expense by Vendor | Expenses per vendor for the last twelve months, largest first | general ledger |
+| `gross-margin` | Gross Margin | Revenue, cost of goods sold, gross profit and gross margin % for each month of the fiscal year to date | general ledger |
+| `expense-by-account` | Expense by Account | Expenses per account for the last twelve months, largest first, with each one's share of the total | general ledger |
+| `current-quick-ratio` | Current Quick Ratio | Current assets, cash, receivables, current liabilities, the current ratio and the quick ratio | trial balance |
+| `general-ledger` | General Ledger | Every ledger line for the fiscal year to date, by account and date | general ledger |
+| `ar-aging-detail` | AR Aging Detail | Each open invoice by age, with its customer, due date and open balance (QuickBooks and Zoho; Xero has no such report) | AR aging detail report |
+| `ap-aging-detail` | AP Aging Detail | Each unpaid bill by age, with its vendor, due date and open balance (QuickBooks and Zoho; Xero has no such report) | AP aging detail report |
+| `cash-flow-quarterly` | Cash Flow Quarterly | Operating, investing and financing cash flows by fiscal quarter | cash flow report |
 
-The four built from the general ledger use the normalized ledger every connector writes, so they look the same whether the books are in QuickBooks, Xero or another system. They run through the **last complete month** (on 9 November: through 31 October), so a few days of this month are never compared with a whole month last year or a whole month of budget. Revenue is credits minus debits and expenses debits minus credits, so both read as positive numbers.
+The ones built from the general ledger use the normalized ledger every connector writes, so they look the same whether the books are in QuickBooks, Xero or another system. They run through the **last complete month** (on 9 November: through 31 October), so a few days of this month are never compared with a whole month last year or a whole month of budget. Revenue is credits minus debits and expenses debits minus credits, so both read as positive numbers.
+
+Gross margin finds cost of goods sold by account type (QuickBooks `Cost of Goods Sold`, Xero `DIRECTCOSTS`, Zoho `cost_of_goods_sold`), never by account name, and leaves other income out of revenue, as the P&L's Gross Profit line does.
+
+The current and quick ratio comes from the latest trial balance, not from adding up the ledger, which starts partway through a company's history. Current assets are bank, receivable and other current asset accounts; current liabilities are payable, credit card and other current liability accounts (Xero and Zoho by their own account types). Liabilities count as credits minus debits, so they are positive. The quick ratio is (cash + receivables) / current liabilities. Xero has no receivables account type, so its receivables are the total of the aged receivables report.
+
+Cash flow by quarter adds each quarter's months together, except cash at the beginning of the period (the quarter's first month) and cash at the end (its last month), which are balances.
 
 ![P&L by month](templates/P-L-by-Month.png)
 
@@ -37,7 +50,7 @@ yoraito-sync excel template --tenant qbo-<realm id> --out Reports.xlsx
 yoraito-sync excel template --tenant qbo-<realm id> --template budget-vs-actual --template ar-aging --out Budget-and-AR.xlsx
 ```
 
-Without `--template`, the workbook gets all ten sheets. The builder drives Excel itself, so the saved file is one Excel wrote. The per-install key is passed to it in an environment variable, never on the command line.
+Without `--template`, the workbook gets every sheet. The builder drives Excel itself, so the saved file is one Excel wrote. The per-install key is passed to it in an environment variable, never on the command line.
 
 On a Mac, or without the builder, `yoraito-sync excel m --tenant <id>` prints the queries to paste into Power Query's Advanced Editor.
 

@@ -1,28 +1,85 @@
-"""Tables computed from the normalized general ledger and budgets.
+"""Tables computed from the normalized general ledger, trial balance and budgets.
 
 Unlike :mod:`report_tables`, which reshapes a report the accounting system
-produced, these are built with SQL over ``general_ledger`` and ``budget``, so
-they come out the same for every connector (QuickBooks, Xero, Zoho, Tally ...).
+produced, these are built with SQL over ``general_ledger``, ``trial_balance``
+and ``budget``, so they come out the same for every connector (QuickBooks,
+Xero, Zoho, Tally ...). The one exception is the cash flow by quarter, which
+rolls up the stored monthly cash flow report.
 
 Signs follow how people read a P&L: revenue is credits minus debits, expenses
-are debits minus credits, both positive in the normal case.
+are debits minus credits, both positive in the normal case. Balance sheet
+figures (current assets and liabilities, cash, receivables, payables) come
+from the latest trial balance, never from summing the ledger, which starts
+partway through a company's history: assets are debits minus credits,
+liabilities credits minus debits.
 
 Every table has the same shape as a report table (``Line``, value columns,
 ``Key``, ``Section``, ``Kind``), so the same Power Query and the same sheet
-formatting serve both.
+formatting serve both. The general ledger table has one row per ledger line
+and its own columns in place of ``Line``.
 """
 
 from __future__ import annotations
 
+import re
 from collections import OrderedDict, defaultdict
 from datetime import date, timedelta
 from decimal import Decimal
 
 from yoraito_core.storage import SnapshotStore
 
-ANALYSES = ("pnl-quarterly", "budget-vs-actual", "revenue-by-customer", "expense-by-vendor")
+from .report_tables import _with_section_headings, latest_report, report_table
+
+ANALYSES = ("pnl-quarterly", "budget-vs-actual", "revenue-by-customer", "expense-by-vendor",
+            "gross-margin-by-month", "expense-by-account", "current-quick-ratio", "general-ledger",
+            "cash-flow-quarterly")
 HELPERS = ("Key", "Section", "Kind")
 ZERO = Decimal(0)
+
+# Account types by what they are, per accounting system (the ``source_system`` and
+# ``account_type`` on trial balance and ledger rows): QuickBooks' AccountType names, Xero's Type
+# codes, Zoho's lowercase account types. A system missing here gets no balance sheet tables, since
+# its current and non-current accounts cannot be told apart.
+#
+# Xero has no receivable or payable type (its AR and AP accounts are CURRENT and CURRLIAB), so its
+# receivables and payables are the TOTAL of the stored aged receivables and payables reports.
+ACCOUNT_TYPES: dict[str, dict[str, frozenset[str]]] = {
+    "quickbooks": {
+        "current_asset": frozenset({"Bank", "Accounts Receivable", "Other Current Asset"}),
+        "cash": frozenset({"Bank"}),
+        "receivable": frozenset({"Accounts Receivable"}),
+        "current_liability": frozenset({"Accounts Payable", "Credit Card", "Other Current Liability"}),
+        "payable": frozenset({"Accounts Payable"}),
+        "cogs": frozenset({"Cost of Goods Sold"}),
+        "other_income": frozenset({"Other Income"}),
+        "other_expense": frozenset({"Other Expense"}),
+    },
+    "xero": {
+        "current_asset": frozenset({"BANK", "CURRENT", "INVENTORY", "PREPAYMENT"}),
+        "cash": frozenset({"BANK"}),
+        "current_liability": frozenset({"CURRLIAB", "PAYGLIABILITY", "SUPERANNUATIONLIABILITY",
+                                        "WAGESPAYABLELIABILITY"}),
+        "cogs": frozenset({"DIRECTCOSTS"}),
+        "other_income": frozenset({"OTHERINCOME"}),
+    },
+    "zoho": {
+        "current_asset": frozenset({"cash", "bank", "accounts_receivable", "other_current_asset", "stock",
+                                    "payment_clearing", "prepaid_card"}),
+        "cash": frozenset({"cash", "bank"}),
+        "receivable": frozenset({"accounts_receivable"}),
+        "current_liability": frozenset({"accounts_payable", "credit_card", "other_current_liability"}),
+        "payable": frozenset({"accounts_payable"}),
+        "cogs": frozenset({"cost_of_goods_sold"}),
+        "other_income": frozenset({"other_income"}),
+        "other_expense": frozenset({"other_expense"}),
+    },
+}
+# Where receivables and payables come from for a system without an account type for them.
+AGING_REPORTS = {"receivable": "AgedReceivables", "payable": "AgedPayables"}
+
+
+def _is(source_system: str | None, account_type: str | None, group: str) -> bool:
+    return account_type in ACCOUNT_TYPES.get(source_system or "", {}).get(group, ())
 
 
 def _month_start(day: date) -> date:
@@ -60,11 +117,39 @@ def _has_ledger(store: SnapshotStore, tenant_id: str) -> bool:
     return bool(store.current(tenant_id, "general_ledger"))
 
 
+def _label(code: str | None, name: str | None) -> str:
+    return f"{code} {name}".strip() if code else (name or "")
+
+
+def _quarter_label(fy_start: date, q: int, fiscal_start_month: int) -> str:
+    """``Q2 FY2026``; a fiscal year not starting in January is named by the year it ends."""
+    fy = (fy_start + timedelta(days=364)).year if fiscal_start_month != 1 else fy_start.year
+    return f"Q{q} FY{fy}"
+
+
+def _fiscal_months(today: date, fiscal_start_month: int) -> tuple[date, date, list[date]]:
+    """The fiscal year's first day, the last day of ``today``'s month, and the first day of every
+    month in between."""
+    fy_start, _ = fiscal_year_bounds(today, fiscal_start_month)
+    elapsed = (today.year - fy_start.year) * 12 + today.month - fy_start.month + 1
+    months = [_add_months(fy_start, i) for i in range(elapsed)]
+    return fy_start, _add_months(fy_start, elapsed) - timedelta(days=1), months
+
+
+def _pct(part: Decimal | None, whole: Decimal | None) -> Decimal | None:
+    return round(part / whole * 100, 1) if part is not None and whole else None
+
+
+def _ratio(numerator: Decimal | None, denominator: Decimal | None) -> Decimal | None:
+    return round(numerator / denominator, 2) if numerator is not None and denominator else None
+
+
 def _monthly_by_account(store: SnapshotStore, tenant_id: str, start: date, end: date) -> list[dict]:
     """Signed P&L amounts per account and month, revenue and expense accounts only."""
     return store.sql(tenant_id, """
         SELECT account_id, any_value(account_code) AS code, any_value(account_name) AS name,
-               account_classification AS cls,
+               account_classification AS cls, any_value(source_system) AS source,
+               any_value(account_type) AS type,
                strftime(transaction_date, '%Y-%m') AS month,
                CASE WHEN account_classification = 'Revenue' THEN sum(credit - debit)
                     ELSE sum(debit - credit) END AS amount
@@ -73,6 +158,39 @@ def _monthly_by_account(store: SnapshotStore, tenant_id: str, start: date, end: 
           AND transaction_date BETWEEN ? AND ?
         GROUP BY account_id, account_classification, month
     """, [start, end]).to_pylist()
+
+
+def _pnl_by_month(store: SnapshotStore, tenant_id: str, start: date, end: date) -> defaultdict:
+    """Per month (``YYYY-MM``): revenue and expenses, and within them other income, cost of goods
+    sold and other expense, told apart by account type (:data:`ACCOUNT_TYPES`). A month or amount
+    with no ledger lines reads as zero."""
+    out: defaultdict = defaultdict(lambda: defaultdict(lambda: ZERO))
+    for r in _monthly_by_account(store, tenant_id, start, end):
+        month, amount = out[r["month"]], r["amount"] or ZERO
+        if r["cls"] == "Revenue":
+            month["revenue"] += amount
+            if _is(r["source"], r["type"], "other_income"):
+                month["other_income"] += amount
+        else:
+            month["expenses"] += amount
+            for group in ("cogs", "other_expense"):
+                if _is(r["source"], r["type"], group):
+                    month[group] += amount
+    return out
+
+
+def _month_columns(months: list[date], pnl: defaultdict) -> dict[str, defaultdict]:
+    """``{"Jan 2026": amounts, ..., "Total": amounts}``: every month, empty ones included, then the
+    sum of them all."""
+    columns: dict[str, defaultdict] = {}
+    total: defaultdict = defaultdict(lambda: ZERO)
+    for m in months:
+        amounts = pnl[f"{m:%Y-%m}"]
+        columns[f"{m:%b %Y}"] = amounts
+        for k, v in amounts.items():
+            total[k] += v
+    columns["Total"] = total
+    return columns
 
 
 def _sections(by_account: dict[str, dict], columns: list[str], value_of) -> list[dict]:
@@ -109,12 +227,8 @@ def pnl_quarterly(store: SnapshotStore, tenant_id: str, today: date, fiscal_star
     ytd_end = _add_months(fy_start, elapsed) - timedelta(days=1)
     prior_ytd_end = _add_months(prior_start, elapsed) - timedelta(days=1)
 
-    def label(start: date, q: int) -> str:
-        fy = (start + timedelta(days=364)).year if fiscal_start_month != 1 else start.year
-        return f"Q{q} FY{fy}"
-
-    this_q = [label(fy_start, q) for q in range(1, quarters + 1)]
-    prior_q = [label(prior_start, q) for q in range(1, quarters + 1)]
+    this_q = [_quarter_label(fy_start, q, fiscal_start_month) for q in range(1, quarters + 1)]
+    prior_q = [_quarter_label(prior_start, q, fiscal_start_month) for q in range(1, quarters + 1)]
     columns = this_q + ["YTD"] + prior_q + ["Prior YTD", "Change"]
 
     by_account: dict[str, dict] = {}
@@ -252,6 +366,220 @@ def by_contact(store: SnapshotStore, tenant_id: str, today: date, classification
     return _shape(name, tenant_id, columns, rows, start_date=first.isoformat(), end_date=last.isoformat())
 
 
+def gross_margin_by_month(store: SnapshotStore, tenant_id: str, today: date, fiscal_start_month: int = 1) -> dict | None:
+    """Revenue, cost of goods sold, gross profit and gross margin % for each month of the fiscal year
+    to date, and in total. Cost of goods sold is found by account type, not name. Other income is
+    left out of revenue, as on the P&L's Gross Profit line."""
+    if not _has_ledger(store, tenant_id):
+        return None
+    fy_start, ytd_end, months = _fiscal_months(today, fiscal_start_month)
+    columns = _month_columns(months, _pnl_by_month(store, tenant_id, fy_start, ytd_end))
+
+    def revenue(a):
+        return a["revenue"] - a["other_income"]
+
+    def gross(a):
+        return revenue(a) - a["cogs"]
+
+    rows = [
+        _row("Revenue", {c: revenue(a) for c, a in columns.items()}, key="revenue"),
+        _row("Cost of Goods Sold", {c: a["cogs"] for c, a in columns.items()}, key="cogs"),
+        _row("Gross Profit", {c: gross(a) for c, a in columns.items()}, "summary", key="gross_profit"),
+        _row("Gross Margin %", {c: _pct(gross(a), revenue(a)) for c, a in columns.items()}, "summary",
+             key="gross_margin_pct"),
+    ]
+    return _shape("gross-margin-by-month", tenant_id, list(columns), rows, start_date=fy_start.isoformat(),
+                  end_date=ytd_end.isoformat())
+
+
+def expense_by_account(store: SnapshotStore, tenant_id: str, today: date, fiscal_start_month: int = 1) -> dict | None:
+    """Expenses per account for the last twelve months, largest first, with each one's share."""
+    if not _has_ledger(store, tenant_id):
+        return None
+    first = _add_months(_month_start(today), -11)
+    last = _add_months(_month_start(today), 1) - timedelta(days=1)
+    data = store.sql(tenant_id, """
+        SELECT account_id, any_value(account_code) AS code, any_value(account_name) AS name,
+               sum(debit - credit) AS amount
+        FROM general_ledger
+        WHERE account_classification = 'Expense'
+          AND transaction_date BETWEEN ? AND ?
+        GROUP BY account_id
+        ORDER BY amount DESC, account_id
+    """, [first, last]).to_pylist()
+    total = sum((d["amount"] or ZERO for d in data), ZERO)
+    rows = [_row(_label(d["code"], d["name"]),
+                 {"Amount": d["amount"] or ZERO, "% of Total": _pct(d["amount"] or ZERO, total)}, key=d["account_id"])
+            for d in data]
+    rows.append(_row("TOTAL", {"Amount": total, "% of Total": Decimal(100) if total else None}, "summary"))
+    return _shape("expense-by-account", tenant_id, ["Amount", "% of Total"], rows,
+                  start_date=first.isoformat(), end_date=last.isoformat())
+
+
+def _trial_balance(store: SnapshotStore, tenant_id: str) -> list[dict] | None:
+    """The latest trial balance's rows; None without one, or when it comes from a system whose
+    account types are not in :data:`ACCOUNT_TYPES`."""
+    try:
+        _, table = store.read(tenant_id, "trial_balance")
+    except KeyError:
+        return None
+    rows = table.to_pylist()
+    if not rows or any(r["source_system"] not in ACCOUNT_TYPES for r in rows):
+        return None
+    return rows
+
+
+def _aging_total(store: SnapshotStore, tenant_id: str, report_name: str) -> Decimal | None:
+    """The Total column of a stored aging report's TOTAL row; None without the report."""
+    table = report_table(store, tenant_id, report_name)
+    if table is None:
+        return None
+    for row in table["rows"]:
+        if row["Kind"] == "summary" and row["Line"].strip().upper() == "TOTAL":
+            total = row.get("Total")
+            return Decimal(str(total)) if total is not None else ZERO
+    return None
+
+
+def _current_balances(store: SnapshotStore, tenant_id: str) -> dict | None:
+    """From the latest trial balance: each current asset and current liability account with its
+    balance, their totals, and cash, receivables and payables (``None`` when a system without
+    receivable or payable account types has no aging report to take them from)."""
+    rows = _trial_balance(store, tenant_id)
+    if rows is None:
+        return None
+    out = {"as_of": rows[0]["as_of"], "current_asset": [], "current_liability": [],
+           "cash": ZERO, "receivable": ZERO, "payable": ZERO}
+    for r in sorted(rows, key=lambda r: (r["account_code"] or "~", r["account_name"] or "")):
+        source, kind = r["source_system"], r["account_type"]
+        debit_balance = (r["debit"] or ZERO) - (r["credit"] or ZERO)
+        account = {"id": r["account_id"], "label": _label(r["account_code"], r["account_name"])}
+        if _is(source, kind, "current_asset"):
+            out["current_asset"].append({**account, "balance": debit_balance})
+        if _is(source, kind, "current_liability"):
+            out["current_liability"].append({**account, "balance": -debit_balance})
+        if _is(source, kind, "cash"):
+            out["cash"] += debit_balance
+        if _is(source, kind, "receivable"):
+            out["receivable"] += debit_balance
+        if _is(source, kind, "payable"):
+            out["payable"] -= debit_balance
+    for group, report_name in AGING_REPORTS.items():
+        if group not in ACCOUNT_TYPES[rows[0]["source_system"]]:
+            out[group] = _aging_total(store, tenant_id, report_name)
+    out["current_assets"] = sum((a["balance"] for a in out["current_asset"]), ZERO)
+    out["current_liabilities"] = sum((a["balance"] for a in out["current_liability"]), ZERO)
+    return out
+
+
+def current_quick_ratio(store: SnapshotStore, tenant_id: str, today: date, fiscal_start_month: int = 1) -> dict | None:
+    """Current ratio (current assets / current liabilities) and quick ratio ((cash + receivables) /
+    current liabilities) from the latest trial balance."""
+    b = _current_balances(store, tenant_id)
+    if b is None:
+        return None
+    quick = b["cash"] + b["receivable"] if b["receivable"] is not None else None
+    rows = [
+        _row("Current Assets", {"Value": b["current_assets"]}, key="current_assets"),
+        _row("Cash", {"Value": b["cash"]}, key="cash"),
+        _row("Receivables", {"Value": b["receivable"]}, key="receivables"),
+        _row("Current Liabilities", {"Value": b["current_liabilities"]}, key="current_liabilities"),
+        _row("Current Ratio", {"Value": _ratio(b["current_assets"], b["current_liabilities"])}, "summary",
+             key="current_ratio"),
+        _row("Quick Ratio", {"Value": _ratio(quick, b["current_liabilities"])}, "summary", key="quick_ratio"),
+    ]
+    return _shape("current-quick-ratio", tenant_id, ["Value"], rows, as_of=b["as_of"].isoformat())
+
+
+LEDGER_COLUMNS = (("Date", "text"), ("Type", "text"), ("Number", "text"), ("Account", "text"), ("Contact", "text"),
+                  ("Memo", "text"), ("Debit", "money"), ("Credit", "money"), ("Amount", "money"))
+
+
+def general_ledger(store: SnapshotStore, tenant_id: str, today: date, fiscal_start_month: int = 1) -> dict | None:
+    """Every ledger line of the fiscal year to date, by account (code, then name) and date. Amount is
+    debit minus credit; Key is the account id and Section its classification."""
+    if not _has_ledger(store, tenant_id):
+        return None
+    fy_start, ytd_end, _ = _fiscal_months(today, fiscal_start_month)
+    lines = store.sql(tenant_id, """
+        SELECT transaction_date, transaction_type, doc_number, account_id, account_code, account_name,
+               account_classification, contact_name, memo, debit, credit, amount
+        FROM general_ledger
+        WHERE transaction_date BETWEEN ? AND ?
+        ORDER BY account_code NULLS LAST, account_name, account_id, transaction_date, transaction_id, line_item_id
+    """, [fy_start, ytd_end]).to_pylist()
+    rows = [{"Date": r["transaction_date"].isoformat(), "Type": r["transaction_type"], "Number": r["doc_number"] or "",
+             "Account": _label(r["account_code"], r["account_name"]), "Contact": r["contact_name"] or "",
+             "Memo": r["memo"] or "", "Debit": float(r["debit"]), "Credit": float(r["credit"]),
+             "Amount": float(r["amount"]), "Key": r["account_id"], "Section": r["account_classification"] or "",
+             "Kind": "data"} for r in lines]
+    return {
+        "tenant_id": tenant_id,
+        "table": "general-ledger",
+        "start_date": fy_start.isoformat(),
+        "end_date": ytd_end.isoformat(),
+        "columns": [{"name": n, "type": t} for n, t in LEDGER_COLUMNS] + [{"name": h, "type": "text"} for h in HELPERS],
+        "rows": rows,
+    }
+
+
+# Cash flow rows that are balances at a point in time, not flows: QuickBooks marks them with these
+# row groups. The labels are the fallback for a report stored without groups.
+_OPENING_CASH = ("BeginningCash", re.compile(r"^\s*cash at (the )?beginning of", re.IGNORECASE))
+_CLOSING_CASH = ("EndingCash", re.compile(r"^\s*cash at (the )?end of", re.IGNORECASE))
+
+
+def cash_flow_quarterly(store: SnapshotStore, tenant_id: str, today: date, fiscal_start_month: int = 1) -> dict | None:
+    """The stored monthly cash flow statement rolled up into fiscal quarters, through ``today``'s
+    month. Flows add up over a quarter's months; cash at the beginning of the period is the
+    quarter's first month's and cash at the end its last month's, since those are balances."""
+    info = latest_report(store, tenant_id, "CashFlow")
+    if info is None:
+        return None
+    _, table = store.read(tenant_id, "report_cells", info.snapshot_id)
+    cells = table.to_pylist()
+    months: dict[int, tuple[date, date]] = {}  # column index -> the month it covers
+    for c in cells:
+        start, end = c["column_start"], c["column_end"]
+        if start and end and (start.year, start.month) == (end.year, end.month) and start <= today:
+            months[c["column_index"]] = (start, end)
+    if not months:
+        return None
+    quarters: OrderedDict[str, list[int]] = OrderedDict()
+    for index, (start, _) in sorted(months.items(), key=lambda kv: kv[1]):
+        fy_start, _ = fiscal_year_bounds(start, fiscal_start_month)
+        q = ((start.year - fy_start.year) * 12 + start.month - fy_start.month) // 3 + 1
+        quarters.setdefault(_quarter_label(fy_start, q, fiscal_start_month), []).append(index)
+
+    by_row: OrderedDict[int, dict] = OrderedDict()
+    for c in sorted(cells, key=lambda c: (c["row_index"], c["column_index"])):
+        by_row.setdefault(c["row_index"], {"cell": c, "amounts": {}})["amounts"][c["column_index"]] = c["value_amount"]
+    rows = []
+    for r in by_row.values():
+        c, amounts = r["cell"], r["amounts"]
+        label, group = c["row_label"] or "", c["row_group"] or ""
+        opening = group == _OPENING_CASH[0] or bool(_OPENING_CASH[1].match(label))
+        closing = group == _CLOSING_CASH[0] or bool(_CLOSING_CASH[1].match(label))
+        values = {}
+        for title, indexes in quarters.items():
+            if opening:
+                values[title] = amounts.get(indexes[0])
+            elif closing:
+                values[title] = amounts.get(indexes[-1])
+            else:
+                present = [amounts[i] for i in indexes if amounts.get(i) is not None]
+                values[title] = sum(present, ZERO) if present else None
+        path = c["row_path"] or ""
+        depth = len(path.split(" > ")) if path else 0
+        if c["row_kind"] == "summary":
+            depth = max(depth - 1, 0)
+        rows.append(_row("  " * depth + label, values, c["row_kind"], key=c["row_ref"] or "", section=path))
+    columns = list(quarters)
+    return _shape("cash-flow-quarterly", tenant_id, columns, _with_section_headings(rows, columns),
+                  start_date=min(s for s, _ in months.values()).isoformat(),
+                  end_date=max(e for _, e in months.values()).isoformat(), report_snapshot_id=info.snapshot_id)
+
+
 def analysis_table(store: SnapshotStore, tenant_id: str, name: str, today: date, fiscal_start_month: int) -> dict | None:
     if name == "pnl-quarterly":
         return pnl_quarterly(store, tenant_id, today, fiscal_start_month)
@@ -261,4 +589,14 @@ def analysis_table(store: SnapshotStore, tenant_id: str, name: str, today: date,
         return by_contact(store, tenant_id, today, "Revenue")
     if name == "expense-by-vendor":
         return by_contact(store, tenant_id, today, "Expense")
+    if name == "gross-margin-by-month":
+        return gross_margin_by_month(store, tenant_id, today, fiscal_start_month)
+    if name == "expense-by-account":
+        return expense_by_account(store, tenant_id, today, fiscal_start_month)
+    if name == "current-quick-ratio":
+        return current_quick_ratio(store, tenant_id, today, fiscal_start_month)
+    if name == "general-ledger":
+        return general_ledger(store, tenant_id, today, fiscal_start_month)
+    if name == "cash-flow-quarterly":
+        return cash_flow_quarterly(store, tenant_id, today, fiscal_start_month)
     raise KeyError(name)

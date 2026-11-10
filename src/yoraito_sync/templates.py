@@ -9,6 +9,10 @@ First batch: trial balance, P&L by month, balance sheet, AR aging, AP aging.
 Second: P&L by quarter against last year, cash flow, budget versus actual,
 revenue by customer, expense by vendor. All of the second batch except cash
 flow is computed from the normalized ledger, so it works for every connector.
+Third: gross margin by month, expense by account, current and quick ratio
+(from the trial balance), the general ledger, AR and AP aging detail
+(QuickBooks' detail reports) and cash flow by quarter (the monthly cash flow
+report rolled up).
 """
 
 from __future__ import annotations
@@ -55,6 +59,30 @@ TEMPLATES: dict[str, Template] = {
                  "Revenue per customer for the last twelve months, largest first.", table="revenue-by-customer"),
         Template("expense-by-vendor", "Expenses by vendor", "Expense by Vendor", "ExpenseByVendor", None,
                  "Expenses per vendor for the last twelve months, largest first.", table="expense-by-vendor"),
+        Template("gross-margin", "Gross margin by month", "Gross Margin", "GrossMarginByMonth", None,
+                 "Revenue, cost of goods sold, gross profit and gross margin % for each month of the fiscal year "
+                 "to date. Cost of goods sold is found by account type; other income is left out.",
+                 table="gross-margin-by-month"),
+        Template("expense-by-account", "Expenses by account", "Expense by Account", "ExpenseByAccount", None,
+                 "Expenses per account for the last twelve months, largest first, with each one's share of the total.",
+                 table="expense-by-account"),
+        Template("current-quick-ratio", "Current and quick ratio", "Current Quick Ratio", "CurrentQuickRatio", None,
+                 "Current assets, cash, receivables and current liabilities from the latest trial balance; "
+                 "the current ratio and the quick ratio ((cash + receivables) / current liabilities).",
+                 table="current-quick-ratio"),
+        Template("general-ledger", "General ledger detail", "General Ledger", "GeneralLedger", None,
+                 "Every ledger line for the fiscal year to date, by account and date: date, type, number, "
+                 "account, contact, memo, debit, credit and amount.", table="general-ledger"),
+        Template("ar-aging-detail", "AR aging detail", "AR Aging Detail", "ARAgingDetail", "AgedReceivableDetail",
+                 "Each open invoice by age: date, number, customer, due date and open balance. "
+                 "QuickBooks and Zoho provide this report; Xero does not."),
+        Template("ap-aging-detail", "AP aging detail", "AP Aging Detail", "APAgingDetail", "AgedPayableDetail",
+                 "Each unpaid bill by age: date, number, vendor, due date and open balance. "
+                 "QuickBooks and Zoho provide this report; Xero does not."),
+        Template("cash-flow-quarterly", "Cash flow by quarter", "Cash Flow Quarterly", "CashFlowByQuarter", None,
+                 "Operating, investing and financing cash flows by fiscal quarter, from the monthly statement of "
+                 "cash flows; cash at the beginning and end of each quarter are balances, not sums.",
+                 table="cash-flow-quarterly"),
     ]
 }
 

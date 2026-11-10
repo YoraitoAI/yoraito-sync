@@ -144,9 +144,9 @@ def build_server(daemon: DaemonClient, audit: ToolAudit, exports_dir: Path, inst
     @audited(audit, "sync_report")
     def sync_report(tenant_id: str, name: str, max_rows: int = 200, as_of: str | None = None) -> dict[str, Any]:
         """One report as a table: a stored report (ProfitAndLoss, BalanceSheet, CashFlow, AgedReceivables,
-        AgedPayables), TrialBalance, or an analysis (pnl-quarterly, budget-vs-actual, revenue-by-customer,
-        expense-by-vendor; as_of YYYY-MM-DD picks the month they run through). Rows keep the report's layout;
-        Kind marks headings and totals."""
+        AgedReceivableDetail, AgedPayables, AgedPayableDetail), TrialBalance, or an analysis (sync_reports lists
+        them, e.g. pnl-quarterly, budget-vs-actual, current-quick-ratio, general-ledger; as_of YYYY-MM-DD picks
+        the month they run through). Rows keep the report's layout; Kind marks headings and totals."""
         return _rows(report_table(tenant_id, name, as_of), max(1, min(max_rows, 2000)))
 
     @server.tool(name="sync_query", annotations=READ)
@@ -193,7 +193,7 @@ def build_server(daemon: DaemonClient, audit: ToolAudit, exports_dir: Path, inst
     def sync_export(tenant_id: str, format: Literal["xlsx", "csv"] = "xlsx", templates: list[str] | None = None,
                     report: str | None = None, file_name: str | None = None) -> dict[str, Any]:
         """Write a file the user can open, in yoraito-sync's exports folder (never overwriting).
-        xlsx: an Excel workbook of templates that refresh from yoraito-sync (Windows with Excel; default all ten).
+        xlsx: an Excel workbook of templates that refresh from yoraito-sync (Windows with Excel; default all of them).
         csv: one report or analysis as a CSV file (name it in report)."""
         exports_dir.mkdir(parents=True, exist_ok=True)
         stem = file_name or f"{tenant_id}-{report or 'templates'}-{date.today().isoformat()}"

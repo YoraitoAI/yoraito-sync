@@ -39,6 +39,18 @@ def test_aging_blank_buckets_stay_blank(services):
     assert (total["Line"], total["Kind"], total["Total"]) == ("TOTAL", "summary", 12400.0)
 
 
+def test_aging_detail_ties_to_the_summary(services):
+    load_demo(services.store)
+    for detail, summary, contact in (("AgedReceivableDetail", "AgedReceivables", "Customer"),
+                                     ("AgedPayableDetail", "AgedPayables", "Vendor")):
+        rows = report_table(services.store, "demo", detail)["rows"]
+        open_items = [r for r in rows if r["Kind"] == "data"]
+        assert all(r[contact] and r["Due Date"] for r in open_items)
+        total = next(r for r in rows if r["Line"] == "TOTAL")
+        assert total["Open Balance"] == report_table(services.store, "demo", summary)["rows"][-1]["Total"]
+        assert round(sum(r["Open Balance"] for r in open_items), 2) == total["Open Balance"]
+
+
 def test_latest_run_of_a_report_wins(services):
     store = services.store
     load_demo(store)
@@ -68,7 +80,7 @@ def test_report_endpoints(api, services):
     load_demo(services.store)
     listed = api.get("/api/v1/tenants/demo/reports").json()["reports"]
     assert {r["report"] for r in listed} == {"ProfitAndLoss", "BalanceSheet", "CashFlow", "AgedReceivables",
-                                             "AgedPayables"}
+                                             "AgedReceivableDetail", "AgedPayables", "AgedPayableDetail"}
     table = api.get("/api/v1/tenants/demo/reports/BalanceSheet/table").json()
     totals = {r["Line"]: r["Oct 2026"] for r in table["rows"] if r["Kind"] == "summary"}
     assert totals["TOTAL ASSETS"] == totals["TOTAL LIABILITIES AND EQUITY"] == 72550.25
