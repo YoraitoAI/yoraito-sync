@@ -19,6 +19,15 @@ else
     echo "Download from: https://jrsoftware.org/isdl.php"
 fi
 
+echo "=== Step 4: Build hosted exchange (Docker) ==="
+if command -v docker &> /dev/null; then
+    docker build -t yoraito-exchange -f hosted-exchange/Dockerfile .
+    echo "Docker image built: yoraito-exchange"
+else
+    echo "Docker not found. Skipping exchange build."
+fi
+
 echo "=== Build complete ==="
 echo "Output: dist/yoraito-sync.exe"
 echo "Installer: dist/yoraito-sync-setup.exe (if Inno Setup was available)"
+echo "Exchange: yoraito-exchange (Docker image, if Docker was available)"
