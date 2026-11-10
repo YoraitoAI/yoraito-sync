@@ -13,6 +13,8 @@
     yoraito-sync sync now --tenant ID [--full]  sync one connected company now (any system)
     yoraito-sync sync status | log [--tenant ID]
     yoraito-sync xero connect               open the Xero login (any organisations you tick)
+    yoraito-sync zoho set-app               save your Zoho app's client id and secret (keychain)
+    yoraito-sync zoho connect               open the Zoho Books login (every organisation of that user)
     yoraito-sync google connect             open the Google login (Sheets)
     yoraito-sync sheets push --tenant demo  write the latest trial balance to a sheet
     yoraito-sync open                       open the daemon's pages in the browser
@@ -220,10 +222,8 @@ def main(argv: list[str] | None = None) -> None:
         client_id = input("Zoho client ID: ").strip()
         client_secret = getpass.getpass("Zoho client secret (not shown): ").strip()
         store.set("zoho:app", json.dumps({"client_id": client_id, "client_secret": client_secret}))
-        settings.zoho_client_id = client_id
-        settings.zoho_client_secret = client_secret
-        settings.save()
-        print("Saved to the keychain.")
+        print("Saved to the keychain. In Zoho's API console, add the redirect URI "
+              f"http://localhost:{settings.port}/oauth/zoho/callback and turn on Multi DC.")
     elif args.cmd == "zoho" and args.action == "connect":
         reply = _call(_api(settings, store), "POST", "/api/v1/zoho/connect")
         webbrowser.open(reply["authorize_url"])
