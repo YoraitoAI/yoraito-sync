@@ -126,6 +126,7 @@ def main(argv: list[str] | None = None) -> None:
     sh.add_argument("--tenant", required=True)
     sh.add_argument("--spreadsheet-id")
     sub.add_parser("open")
+    sub.add_parser("gui", help="open the graphical interface")
     mc = sub.add_parser("mcp")
     mc.add_argument("action", nargs="?", default="run", choices=["run", "config", "log"])
     args = parser.parse_args(argv)
@@ -237,6 +238,9 @@ def main(argv: list[str] | None = None) -> None:
                                json={"spreadsheet_id": args.spreadsheet_id}), indent=2))
     elif args.cmd == "open":
         webbrowser.open(_call(_api(settings, store), "POST", "/api/v1/session-code")["url"])
+    elif args.cmd == "gui":
+        from .gui.app import main
+        main()
 
 
 if __name__ == "__main__":
