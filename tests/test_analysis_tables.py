@@ -97,9 +97,9 @@ def test_cash_flow_report_table(api, demo):
     assert end["Oct 2026"] == 48150.25
 
 
-def test_all_ten_templates_in_one_workbook_spec():
+def test_all_templates_in_one_workbook_spec():
     spec = templates.workbook_spec(templates.ALL_TEMPLATES, "demo")
-    assert len(spec["sheets"]) == 10
+    assert len(spec["sheets"]) == len(templates.ALL_TEMPLATES)
     formulas = {q["name"]: q["formula"] for q in spec["queries"]}
     assert '"/tables/budget-vs-actual"' in formulas["BudgetVsActual"]
     assert '"/reports/CashFlow/table"' in formulas["CashFlowByMonth"]

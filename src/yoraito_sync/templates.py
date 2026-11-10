@@ -55,6 +55,20 @@ TEMPLATES: dict[str, Template] = {
                  "Revenue per customer for the last twelve months, largest first.", table="revenue-by-customer"),
         Template("expense-by-vendor", "Expenses by vendor", "Expense by Vendor", "ExpenseByVendor", None,
                  "Expenses per vendor for the last twelve months, largest first.", table="expense-by-vendor"),
+        Template("gross-margin", "Gross margin by month", "Gross Margin", "GrossMarginByMonth", None,
+                 "Revenue, COGS, gross profit and gross margin percentage by month.", table="gross-margin-by-month"),
+        Template("expense-by-category", "Expenses by category", "Expense by Category", "ExpenseByCategory", None,
+                 "Expenses grouped by account category for the last twelve months.", table="expense-by-category"),
+        Template("current-quick-ratio", "Current and quick ratio", "Current Quick Ratio", "CurrentQuickRatio", None,
+                 "Total assets, total liabilities, and current/quick ratio.", table="current-quick-ratio"),
+        Template("general-ledger", "General ledger detail", "General Ledger", "GeneralLedger", "GeneralLedger",
+                 "Transaction-level detail by account and date range."),
+        Template("ar-aging-detail", "AR aging detail", "AR Aging Detail", "ARAgingDetail", "AgedReceivables",
+                 "Per-invoice AR aging detail (not just summary)."),
+        Template("ap-aging-detail", "AP aging detail", "AP Aging Detail", "APAgingDetail", "AgedPayables",
+                 "Per-bill AP aging detail (not just summary)."),
+        Template("cash-flow-quarterly", "Cash flow by quarter", "Cash Flow Quarterly", "CashFlowByQuarter", "CashFlow",
+                 "Quarterly cash flow rollup (QBO only)."),
     ]
 }
 

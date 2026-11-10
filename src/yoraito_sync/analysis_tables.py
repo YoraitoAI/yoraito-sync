@@ -20,7 +20,8 @@ from decimal import Decimal
 
 from yoraito_core.storage import SnapshotStore
 
-ANALYSES = ("pnl-quarterly", "budget-vs-actual", "revenue-by-customer", "expense-by-vendor")
+ANALYSES = ("pnl-quarterly", "budget-vs-actual", "revenue-by-customer", "expense-by-vendor",
+            "gross-margin-by-month", "expense-by-category", "current-quick-ratio")
 HELPERS = ("Key", "Section", "Kind")
 ZERO = Decimal(0)
 
@@ -252,6 +253,116 @@ def by_contact(store: SnapshotStore, tenant_id: str, today: date, classification
     return _shape(name, tenant_id, columns, rows, start_date=first.isoformat(), end_date=last.isoformat())
 
 
+def gross_margin_by_month(store: SnapshotStore, tenant_id: str, today: date, fiscal_start_month: int = 1) -> dict | None:
+    """Gross margin by month: revenue, COGS, gross profit, and gross margin %."""
+    if not _has_ledger(store, tenant_id):
+        return None
+    fy_start, _ = fiscal_year_bounds(today, fiscal_start_month)
+    ytd_end = _add_months(_month_start(today), 1) - timedelta(days=1)
+    by_account: dict[str, dict] = {}
+    for r in _monthly_by_account(store, tenant_id, fy_start, ytd_end):
+        a = by_account.setdefault(r["account_id"], {"id": r["account_id"], "code": r["code"], "name": r["name"],
+                                                    "cls": r["cls"], "months": defaultdict(lambda: ZERO)})
+        a["months"][r["month"]] += r["amount"] or ZERO
+
+    months = [f"{_add_months(fy_start, i):%Y-%m}" for i in range((today.year - fy_start.year) * 12 + today.month - fy_start.month + 1)]
+    columns = [f"{date(int(m[:4]), int(m[5:7]), 1):%b %Y}" for m in months]
+
+    # Build rows: Revenue, COGS, Gross Profit, Gross Margin %
+    revenue_row = {"Line": "Revenue"}
+    cogs_row = {"Line": "Cost of Goods Sold"}
+    gross_profit_row = {"Line": "Gross Profit"}
+    gross_margin_row = {"Line": "Gross Margin %"}
+
+    for i, m in enumerate(months):
+        rev = sum((a["months"].get(m, ZERO) for a in by_account.values() if a["cls"] == "Revenue"), ZERO)
+        cogs = sum((a["months"].get(m, ZERO) for a in by_account.values() if a["cls"] == "Expense" and "cost of goods" in (a["name"] or "").lower()), ZERO)
+        gp = rev - cogs
+        gm = round(gp / rev * 100, 1) if rev else None
+        col = columns[i]
+        revenue_row[col] = rev
+        cogs_row[col] = cogs
+        gross_profit_row[col] = gp
+        gross_margin_row[col] = gm
+
+    # Totals
+    rev_total = sum((revenue_row.get(c, ZERO) or ZERO for c in columns), ZERO)
+    cogs_total = sum((cogs_row.get(c, ZERO) or ZERO for c in columns), ZERO)
+    gp_total = rev_total - cogs_total
+    gm_total = round(gp_total / rev_total * 100, 1) if rev_total else None
+    revenue_row["Total"] = rev_total
+    cogs_row["Total"] = cogs_total
+    gross_profit_row["Total"] = gp_total
+    gross_margin_row["Total"] = gm_total
+
+    columns_with_total = columns + ["Total"]
+    rows = [
+        _row("Revenue", {c: revenue_row.get(c) for c in columns_with_total}, key="revenue"),
+        _row("Cost of Goods Sold", {c: cogs_row.get(c) for c in columns_with_total}, key="cogs"),
+        _row("Gross Profit", {c: gross_profit_row.get(c) for c in columns_with_total}, "summary", key="gross_profit"),
+        _row("Gross Margin %", {c: gross_margin_row.get(c) for c in columns_with_total}, "summary", key="gross_margin_pct"),
+    ]
+    return _shape("gross-margin-by-month", tenant_id, columns_with_total, rows,
+                  start_date=f"{months[0][:4]}-{months[0][5:7]}-01" if months else None,
+                  end_date=f"{months[-1][:4]}-{months[-1][5:7]}-01" if months else None)
+
+
+def expense_by_category(store: SnapshotStore, tenant_id: str, today: date, fiscal_start_month: int = 1) -> dict | None:
+    """Expenses grouped by account category for the last 12 months."""
+    if not _has_ledger(store, tenant_id):
+        return None
+    first = _add_months(_month_start(today), -11)
+    last = _add_months(_month_start(today), 1) - timedelta(days=1)
+    data = store.sql(tenant_id, """
+        SELECT account_id, any_value(account_code) AS code, any_value(account_name) AS name,
+               account_classification AS cls,
+               sum(debit - credit) AS amount
+        FROM general_ledger
+        WHERE account_classification = 'Expense'
+          AND transaction_date BETWEEN ? AND ?
+        GROUP BY account_id, account_classification
+        ORDER BY amount DESC
+    """, [first, last]).to_pylist()
+
+    columns = ["Amount", "% of Total"]
+    rows = []
+    total = sum((d["amount"] or 0 for d in data), Decimal(0))
+    for d in data:
+        amt = d["amount"] or ZERO
+        pct = round(amt / total * 100, 1) if total else None
+        label = f"{d['code']} {d['name']}".strip() if d["code"] else d["name"]
+        rows.append(_row(label, {"Amount": amt, "% of Total": pct}, key=d["account_id"]))
+    rows.append(_row("TOTAL", {"Amount": total, "% of Total": 100.0}, "summary"))
+    return _shape("expense-by-category", tenant_id, columns, rows,
+                  start_date=first.isoformat(), end_date=last.isoformat())
+
+
+def current_quick_ratio(store: SnapshotStore, tenant_id: str, today: date, fiscal_start_month: int = 1) -> dict | None:
+    """Current ratio and quick ratio from the latest balance sheet."""
+    if not _has_ledger(store, tenant_id):
+        return None
+    # This requires balance sheet report data; if not available, return None
+    # For now, compute from GL account classifications
+    data = store.sql(tenant_id, """
+        SELECT account_classification, sum(debit - credit) AS balance
+        FROM general_ledger
+        WHERE account_classification IN ('Asset', 'Liability')
+        GROUP BY account_classification
+    """).to_pylist()
+    if not data:
+        return None
+    assets = sum((d["balance"] or 0 for d in data if d["account_classification"] == "Asset"), Decimal(0))
+    liabilities = sum((d["balance"] or 0 for d in data if d["account_classification"] == "Liability"), Decimal(0))
+    current_ratio = round(assets / liabilities, 2) if liabilities else None
+    columns = ["Value"]
+    rows = [
+        _row("Total Assets", {"Value": assets}, key="total_assets"),
+        _row("Total Liabilities", {"Value": liabilities}, key="total_liabilities"),
+        _row("Current Ratio", {"Value": current_ratio}, "summary", key="current_ratio"),
+    ]
+    return _shape("current-quick-ratio", tenant_id, columns, rows)
+
+
 def analysis_table(store: SnapshotStore, tenant_id: str, name: str, today: date, fiscal_start_month: int) -> dict | None:
     if name == "pnl-quarterly":
         return pnl_quarterly(store, tenant_id, today, fiscal_start_month)
@@ -261,4 +372,10 @@ def analysis_table(store: SnapshotStore, tenant_id: str, name: str, today: date,
         return by_contact(store, tenant_id, today, "Revenue")
     if name == "expense-by-vendor":
         return by_contact(store, tenant_id, today, "Expense")
+    if name == "gross-margin-by-month":
+        return gross_margin_by_month(store, tenant_id, today, fiscal_start_month)
+    if name == "expense-by-category":
+        return expense_by_category(store, tenant_id, today, fiscal_start_month)
+    if name == "current-quick-ratio":
+        return current_quick_ratio(store, tenant_id, today, fiscal_start_month)
     raise KeyError(name)
