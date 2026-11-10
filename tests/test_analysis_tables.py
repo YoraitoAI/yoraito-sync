@@ -144,7 +144,8 @@ def test_cash_flow_report_table(api, demo):
 
 ALL_IDS = ["trial-balance", "pnl-monthly", "balance-sheet", "ar-aging", "ap-aging", "pnl-quarterly", "cash-flow",
            "budget-vs-actual", "revenue-by-customer", "expense-by-vendor", "gross-margin", "expense-by-account",
-           "current-quick-ratio", "general-ledger", "ar-aging-detail", "ap-aging-detail", "cash-flow-quarterly"]
+           "current-quick-ratio", "general-ledger", "ar-aging-detail", "ap-aging-detail", "cash-flow-quarterly",
+           "net-income-by-month", "operating-margin", "working-capital", "dso-dpo", "budget-vs-actual-monthly"]
 
 
 def test_all_templates_in_one_workbook_spec():
@@ -326,3 +327,111 @@ def test_cash_flow_by_quarter_sums_flows_not_balances(services, groups):
 
     april = analysis_table(services.store, "demo", "cash-flow-quarterly", TODAY, 4)
     assert [c["name"] for c in april["columns"]][1:-3] == ["Q2 FY2027", "Q3 FY2027"]  # Jul-Sep, Oct-Dec
+
+
+def by_key(table, key):
+    row = next(r for r in table["rows"] if r["Key"] == key)
+    return {c["name"]: row.get(c["name"]) for c in table["columns"] if c["type"] != "text"}
+
+
+def test_net_income_by_month(demo):
+    table = analysis_table(demo, "demo", "net-income-by-month", TODAY, 1)
+    assert values(table, "Net Income")["Oct 2026"] == 4730.15
+    assert values(table, "Net Income")["Total"] == 36230.15  # ties to the P&L
+    # Every month of the fiscal year to date is a column, empty ones as zero.
+    december = analysis_table(demo, "demo", "net-income-by-month", date(2026, 12, 31), 1)
+    names = [c["name"] for c in december["columns"]]
+    assert names[1:14] == [f"{date(2026, m, 1):%b %Y}" for m in range(1, 13)] + ["Total"]
+    assert values(december, "Revenue")["Nov 2026"] == values(december, "Net Income")["Dec 2026"] == 0.0
+    assert values(december, "Net Income")["Total"] == 36230.15
+
+
+def test_operating_margin_leaves_out_other_income_and_expense(demo):
+    table = analysis_table(demo, "demo", "operating-margin-by-month", TODAY, 1)
+    assert values(table, "Operating Margin %")["Total"] == 59.2  # no other income or expense in the demo
+
+    add_ledger_lines(demo, COGS_AND_OTHER)
+    table = analysis_table(demo, "demo", "operating-margin-by-month", TODAY, 1)
+    october = {line: values(table, line)["Oct 2026"]
+               for line in ("Revenue", "Operating Expenses", "Operating Income", "Operating Margin %")}
+    # Revenue 7,230.15 without the 200 of interest; expenses 2,500 + 1,000 of cost of sales, not the 50 of interest.
+    assert october == {"Revenue": 7230.15, "Operating Expenses": 3500.0, "Operating Income": 3730.15,
+                       "Operating Margin %": 51.6}
+    net = analysis_table(demo, "demo", "net-income-by-month", TODAY, 1)
+    assert values(net, "Net Income")["Oct 2026"] == 3880.15  # 7,430.15 - 3,550.00: the net margin differs
+
+
+def test_working_capital_from_the_trial_balance(demo):
+    table = analysis_table(demo, "demo", "working-capital", TODAY, 1)
+    assert table["as_of"] == "2026-10-31"
+    assert [(r["Line"], r["Key"], r["Value"]) for r in table["rows"]] == [
+        ("Current Assets", "", None),
+        ("  1000 Checking", "35", 48150.25),
+        ("  1200 Accounts Receivable (A/R)", "84", 12400.0),
+        ("Total Current Assets", "current_assets", 60550.25),
+        ("Current Liabilities", "", None),
+        ("  2000 Accounts Payable (A/P)", "33", 6320.1),
+        ("Total Current Liabilities", "current_liabilities", 6320.1),
+        ("Working Capital", "working_capital", 54230.15),  # Old Equipment, a fixed asset, is left out
+    ]
+
+
+def test_dso_and_dpo(demo):
+    table = analysis_table(demo, "demo", "dso-dpo", TODAY, 1)
+    assert (table["start_date"], table["end_date"], table["days"]) == ("2026-01-01", "2026-10-31", 304)
+    value = {r["Key"]: r["Value"] for r in table["rows"]}
+    assert (value["ar_balance"], value["revenue"]) == (12400.0, 61230.15)
+    assert value["dso"] == 61.6  # 12,400.00 / (61,230.15 / 304)
+    assert value["ap_balance"] == 6320.1
+    cost = next(r for r in table["rows"] if r["Key"] == "cost_base")
+    assert cost["Line"].startswith("Cost base: all expenses") and cost["Value"] == 25000.0  # the demo has no COGS
+    assert value["dpo"] == 76.9  # 6,320.10 / (25,000.00 / 304)
+
+    add_ledger_lines(demo, COGS_AND_OTHER)
+    table = analysis_table(demo, "demo", "dso-dpo", TODAY, 1)
+    value = {r["Key"]: r["Value"] for r in table["rows"]}
+    cost = next(r for r in table["rows"] if r["Key"] == "cost_base")
+    assert cost["Line"].startswith("Cost of Goods Sold") and cost["Value"] == 1000.0
+    assert value["dpo"] == 1921.3  # 6,320.10 / (1,000.00 / 304)
+    assert value["dso"] == 61.6  # interest earned is not revenue
+
+
+def test_xero_dso_and_dpo_use_the_aging_reports(services):
+    store = services.store
+    write_trial_balance(store, "xero-1", XERO_TB, "xero")
+    write_xero_aging(store, "xero-1")
+    day = date(2026, 6, 30)
+    add_ledger_lines(store, [
+        (day, "a2", "610", "Accounts Receivable", "CURRENT", "Asset", "30400", "0"),
+        (day, "r1", "200", "Sales", "REVENUE", "Revenue", "0", "30400"),
+        (day, "c1", "310", "Cost of Goods Sold", "DIRECTCOSTS", "Expense", "15200", "0"),
+        (day, "l1", "800", "Accounts Payable", "CURRLIAB", "Liability", "0", "15200"),
+    ], tenant_id="xero-1", source_system="xero")
+    value = {r["Key"]: r["Value"] for r in analysis_table(store, "xero-1", "dso-dpo", TODAY, 1)["rows"]}
+    assert (value["ar_balance"], value["ap_balance"]) == (5000.0, 2000.0)  # aging totals, not account balances
+    assert value["dso"] == 50.0  # 5,000 / (30,400 / 304)
+    assert value["dpo"] == 40.0  # 2,000 / (15,200 / 304)
+    capital = analysis_table(store, "xero-1", "working-capital", TODAY, 1)
+    assert by_key(capital, "working_capital")["Value"] == 13500.0  # 16,000 - 2,500
+
+
+def test_budget_versus_actual_by_month(demo):
+    table = analysis_table(demo, "demo", "budget-vs-actual-by-month", TODAY, 1)
+    names = [c["name"] for c in table["columns"]]
+    assert names[1] == "Jan 2026" and names[10:13] == ["Oct 2026", "YTD", "Full-year budget"]
+    assert [r["Line"].strip() for r in table["rows"] if r["Kind"] == "header"] == ["Revenue", "Expenses", "Net Income"]
+    october = {k: by_key(table, k)["Oct 2026"] for k in (
+        "revenue-budget", "revenue-actual", "revenue-variance", "expenses-budget", "expenses-actual",
+        "expenses-variance", "net-budget", "net-actual", "net-variance")}
+    assert october == {"revenue-budget": 6500.0, "revenue-actual": 7230.15, "revenue-variance": 730.15,
+                       "expenses-budget": 2550.0, "expenses-actual": 2500.0, "expenses-variance": -50.0,
+                       "net-budget": 3950.0, "net-actual": 4730.15, "net-variance": 780.15}
+    # Year to date against year to date; the year-to-date sheet says the same for Services.
+    assert by_key(table, "revenue-variance")["YTD"] == -3769.85
+    assert (by_key(table, "expenses-budget")["YTD"], by_key(table, "expenses-actual")["YTD"]) == (25500.0, 25000.0)
+    assert (by_key(table, "net-budget")["YTD"], by_key(table, "net-actual")["YTD"]) == (39500.0, 36230.15)
+    # The full-year budget stands alone and is never set against actuals.
+    assert [by_key(table, f"{s}-budget")["Full-year budget"] for s in ("revenue", "expenses", "net")] == [
+        78000.0, 30600.0, 47400.0]
+    assert by_key(table, "net-actual")["Full-year budget"] is None
+    assert by_key(table, "net-variance")["Full-year budget"] is None

@@ -32,7 +32,8 @@ from .report_tables import _with_section_headings, latest_report, report_table
 
 ANALYSES = ("pnl-quarterly", "budget-vs-actual", "revenue-by-customer", "expense-by-vendor",
             "gross-margin-by-month", "expense-by-account", "current-quick-ratio", "general-ledger",
-            "cash-flow-quarterly")
+            "cash-flow-quarterly", "net-income-by-month", "operating-margin-by-month", "working-capital",
+            "dso-dpo", "budget-vs-actual-by-month")
 HELPERS = ("Key", "Section", "Kind")
 ZERO = Decimal(0)
 
@@ -179,17 +180,17 @@ def _pnl_by_month(store: SnapshotStore, tenant_id: str, start: date, end: date) 
     return out
 
 
-def _month_columns(months: list[date], pnl: defaultdict) -> dict[str, defaultdict]:
+def _month_columns(months: list[date], pnl: defaultdict, total: str = "Total") -> dict[str, defaultdict]:
     """``{"Jan 2026": amounts, ..., "Total": amounts}``: every month, empty ones included, then the
-    sum of them all."""
+    sum of them all under ``total``."""
     columns: dict[str, defaultdict] = {}
-    total: defaultdict = defaultdict(lambda: ZERO)
+    sums: defaultdict = defaultdict(lambda: ZERO)
     for m in months:
         amounts = pnl[f"{m:%Y-%m}"]
         columns[f"{m:%b %Y}"] = amounts
         for k, v in amounts.items():
-            total[k] += v
-    columns["Total"] = total
+            sums[k] += v
+    columns[total] = sums
     return columns
 
 
@@ -261,20 +262,25 @@ def pnl_quarterly(store: SnapshotStore, tenant_id: str, today: date, fiscal_star
                   end_date=ytd_end.isoformat(), prior_start_date=prior_start.isoformat())
 
 
+def _chosen_budget(store: SnapshotStore, tenant_id: str, fy_start: date, fy_end: date) -> dict | None:
+    """The fiscal year's budget: an active one first, then the one with the most lines."""
+    budgets = store.sql(tenant_id, """
+        SELECT budget_id, any_value(budget_name) AS name, bool_or(coalesce(active, true)) AS active, count(*) AS n
+        FROM budget WHERE period_date BETWEEN ? AND ? GROUP BY budget_id
+        ORDER BY active DESC, n DESC, budget_id
+    """, [fy_start, fy_end]).to_pylist()
+    return budgets[0] if budgets else None
+
+
 def budget_vs_actual(store: SnapshotStore, tenant_id: str, today: date, fiscal_start_month: int = 1) -> dict | None:
     """The fiscal year's budget against the ledger, year to date and for the full year."""
     if not store.current(tenant_id, "budget"):
         return None
     fy_start, fy_end = fiscal_year_bounds(today, fiscal_start_month)
     ytd_end = _add_months(_month_start(today), 1) - timedelta(days=1)
-    budgets = store.sql(tenant_id, """
-        SELECT budget_id, any_value(budget_name) AS name, bool_or(coalesce(active, true)) AS active, count(*) AS n
-        FROM budget WHERE period_date BETWEEN ? AND ? GROUP BY budget_id
-        ORDER BY active DESC, n DESC, budget_id
-    """, [fy_start, fy_end]).to_pylist()
-    if not budgets:
+    chosen = _chosen_budget(store, tenant_id, fy_start, fy_end)
+    if chosen is None:
         return None
-    chosen = budgets[0]
     budget_rows = store.sql(tenant_id, """
         SELECT account_id, any_value(account_name) AS name,
                sum(CASE WHEN period_date <= ? THEN amount ELSE 0 END) AS ytd,
@@ -580,6 +586,150 @@ def cash_flow_quarterly(store: SnapshotStore, tenant_id: str, today: date, fisca
                   end_date=max(e for _, e in months.values()).isoformat(), report_snapshot_id=info.snapshot_id)
 
 
+def net_income_by_month(store: SnapshotStore, tenant_id: str, today: date, fiscal_start_month: int = 1) -> dict | None:
+    """Revenue, expenses and net income for every month of the fiscal year to date (zero for a month
+    without activity), and in total."""
+    if not _has_ledger(store, tenant_id):
+        return None
+    fy_start, ytd_end, months = _fiscal_months(today, fiscal_start_month)
+    columns = _month_columns(months, _pnl_by_month(store, tenant_id, fy_start, ytd_end))
+    rows = [
+        _row("Revenue", {c: a["revenue"] for c, a in columns.items()}, key="revenue"),
+        _row("Expenses", {c: a["expenses"] for c, a in columns.items()}, key="expenses"),
+        _row("Net Income", {c: a["revenue"] - a["expenses"] for c, a in columns.items()}, "summary",
+             key="net_income"),
+    ]
+    return _shape("net-income-by-month", tenant_id, list(columns), rows, start_date=fy_start.isoformat(),
+                  end_date=ytd_end.isoformat())
+
+
+def operating_margin_by_month(store: SnapshotStore, tenant_id: str, today: date, fiscal_start_month: int = 1) -> dict | None:
+    """Operating income over revenue for every month of the fiscal year to date, and in total.
+    Other income is left out of revenue and other expense out of expenses (by account type), so this
+    is not the net margin."""
+    if not _has_ledger(store, tenant_id):
+        return None
+    fy_start, ytd_end, months = _fiscal_months(today, fiscal_start_month)
+    columns = _month_columns(months, _pnl_by_month(store, tenant_id, fy_start, ytd_end))
+
+    def revenue(a):
+        return a["revenue"] - a["other_income"]
+
+    def expenses(a):
+        return a["expenses"] - a["other_expense"]
+
+    rows = [
+        _row("Revenue", {c: revenue(a) for c, a in columns.items()}, key="revenue"),
+        _row("Operating Expenses", {c: expenses(a) for c, a in columns.items()}, key="operating_expenses"),
+        _row("Operating Income", {c: revenue(a) - expenses(a) for c, a in columns.items()}, "summary",
+             key="operating_income"),
+        _row("Operating Margin %", {c: _pct(revenue(a) - expenses(a), revenue(a)) for c, a in columns.items()},
+             "summary", key="operating_margin"),
+    ]
+    return _shape("operating-margin-by-month", tenant_id, list(columns), rows, start_date=fy_start.isoformat(),
+                  end_date=ytd_end.isoformat())
+
+
+def working_capital(store: SnapshotStore, tenant_id: str, today: date, fiscal_start_month: int = 1) -> dict | None:
+    """Current assets less current liabilities from the latest trial balance, account by account."""
+    b = _current_balances(store, tenant_id)
+    if b is None:
+        return None
+    rows = []
+    for group, total, title in (("current_asset", "current_assets", "Current Assets"),
+                                ("current_liability", "current_liabilities", "Current Liabilities")):
+        rows.append(_row(title, {"Value": None}, "header", section=title))
+        rows += [_row("  " + a["label"], {"Value": a["balance"]}, key=a["id"], section=title) for a in b[group]]
+        rows.append(_row(f"Total {title}", {"Value": b[total]}, "summary", key=total, section=title))
+    rows.append(_row("Working Capital", {"Value": b["current_assets"] - b["current_liabilities"]}, "summary",
+                     key="working_capital"))
+    return _shape("working-capital", tenant_id, ["Value"], rows, as_of=b["as_of"].isoformat())
+
+
+def dso_dpo(store: SnapshotStore, tenant_id: str, today: date, fiscal_start_month: int = 1) -> dict | None:
+    """Days sales outstanding (receivables / average daily revenue) and days payable outstanding
+    (payables / average daily cost of goods sold) over the fiscal year to date. Balances come from
+    the latest trial balance. Revenue leaves out other income. A company without cost of goods sold
+    uses all its expenses as the cost base, and the row says so."""
+    b = _current_balances(store, tenant_id)
+    if b is None or not _has_ledger(store, tenant_id):
+        return None
+    fy_start, ytd_end, months = _fiscal_months(today, fiscal_start_month)
+    year = _month_columns(months, _pnl_by_month(store, tenant_id, fy_start, ytd_end))["Total"]
+    days = (ytd_end - fy_start).days + 1
+    revenue = year["revenue"] - year["other_income"]
+    if year["cogs"]:
+        cost, cost_label = year["cogs"], f"Cost of Goods Sold, fiscal year to date ({days} days)"
+    else:
+        cost, cost_label = year["expenses"], f"Cost base: all expenses, fiscal year to date ({days} days)"
+
+    def days_outstanding(balance, flow):
+        return round(balance / (flow / days), 1) if balance is not None and flow else None
+
+    rows = [
+        _row("Accounts Receivable", {"Value": b["receivable"]}, key="ar_balance"),
+        _row(f"Revenue, fiscal year to date ({days} days)", {"Value": revenue}, key="revenue"),
+        _row("Days Sales Outstanding (DSO)", {"Value": days_outstanding(b["receivable"], revenue)}, "summary",
+             key="dso"),
+        _row("Accounts Payable", {"Value": b["payable"]}, key="ap_balance"),
+        _row(cost_label, {"Value": cost}, key="cost_base"),
+        _row("Days Payable Outstanding (DPO)", {"Value": days_outstanding(b["payable"], cost)}, "summary", key="dpo"),
+    ]
+    return _shape("dso-dpo", tenant_id, ["Value"], rows, as_of=b["as_of"].isoformat(),
+                  start_date=fy_start.isoformat(), end_date=ytd_end.isoformat(), days=days)
+
+
+def budget_vs_actual_by_month(store: SnapshotStore, tenant_id: str, today: date, fiscal_start_month: int = 1) -> dict | None:
+    """Budget, actual and variance (actual - budget) for revenue, expenses and net income: every
+    month of the fiscal year to date, year to date, and the full-year budget in a column of its own.
+    Each budget line counts as revenue or expense by its account's classification, as in
+    :func:`budget_vs_actual`."""
+    if not store.current(tenant_id, "budget"):
+        return None
+    fy_start, fy_end = fiscal_year_bounds(today, fiscal_start_month)
+    _, ytd_end, months = _fiscal_months(today, fiscal_start_month)
+    chosen = _chosen_budget(store, tenant_id, fy_start, fy_end)
+    if chosen is None:
+        return None
+    lines = store.sql(tenant_id, """
+        SELECT account_id, strftime(period_date, '%Y-%m') AS month, sum(amount) AS amount
+        FROM budget WHERE budget_id = ? AND period_date BETWEEN ? AND ?
+        GROUP BY account_id, month
+    """, [chosen["budget_id"], fy_start, fy_end]).to_pylist()
+    classes = _account_classes(store, tenant_id)
+    budget: defaultdict = defaultdict(lambda: defaultdict(lambda: ZERO))
+    full_year: defaultdict = defaultdict(lambda: ZERO)
+    for line in lines:
+        cls = classes.get(line["account_id"], {}).get("cls", "Expense")
+        if cls not in ("Revenue", "Expense"):
+            continue
+        section = "revenue" if cls == "Revenue" else "expenses"
+        budget[line["month"]][section] += line["amount"] or ZERO
+        full_year[section] += line["amount"] or ZERO
+    actual = _pnl_by_month(store, tenant_id, fy_start, ytd_end) if _has_ledger(store, tenant_id) \
+        else defaultdict(lambda: defaultdict(lambda: ZERO))
+    budget_cols = _month_columns(months, budget, total="YTD")
+    actual_cols = _month_columns(months, actual, total="YTD")
+    columns = list(budget_cols) + ["Full-year budget"]
+
+    def amount(a, section):
+        return a["revenue"] - a["expenses"] if section == "net" else a[section]
+
+    rows = []
+    for section, title in (("revenue", "Revenue"), ("expenses", "Expenses"), ("net", "Net Income")):
+        planned = {c: amount(a, section) for c, a in budget_cols.items()}
+        done = {c: amount(a, section) for c, a in actual_cols.items()}
+        rows.append(_row(title, {c: None for c in columns}, "header", section=title))
+        rows.append(_row("  Budget", {**planned, "Full-year budget": amount(full_year, section)},
+                         key=f"{section}-budget", section=title))
+        rows.append(_row("  Actual", {**done, "Full-year budget": None}, key=f"{section}-actual", section=title))
+        rows.append(_row("  Variance (Actual - Budget)", {**{c: done[c] - planned[c] for c in planned},
+                                                         "Full-year budget": None},
+                         "summary", key=f"{section}-variance", section=title))
+    return _shape("budget-vs-actual-by-month", tenant_id, columns, rows, budget_id=chosen["budget_id"],
+                  budget_name=chosen["name"], start_date=fy_start.isoformat(), end_date=ytd_end.isoformat())
+
+
 def analysis_table(store: SnapshotStore, tenant_id: str, name: str, today: date, fiscal_start_month: int) -> dict | None:
     if name == "pnl-quarterly":
         return pnl_quarterly(store, tenant_id, today, fiscal_start_month)
@@ -599,4 +749,14 @@ def analysis_table(store: SnapshotStore, tenant_id: str, name: str, today: date,
         return general_ledger(store, tenant_id, today, fiscal_start_month)
     if name == "cash-flow-quarterly":
         return cash_flow_quarterly(store, tenant_id, today, fiscal_start_month)
+    if name == "net-income-by-month":
+        return net_income_by_month(store, tenant_id, today, fiscal_start_month)
+    if name == "operating-margin-by-month":
+        return operating_margin_by_month(store, tenant_id, today, fiscal_start_month)
+    if name == "working-capital":
+        return working_capital(store, tenant_id, today, fiscal_start_month)
+    if name == "dso-dpo":
+        return dso_dpo(store, tenant_id, today, fiscal_start_month)
+    if name == "budget-vs-actual-by-month":
+        return budget_vs_actual_by_month(store, tenant_id, today, fiscal_start_month)
     raise KeyError(name)
