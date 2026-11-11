@@ -1,12 +1,24 @@
 ; Inno Setup script for yoraito-sync
 ; Build from the repository root after PyInstaller: iscc packaging\yoraito-sync.iss
+;   (scripts/build-windows.sh does both; it passes /DAppVersion=<version>)
 ; Output: dist\yoraito-sync-setup.exe
 
+#ifndef AppVersion
+  #define AppVersion "0.1.0"
+#endif
+
 [Setup]
+; AppId identifies the install for upgrades and uninstall. Never change it: a new id would
+; install a second copy next to the old one instead of upgrading it.
+AppId={{250E2FB3-6817-4325-BAFD-99836FE91077}
 AppName=Yoraito Sync
-AppVersion=0.1.0
+AppVersion={#AppVersion}
+AppVerName=Yoraito Sync {#AppVersion}
+WizardStyle=modern
+; An upgrade or uninstall first asks a running Yoraito Sync to close.
+CloseApplications=yes
 AppPublisher=Yoraito
-AppURL=https://yoraito.ai
+AppPublisherURL=https://yoraito.ai
 ; Relative paths below are from the repository root, not from this folder.
 SourceDir=..
 DefaultDirName={autopf}\Yoraito Sync
@@ -15,8 +27,8 @@ OutputDir=dist
 OutputBaseFilename=yoraito-sync-setup
 Compression=lzma2
 SolidCompression=yes
-ArchitecturesAllowed=x64
-ArchitecturesInstallIn64BitMode=x64
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
 PrivilegesRequired=lowest
 UninstallDisplayIcon={app}\yoraito-sync.exe
 
