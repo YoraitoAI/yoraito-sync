@@ -76,6 +76,18 @@ Rows move when the books gain or lose an account, customer or vendor, so do not 
 
 Total and heading rows have no key; find them by their `Line` text (for example `Net Income`).
 
+## Consolidation groups
+
+A consolidation group ([Consolidation](consolidation.md)) uses three of the same templates: `trial-balance`, `pnl-monthly` and `balance-sheet`. A consolidation stores the group's P&L by month and balance sheet as its `ProfitAndLoss` and `BalanceSheet` reports, so the same Power Query reads them once `YoraitoTenant` names the group:
+
+```bash
+yoraito-sync excel template --tenant group-acme-group --out Acme-Group.xlsx
+```
+
+Without `--template` a group gets those three sheets; the templates built from a company's own ledger are refused for a group, because it has none. The P&L has a column per month, then one per member company, Eliminations and Total. The balance sheet is as of the consolidation date, with a column per member, Eliminations and Total, rather than one column per month end. Each row's `Key` is the standard account code, so lookups such as `=XLOOKUP("1000", BalanceSheetByMonth[Key], BalanceSheetByMonth[Total])` keep working when the mapping changes. Consolidate again, then Refresh All, to update the sheets.
+
+Three new templates would have meant three more catalog entries with the same queries, each failing for a company. Pointing the existing ones at a group needs no new query.
+
 ## Excel for the web
 
 Excel for the web cannot refresh these queries: they read from yoraito-sync on your own computer. `yoraito-sync excel-online push --tenant <id> --tables <template ids>` writes the same tables into a workbook in your OneDrive instead (setup in the [setup guide](SETUP-GUIDE.md#push-to-excel-for-the-web)). Each table is a sheet with the template's sheet name and columns, Key included, starting at row 4 under a title and a "Last pushed" line. They are plain ranges, not Excel tables, so look values up by column:
@@ -91,7 +103,7 @@ The helper columns `Section` and `Kind` stay visible there.
 | Query | Holds |
 |---|---|
 | `YoraitoKey` | The per-install key. If a refresh says the credentials are invalid, paste the output of `yoraito-sync key show` here. |
-| `YoraitoTenant` | The company (`qbo-<realm id>`). Change it to point the workbook at another connected company. |
+| `YoraitoTenant` | The company (`qbo-<realm id>`) or consolidation group (`group-<name>`). Change it to point the workbook at another one. |
 | one per sheet | Reads `http://127.0.0.1:8765/api/v1/tenants/<tenant>/reports/<report>/table`, `/tables/<name>` or `/trial-balance`, with the key in a header. |
 
 The ledger tables take two optional query parameters on that address: `as_of` (a date, to run through a different month) and `fiscal_start_month` (1-12; by default the month the company's sync history starts, which is the first month of its fiscal year).

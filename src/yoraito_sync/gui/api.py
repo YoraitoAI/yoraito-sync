@@ -208,5 +208,6 @@ class DaemonApi:
         """
         from .. import excel, templates
 
-        spec = templates.workbook_spec(list(template_ids) or templates.ALL_TEMPLATES, tenant_id, self.settings.port)
+        spec = templates.workbook_spec(list(template_ids) or templates.default_templates(tenant_id), tenant_id,
+                                       self.settings.port)
         return excel.build_workbook(spec, Path(out), self.install_key())

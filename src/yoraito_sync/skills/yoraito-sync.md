@@ -1,18 +1,18 @@
 ---
 name: yoraito-sync
-description: Read, sync, trace and export a company's accounting data (QuickBooks Online, Xero, Zoho Books) kept locally by yoraito-sync. Use for month-end reviews, "why did this number change", "where does this figure come from", and handing someone a workbook.
+description: Read, sync, trace and export a company's accounting data (QuickBooks Online, Xero, Zoho Books) kept locally by yoraito-sync, and consolidate several companies. Use for month-end reviews, "why did this number change", "where does this figure come from", consolidated statements, and handing someone a workbook.
 ---
 
 # yoraito-sync
 
-yoraito-sync keeps a versioned copy of each connected company's books on this computer. The tools read that copy; only `sync_pull` and `sync_connect` reach the accounting system, and nothing writes to it.
+yoraito-sync keeps a versioned copy of each connected company's books on this computer. The tools read that copy; only `sync_pull` and `sync_connect` reach the accounting system, and nothing writes to it. `sync_coa_map` writes only to a consolidation group's setup on this computer.
 
 ## Ground rules
 
 - Every figure you give comes from a tool result. Do not add, subtract, average or round numbers yourself. If you need a total, a difference or a ratio, ask for it with `sync_query`.
 - Name the source with each figure: company, period or as-of date, and the snapshot id or pulled-at time the tool returned.
 - Amounts in `sync_query` and `sync_lineage` results are exact decimal text. Quote them as returned.
-- Ask before `sync_pull` (it uses the company's daily API allowance), `sync_schedule` with a new interval, and `sync_export`.
+- Ask before `sync_pull` (it uses the company's daily API allowance), `sync_schedule` with a new interval, `sync_export`, and every `sync_coa_map` action except `list_groups`, `show_group`, `show_mapping` and `validate`.
 
 ## Find the company
 
@@ -62,6 +62,18 @@ ORDER BY amount DESC LIMIT 10
 
 `sync_report` also takes `pnl-quarterly`, `budget-vs-actual`, `revenue-by-customer` and `expense-by-vendor`. They run through the last complete month unless `as_of` says otherwise.
 
+## Consolidate several companies
+
+A consolidation group (`group-<name>`) maps each member company's accounts to one standard chart and adds them up in one currency. Everything goes through `sync_coa_map(action=...)`. Before each changing step, tell the user what will change and wait for their yes; afterwards report the result's `did`.
+
+1. **Create the group.** `sync_status` for the members' tenant ids, then `create_group` with `name`, `members` and `reporting_currency`.
+2. **Suggest.** `suggest` proposes a standard account for every member account. Nothing is used until it is confirmed.
+3. **Review and confirm.** `show_mapping` lists the suggestions, least confident first, each with its reason, and the standard chart. Show the user the weak ones. Fix any with `set_rule` (a code from the chart; `override_cross_class` only if the user agrees to map, say, an asset to an expense), then `confirm` the rest by key (`"<member_tenant_id>/<account_id>"`) or with a `min_confidence` the user chose. `validate` with `as_of` shows what is still missing.
+4. **Rates.** For members in another currency: a closing rate at the consolidation date, an average rate for the fiscal year to date, and an average rate for each month of the P&L. Ask the user for every rate; never supply one yourself. `set_fx_rate` takes them all in one call. If `consolidate` reports missing rates, its message names each one.
+5. **Eliminations.** Only entries the user gives you: `add_elimination` with balanced lines by standard code, in the reporting currency.
+6. **Consolidate.** `consolidate` with `start` (a 1st) and `end` (a month end).
+7. **Read the reports.** `sync_report(group_id, "ProfitAndLoss")`, `"BalanceSheet"` and `"TrialBalance"`: a column per member, Eliminations and Total. `sync_lineage(group_id, standard_code)` shows every member account, elimination and translation adjustment behind a line; `sync_lineage` on a member's account then goes down to its ledger lines.
+
 ## Hand over a file
 
-`sync_export(tenant_id)` builds an Excel workbook of every template (Windows with Excel), which refreshes from yoraito-sync when opened. `sync_export(tenant_id, format="csv", report="AgedReceivables")` writes one table as CSV. Files go to yoraito-sync's exports folder and are never overwritten; give the user the returned path.
+`sync_export(tenant_id)` builds an Excel workbook of every template (Windows with Excel), which refreshes from yoraito-sync when opened; for a group it holds the consolidated trial balance, P&L and balance sheet. `sync_export(tenant_id, format="csv", report="AgedReceivables")` writes one table as CSV. Files go to yoraito-sync's exports folder and are never overwritten; give the user the returned path.

@@ -23,6 +23,11 @@
                                             write the trial balance (and those templates' tables)
                                             to the company's workbook in OneDrive
     yoraito-sync excel-online status --tenant demo
+    yoraito-sync groups list                consolidation groups
+    yoraito-sync groups create --name N --members t1,t2 --currency USD
+    yoraito-sync groups suggest --group G   suggest a standard account for every unmapped account
+    yoraito-sync groups validate --group G [--as-of 2026-10-31]
+    yoraito-sync groups consolidate --group G --start 2026-01-01 --end 2026-10-31
     yoraito-sync open                       open the daemon's pages in the browser
     yoraito-sync gui                        the window and tray icon (starts the daemon if it is not running)
     yoraito-sync mcp                        the MCP server for AI clients (stdio; the client starts it)
@@ -67,8 +72,50 @@ def _call(client: httpx.Client, method: str, path: str, **kw) -> dict:
     except httpx.ConnectError:
         sys.exit("yoraito-sync is not running. Start it with: yoraito-sync serve")
     if response.status_code >= 400:
+        try:
+            body = response.json()
+        except ValueError:
+            body = None
+        if isinstance(body, dict) and body.get("message"):  # {"error": code, "message": what went wrong}
+            sys.exit(f"{response.status_code} {body.get('error')}: {body['message']}")
         sys.exit(f"{response.status_code}: {response.text}")
     return response.json()
+
+
+def _groups(args, client: httpx.Client) -> None:
+    """Consolidation groups: list, create, suggest a mapping, validate it, consolidate."""
+    if args.action == "list":
+        print(json.dumps(_call(client, "GET", "/api/v1/groups"), indent=2))
+        return
+    if args.action == "create":
+        if not (args.name and args.members and args.currency):
+            sys.exit("--name, --members and --currency are required")
+        body = {"name": args.name, "members": [m.strip() for m in args.members.split(",") if m.strip()],
+                "reporting_currency": args.currency, "fiscal_year_start_month": args.fiscal_start_month}
+        print(json.dumps(_call(client, "POST", "/api/v1/groups", json=body), indent=2))
+        return
+    if not args.group:
+        sys.exit("--group is required")
+    base = f"/api/v1/groups/{quote(args.group, safe='')}"
+    if args.action == "suggest":
+        result = _call(client, "POST", f"{base}/mapping/suggest")
+        print(json.dumps(result, indent=2))
+        print(f"Suggested {len(result['added'])} rule(s); {result['kept']} account(s) already had one; "
+              f"{len(result['no_suggestion'])} without a suggestion. Confirm them before consolidating.",
+              file=sys.stderr)
+    elif args.action == "validate":
+        params = {"basis": args.basis, "include_suggested": str(args.include_suggested).lower()}
+        if args.as_of:
+            params["as_of"] = args.as_of
+        report = _call(client, "GET", f"{base}/mapping/validate", params=params)
+        print(json.dumps(report, indent=2))
+        print("Ready to consolidate." if report["ready"] else f"Not ready: {report['summary']}", file=sys.stderr)
+    elif args.action == "consolidate":
+        if not (args.start and args.end):
+            sys.exit("--start and --end are required (whole months, e.g. --start 2026-01-01 --end 2026-10-31)")
+        body = {"start": args.start, "end": args.end, "basis": args.basis,
+                "include_suggested": args.include_suggested}
+        print(json.dumps(_call(client, "POST", f"{base}/consolidate", json=body), indent=2))
 
 
 def _mcp(action: str, settings: Settings, store: SecretStore) -> None:
@@ -165,6 +212,19 @@ def main(argv: list[str] | None = None) -> None:
     eo.add_argument("--tenant", required=True)
     eo.add_argument("--tables", nargs="+", default=[], metavar="TEMPLATE",
                     help="template ids besides the trial balance (see `excel templates`), or all")
+    gr = sub.add_parser("groups", help="consolidation groups of several companies")
+    gr.add_argument("action", choices=["list", "create", "suggest", "validate", "consolidate"])
+    gr.add_argument("--group", help="the group id, group-<name>")
+    gr.add_argument("--name", help="create: the group's name")
+    gr.add_argument("--members", help="create: member tenant ids, comma-separated")
+    gr.add_argument("--currency", help="create: the reporting currency, e.g. USD")
+    gr.add_argument("--fiscal-start-month", type=int, default=1, help="create: 1-12 (default 1)")
+    gr.add_argument("--as-of", help="validate: the date to check balances at (default: each member's latest)")
+    gr.add_argument("--start", help="consolidate: first day of the first month")
+    gr.add_argument("--end", help="consolidate: last day of the last month (the balance sheet date)")
+    gr.add_argument("--basis", choices=["Accrual", "Cash"], default="Accrual")
+    gr.add_argument("--include-suggested", action="store_true",
+                    help="use unconfirmed suggestions too (a preview)")
     sub.add_parser("open")
     sub.add_parser("gui", help="open the graphical interface")
     mc = sub.add_parser("mcp")
@@ -206,7 +266,8 @@ def main(argv: list[str] | None = None) -> None:
         if not args.out:
             sys.exit("--out is required, for example --out Yoraito-Reports.xlsx")
         try:
-            spec = templates.workbook_spec(args.template or templates.ALL_TEMPLATES, args.tenant, settings.port)
+            spec = templates.workbook_spec(args.template or templates.default_templates(args.tenant), args.tenant,
+                                           settings.port)
             result = excel.build_workbook(spec, Path(args.out), installkey.load_or_create(store, APP))
         except (ValueError, excel.BuildError) as exc:
             sys.exit(str(exc))
@@ -279,6 +340,8 @@ def main(argv: list[str] | None = None) -> None:
         print("Finish the login in your browser.")
     elif args.cmd == "excel-online":
         _excel_online(args, _api(settings, store))
+    elif args.cmd == "groups":
+        _groups(args, _api(settings, store))
     elif args.cmd == "open":
         webbrowser.open(_call(_api(settings, store), "POST", "/api/v1/session-code")["url"])
     elif args.cmd == "gui":

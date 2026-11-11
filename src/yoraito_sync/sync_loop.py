@@ -19,6 +19,10 @@ list cut off at 1,000 objects).
 State (non-secret) lives in ``~/.yoraito/sync/state/<tenant>.json``, every run
 appends to ``~/.yoraito/sync/sync_log.jsonl``, and connected companies are
 listed in ``~/.yoraito/sync/connections.json``.
+
+Consolidation groups (``group-<name>``) sit in storage beside the companies but
+have no accounting system behind them: their figures are computed from their
+members'. The registry never lists one and the runner never syncs one.
 """
 
 from __future__ import annotations
@@ -36,6 +40,7 @@ from pathlib import Path
 
 from yoraito_core.connectors.base import Connector, FullSyncRequired, count_new_snapshots
 from yoraito_core.connectors.quickbooks.pull import fiscal_year_start
+from yoraito_core.consolidation.group import GROUP_PREFIX
 from yoraito_core.storage import SnapshotStore
 
 log = logging.getLogger(__name__)
@@ -46,6 +51,17 @@ _TENANT = re.compile(r"^[A-Za-z0-9_.-]{1,128}$")
 def _check_tenant(tenant_id: str) -> str:
     if not _TENANT.match(tenant_id) or tenant_id in (".", ".."):
         raise ValueError(f"invalid tenant id: {tenant_id!r}")
+    return tenant_id
+
+
+def _is_group(tenant_id: str) -> bool:
+    return tenant_id.startswith(GROUP_PREFIX)
+
+
+def _not_group(tenant_id: str) -> str:
+    if _is_group(tenant_id):
+        raise ValueError(f"{tenant_id} is a consolidation group, not a company: it is consolidated from its "
+                         "members, never connected or synced")
     return tenant_id
 
 
@@ -131,16 +147,16 @@ class ConnectionRegistry:
         if not self.path.exists():
             return {}
         data = json.loads(self.path.read_text(encoding="utf-8"))
-        # Before connectors, entries were keyed by QuickBooks realm id.
+        # Before connectors, entries were keyed by QuickBooks realm id. A group is never a connection.
         return {(f"qbo-{k}" if k.isdigit() else k): ({"provider": "quickbooks", "account_id": k, **v}
                                                      if k.isdigit() else v)
-                for k, v in data.items()}
+                for k, v in data.items() if not _is_group(k)}
 
     def get(self, tenant_id: str) -> dict | None:
         return self.all().get(tenant_id)
 
     def add(self, tenant_id: str, provider: str, account_id: str, company_name: str = "", **extra) -> None:
-        _check_tenant(tenant_id)
+        _not_group(_check_tenant(tenant_id))
         with self._lock:
             data = self.all()
             data[tenant_id] = {"provider": provider, "account_id": account_id, "company_name": company_name, **extra}
@@ -307,7 +323,8 @@ class SyncRunner:
             return tenant_id in self._running
 
     def run_now(self, tenant_id: str, mode: str = "auto", wait: bool = False) -> bool:
-        """Start a sync. False when one is already running for this company."""
+        """Start a sync. False when one is already running for this company; ValueError for a group."""
+        _not_group(tenant_id)
         with self._lock:
             if tenant_id in self._running:
                 return False
@@ -351,6 +368,8 @@ class SyncRunner:
         """Connected companies whose provider's interval has passed since their last sync."""
         due = []
         for tenant_id, info in self.registry.all().items():
+            if _is_group(tenant_id):  # the registry leaves groups out already; never sync one regardless
+                continue
             minutes = self.provider_intervals.get(info.get("provider", ""), self.interval_minutes)
             last = self.sync_log.entries(tenant_id, limit=1)
             started = datetime.fromisoformat(last[0]["started_at"]) if last else None

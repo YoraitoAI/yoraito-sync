@@ -706,17 +706,19 @@ def template_sheets(store: SnapshotStore, tenant_id: str, template_ids: list[str
     return sheets
 
 
-def pick_templates(requested: list[str] | None) -> list[str]:
-    """Template ids to push: the trial balance always, first; ``all`` for every template."""
+def pick_templates(requested: list[str] | None, tenant_id: str | None = None) -> list[str]:
+    """Template ids to push: the trial balance always, first; ``all`` for every template that
+    ``tenant_id`` has data for (a consolidation group: its trial balance, P&L and balance sheet)."""
     chosen: list[str] = []
     for item in requested or []:
         chosen += [t.strip() for t in str(item).split(",") if t.strip()]
     if "all" in chosen:
-        chosen = list(templates.ALL_TEMPLATES)
+        chosen = templates.default_templates(tenant_id or "")
     unknown = [t for t in chosen if t not in templates.TEMPLATES]
     if unknown:
         raise ValueError(f"unknown template(s): {', '.join(unknown)}")
-    return list(dict.fromkeys(["trial-balance", *chosen]))
+    chosen = list(dict.fromkeys(["trial-balance", *chosen]))
+    return templates.check_for_tenant(chosen, tenant_id) if tenant_id else chosen
 
 
 # -- background pushes --------------------------------------------------------------------------
