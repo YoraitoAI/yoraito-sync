@@ -12,6 +12,9 @@ echo "=== 2/3 Build dist/yoraito-sync.exe with PyInstaller ==="
 uv run --no-sync --with "pyinstaller>=6" pyinstaller packaging/yoraito-sync.spec --clean --noconfirm
 
 echo "=== 3/3 Build the installer with Inno Setup ==="
+# The version shown in the installer and in Apps & features: APP_VERSION if set (CI sets it from
+# the tag), else the version in pyproject.toml.
+APP_VERSION="${APP_VERSION:-$(uv run --no-sync python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")}"
 ISCC="$(command -v iscc)" || ISCC=""
 for candidate in "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" "${LOCALAPPDATA:-}/Programs/Inno Setup 6/ISCC.exe"; do
     if [ -z "$ISCC" ] && [ -f "$candidate" ]; then
@@ -19,10 +22,14 @@ for candidate in "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" "${LOCALAPPDATA:
     fi
 done
 if [ -n "$ISCC" ]; then
-    "$ISCC" packaging/yoraito-sync.iss
-    echo "Installer: dist/yoraito-sync-setup.exe"
+    # Git Bash rewrites arguments that start with "/" into Windows paths; ISCC's /D switch must reach it as is.
+    MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL="*" "$ISCC" "/DAppVersion=$APP_VERSION" packaging/yoraito-sync.iss
+    echo "Installer: dist/yoraito-sync-setup.exe (version $APP_VERSION)"
+elif [ "${REQUIRE_INSTALLER:-0}" = "1" ]; then
+    echo "Inno Setup (ISCC.exe) not found and REQUIRE_INSTALLER=1." >&2
+    exit 1
 else
-    echo "Inno Setup (ISCC.exe) not found, so no installer was built. Get it from https://jrsoftware.org/isdl.php"
+    echo "Inno Setup (ISCC.exe) not found, so no installer was built. Install it with: winget install JRSoftware.InnoSetup"
 fi
 
 echo "App: dist/yoraito-sync.exe"
