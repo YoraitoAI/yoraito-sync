@@ -26,17 +26,24 @@ def jwt(claims):
 class FakeXeroLogin:
     def __init__(self):
         self.token_forms = []
+        self.logins = 0
+        # Organisations connected to the app, with the login (authEventId) that connected each.
+        self.connections = [
+            {"tenantId": ORG_A, "tenantType": "ORGANISATION", "tenantName": "Maple <Florist>", "authEventId": "ev-1"},
+            {"tenantId": ORG_B, "tenantType": "ORGANISATION", "tenantName": "Demo Company (NZ)", "authEventId": "ev-1"},
+            {"tenantId": "pm-1", "tenantType": "PRACTICEMANAGER", "tenantName": None, "authEventId": "ev-1"}]
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         if request.url.host == "identity.xero.com":
-            self.token_forms.append(parse_qs(request.content.decode()))
-            return httpx.Response(200, json={"access_token": jwt({"xero_userid": "user-1"}), "expires_in": 1800,
+            form = parse_qs(request.content.decode())
+            self.token_forms.append(form)
+            self.logins += form.get("grant_type") == ["authorization_code"]
+            claims = {"xero_userid": "user-1", "authentication_event_id": f"ev-{self.logins}"}
+            return httpx.Response(200, json={"access_token": jwt(claims), "expires_in": 1800,
                                              "refresh_token": "rt", "token_type": "Bearer"})
         if request.url.path == "/connections":
-            return httpx.Response(200, json=[
-                {"tenantId": ORG_A, "tenantType": "ORGANISATION", "tenantName": "Maple <Florist>"},
-                {"tenantId": ORG_B, "tenantType": "ORGANISATION", "tenantName": "Demo Company (NZ)"},
-                {"tenantId": "pm-1", "tenantType": "PRACTICEMANAGER", "tenantName": None}])
+            event = request.url.params.get("authEventId")
+            return httpx.Response(200, json=[c for c in self.connections if not event or c["authEventId"] == event])
         return httpx.Response(404)
 
 
@@ -82,6 +89,25 @@ def test_xero_connect_flow(api, services, xero_login):
     replay = api.get("/oauth/xero/callback", params={"code": "c", "state": q["state"][0]},
                      headers={"Host": "localhost:8765"})
     assert replay.status_code == 400
+
+
+def test_reconnecting_adds_only_the_organisations_ticked_this_time(api, services, xero_login):
+    def connect():
+        q = parse_qs(urlparse(api.post("/api/v1/xero/connect").json()["authorize_url"]).query)
+        return api.get("/oauth/xero/callback", params={"code": "c", "state": q["state"][0]},
+                       headers={"Host": "localhost:8765"})
+
+    assert connect().status_code == 200
+    started = []
+    services.settings.sync_on_connect = True
+    services.runner.run_now = lambda tenant_id, mode="auto", wait=False: started.append(tenant_id) or True
+    # The same Xero user connects again and ticks one new organisation.
+    xero_login.connections.append({"tenantId": "org-new", "tenantType": "ORGANISATION", "tenantName": "New Co",
+                                   "authEventId": "ev-2"})
+    page = connect()
+    assert page.status_code == 200 and "New Co" in page.text and "Maple" not in page.text
+    assert started == ["xero-org-new"]  # the earlier organisations are not re-synced
+    assert set(services.registry.all()) == {f"xero-{ORG_A}", f"xero-{ORG_B}", "xero-org-new"}
 
 
 def test_daemon_builds_a_xero_connector(api, services):

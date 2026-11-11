@@ -533,7 +533,9 @@ def create_app(services: Services) -> LocalGuard:
             return _page("Xero login cancelled", "<p>Nothing was connected.</p>", 400)
         try:
             login = s.xero().exchange_code(code, pending.data["verifier"], xero_redirect)
-            organisations = s.xero().connections(login.auth_id)
+            # Only the organisations ticked in this login (core: authEventId), not every one the
+            # Xero user ever connected, which a reconnect would otherwise add and fully re-sync again.
+            organisations = s.xero().connections(login.auth_id, login.auth_event_id or None)
         except xero_auth.XeroAuthError as exc:
             return _page("Xero login failed", f"<p>{html.escape(str(exc))}</p>", 502)
         if not organisations:
