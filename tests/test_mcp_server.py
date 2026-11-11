@@ -160,3 +160,59 @@ def test_skill_resource_and_prompt(server):
     skill, prompt = asyncio.run(main())
     assert skill.contents[0].text.startswith("---\nname: yoraito-sync")
     assert "sync_lineage" in prompt.messages[0].content.text
+
+
+# -- the yoraito-mcp pack -----------------------------------------------------------------
+
+
+class SharedServer:
+    """What yoraito-mcp's shared server offers a pack (yoraito-mcp docs/packs.md): tool, resource, prompt, skill."""
+
+    def __init__(self):
+        from yoraito_core.mcp import create_server
+
+        self.server = create_server("shared", "test")
+        self.skills = []
+
+    def tool(self, *args, **kwargs):
+        return self.server.tool(*args, **kwargs)
+
+    def resource(self, *args, **kwargs):
+        return self.server.resource(*args, **kwargs)
+
+    def prompt(self, *args, **kwargs):
+        return self.server.prompt(*args, **kwargs)
+
+    def skill(self, path):
+        self.skills.append(path)
+
+
+def test_mcp_pack_entry_point():
+    from importlib.metadata import entry_points
+
+    from yoraito_sync.mcp_server import register
+
+    (ep,) = [ep for ep in entry_points(group="yoraito.mcp_packs") if ep.name == "sync"]
+    assert ep.load() is register
+
+
+def test_mcp_pack_registers_the_same_tools_prompt_and_skill(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+
+    from yoraito_core.secretstore import MemorySecretStore
+    from yoraito_sync.mcp_server import register
+
+    monkeypatch.setattr("yoraito_core.secretstore.KeyringSecretStore", lambda service: MemorySecretStore())
+    shared = SharedServer()
+    register(shared, SimpleNamespace(contract=1, audit=ToolAudit(tmp_path / "shared.jsonl"), log=None))
+
+    async def main():
+        async with Client(shared.server) as client:
+            return (await client.list_tools()).tools, (await client.list_prompts()).prompts
+
+    tools, prompts = asyncio.run(main())
+    assert {t.name for t in tools} == {"sync_status", "sync_connect", "sync_pull", "sync_reports", "sync_report",
+                                       "sync_query", "sync_diff", "sync_lineage", "sync_schedule", "sync_export"}
+    assert [p.name for p in prompts] == ["review_month"]
+    (skill,) = shared.skills
+    assert skill.name == "yoraito-sync.md" and "name: yoraito-sync" in skill.read_text(encoding="utf-8")

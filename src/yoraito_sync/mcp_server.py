@@ -9,6 +9,10 @@ audit log (``~/.yoraito/sync/mcp_tool_calls.jsonl``).
 Tool names follow the PRD's ``sync.*`` list with underscores (``sync_pull``),
 because some clients reject dots in tool names. ``sync.coa_map`` waits for the
 chart-of-accounts mapping; it is not built yet.
+
+The same tools are also a yoraito-mcp pack: ``register`` (entry point
+``yoraito.mcp_packs: sync``) adds them, the ``review_month`` prompt and the skill
+to yoraito-mcp's shared server, which serves every installed Yoraito tool.
 """
 
 from __future__ import annotations
@@ -42,8 +46,8 @@ CALLS_ACCOUNTING = ToolAnnotations(read_only_hint=False, destructive_hint=False,
                                    open_world_hint=True)
 
 PRODUCT = """\
-yoraito-sync keeps a local, versioned copy of a company's accounting data (QuickBooks Online, Xero) on this \
-computer: general ledger, trial balance, reports, budgets and master data. These tools read that copy, start \
+yoraito-sync keeps a local, versioned copy of a company's accounting data (QuickBooks Online, Xero, Zoho Books) on \
+this computer: general ledger, trial balance, reports, budgets and master data. These tools read that copy, start \
 syncs, trace numbers to their source and export them to Excel or CSV. Nothing here writes to the accounting system."""
 
 WORKFLOW = """\
@@ -69,9 +73,10 @@ def _rows(table: dict, max_rows: int) -> dict:
     return out
 
 
-def build_server(daemon: DaemonClient, audit: ToolAudit, exports_dir: Path, install_key: str,
-                 port: int = 8765) -> MCPServer:
-    server = create_server("yoraito-sync", server_instructions(PRODUCT, WORKFLOW), version=__version__)
+def add_tools(server, daemon: DaemonClient, audit: ToolAudit, exports_dir: Path, install_key: str,
+              port: int = 8765) -> None:
+    """The ten sync_* tools and the review_month prompt, on yoraito-sync's own server (``build_server``) or on
+    yoraito-mcp's shared one (``register``)."""
 
     def report_table(tenant_id: str, name: str, as_of: str | None = None) -> dict:
         if name in ("TrialBalance", "trial-balance", "trial_balance"):
@@ -228,11 +233,6 @@ def build_server(daemon: DaemonClient, audit: ToolAudit, exports_dir: Path, inst
                 writer.writerow(row)
         return {"path": str(path), "rows": len(table.get("rows") or [])}
 
-    @server.resource(SKILL_URI, name="yoraito-sync skill", mime_type="text/markdown",
-                     description="How to use these tools for a month-end review, a variance question or an export.")
-    def skill() -> str:
-        return skill_text()
-
     @server.prompt(name="review_month", description="Review one company's month: freshness, statements, "
                                                     "what changed, and where the big numbers come from.")
     def review_month(tenant_id: str, month: str) -> str:
@@ -241,7 +241,37 @@ def build_server(daemon: DaemonClient, audit: ToolAudit, exports_dir: Path, inst
                 f"run sync_diff, and for the three largest movements use sync_lineage. Every figure must come "
                 f"from a tool result, with its snapshot id.")
 
+
+def build_server(daemon: DaemonClient, audit: ToolAudit, exports_dir: Path, install_key: str,
+                 port: int = 8765) -> MCPServer:
+    """yoraito-sync's own MCP server (``yoraito-sync mcp``)."""
+    server = create_server("yoraito-sync", server_instructions(PRODUCT, WORKFLOW), version=__version__)
+    add_tools(server, daemon, audit, exports_dir, install_key, port)
+
+    @server.resource(SKILL_URI, name="yoraito-sync skill", mime_type="text/markdown",
+                     description="How to use these tools for a month-end review, a variance question or an export.")
+    def skill() -> str:
+        return skill_text()
+
     return server
+
+
+def register(server, context) -> None:
+    """yoraito-mcp pack (entry point ``yoraito.mcp_packs: sync``): the same tools, the review_month prompt and the
+    skill, on yoraito-mcp's shared server, calling the daemon the way ``yoraito-sync mcp`` does. ``context.audit``
+    is yoraito-mcp's audit log, so each call is logged once there."""
+    from yoraito_core import installkey
+    from yoraito_core.paths import app_dir
+    from yoraito_core.secretstore import KeyringSecretStore
+
+    from . import APP
+    from .settings import Settings
+
+    settings = Settings.load()
+    key = installkey.load_or_create(KeyringSecretStore("yoraito"), APP)
+    daemon = DaemonClient(settings.base_url, key, start_hint="Start it with: yoraito-sync serve")
+    add_tools(server, daemon, context.audit, app_dir(APP) / "exports", key, settings.port)
+    server.skill(resources.files("yoraito_sync") / "skills" / "yoraito-sync.md")
 
 
 def run_stdio(daemon: DaemonClient, audit: ToolAudit, exports_dir: Path, install_key: str, port: int) -> None:
