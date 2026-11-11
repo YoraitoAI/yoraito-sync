@@ -1,6 +1,6 @@
 ---
 name: yoraito-sync
-description: Read, sync, trace and export a company's accounting data (QuickBooks Online, Xero, Zoho Books) kept locally by yoraito-sync, and consolidate several companies. Use for month-end reviews, "why did this number change", "where does this figure come from", consolidated statements, and handing someone a workbook.
+description: Read, sync, trace and export a company's accounting data (QuickBooks Online, Xero, Zoho Books, TallyPrime, NetSuite, Sage Accounting) kept locally by yoraito-sync, and consolidate several companies. Use for month-end reviews, "why did this number change", "where does this figure come from", consolidated statements, and handing someone a workbook.
 ---
 
 # yoraito-sync
@@ -16,9 +16,13 @@ yoraito-sync keeps a versioned copy of each connected company's books on this co
 
 ## Find the company
 
-`sync_status` lists connected companies with their `tenant_id` (`qbo-<id>` for QuickBooks, `xero-<id>` for Xero, `zoho-<id>` for Zoho Books), whether a sync is running, and the last sync's time and outcome. If the last sync is more than a day old or failed, say so and offer `sync_pull`. `sync_pull(tenant_id, wait_seconds=300)` waits for the result.
+`sync_status` lists connected companies with their `tenant_id` (`qbo-<id>` for QuickBooks, `xero-<id>` for Xero, `zoho-<id>` for Zoho Books, `tally-<id>` for TallyPrime, `netsuite-<account>-<subsidiary>` for each NetSuite subsidiary (`netsuite-<account>` without OneWorld), `sage-<id>` for Sage Accounting), whether a sync is running, and the last sync's time and outcome. If the last sync is more than a day old or failed, say so and offer `sync_pull`. `sync_pull(tenant_id, wait_seconds=300)` waits for the result.
 
-No company yet: `sync_connect(provider)` (`quickbooks`, `xero` or `zoho`) returns a link. Give it to the user; they sign in and pick the company, and the first sync starts by itself.
+No company yet: `sync_connect(provider)` (`quickbooks`, `xero`, `zoho`, `netsuite` or `sage`) returns a link. Give it to the user; they sign in and pick the company, and the first sync starts by itself. NetSuite also needs `account_id` (ask the user; it is under Setup > Company > Company Information, e.g. `1234567` or `1234567_SB1`).
+
+TallyPrime has no login: `sync_connect("tally", company="...")` connects at once, as long as TallyPrime is running with that company open. Without `company` the tool lists the companies open in TallyPrime. If TallyPrime runs on another PC, pass its `host` (and `port` if not 9000); only this computer and the private network are allowed unless the user adds the host to `tally_allowed_hosts` in settings.json. Do not suggest that setting unless the user says TallyPrime really is at that address.
+
+If `sync_connect` says a system is not set up, tell the user the command or setting it names; you cannot do that step for them.
 
 ## Month-end review
 

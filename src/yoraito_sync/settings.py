@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import json
 import os
-from dataclasses import asdict, dataclass, fields
+from dataclasses import asdict, dataclass, field, fields
 
 from yoraito_core.paths import app_dir
 
@@ -56,6 +56,28 @@ class Settings:
     # organisation and a sync costs about one call per account plus 15, so Zoho
     # companies sync every 6 hours by default.
     zoho_sync_interval_minutes: int = 360
+    # TallyPrime has no login. The daemon only sends Tally requests to this computer and the
+    # private network (see tally_host.py); hosts listed here are allowed as well, for example a
+    # TallyPrime reached over a VPN on a public address.
+    tally_allowed_hosts: list[str] = field(default_factory=list)
+    # Tally has no API limit, but it answers one request at a time and someone is usually working
+    # in it. It cannot list changes either, so every sync reads every master and the Day Book of
+    # the last three months again. Every 2 hours keeps those pauses rare.
+    tally_sync_interval_minutes: int = 120
+    # NetSuite: the integration record's client id (and its secret, unless it is a public client)
+    # live in the keychain (`yoraito-sync netsuite set-app`). NetSuite refuses http:// redirect
+    # URIs, so this is the https address of the relay page (spike/relay/netsuite.html) that is
+    # registered on the integration record and forwards the login to this daemon.
+    netsuite_redirect_uri: str = ""
+    # NetSuite sets no daily limit for REST web services, but every query holds one of the
+    # account's concurrency slots (5 on the Standard tier), which the customer's other
+    # integrations share. The client keeps at most two in flight; every 2 hours keeps
+    # yoraito-sync's share of the pool small.
+    netsuite_sync_interval_minutes: int = 120
+    # Sage Accounting: the app's client id and secret live in the keychain (`yoraito-sync sage
+    # set-app`). Sage allows 1,296,000 calls a day and 150 at once per app and user; a sync costs
+    # tens of calls, so hourly stays far inside that.
+    sage_sync_interval_minutes: int = 60
 
     @classmethod
     def load(cls) -> Settings:
@@ -63,13 +85,15 @@ class Settings:
         data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
         known = {f.name: f for f in fields(cls)}
         settings = cls(**{k: v for k, v in data.items() if k in known})
-        for name, field in known.items():
+        for name, spec in known.items():
             env = os.environ.get(f"YORAITO_SYNC_{name.upper()}")
             if env is not None:
-                if field.type in (int, "int"):
+                if spec.type in (int, "int"):
                     value = int(env)
-                elif field.type in (bool, "bool"):
+                elif spec.type in (bool, "bool"):
                     value = env.strip().lower() in ("1", "true", "yes", "on")
+                elif spec.type == "list[str]":  # comma-separated
+                    value = [item.strip() for item in env.split(",") if item.strip()]
                 else:
                     value = env
                 setattr(settings, name, value)

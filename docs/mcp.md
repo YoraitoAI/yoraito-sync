@@ -19,7 +19,7 @@ yoraito-sync includes an MCP server, so Claude Desktop, Claude Code, Cursor, Ope
 | Tool | What it does | Changes anything? |
 |---|---|---|
 | `sync_status` | Connected companies, last sync and outcome, schedule | no |
-| `sync_connect` | A QuickBooks, Xero or Zoho Books login link for the user to open | starts a login |
+| `sync_connect` | A login link for the user to open (QuickBooks, Xero, Zoho Books, NetSuite with `account_id`, Sage Accounting), or, for TallyPrime (`company`, optional `host` and `port`), the connected company itself | starts a login; TallyPrime is connected at once |
 | `sync_pull` | Sync a company now (optionally wait for the result) | calls the accounting system |
 | `sync_reports` | Which reports and analyses are available | no |
 | `sync_report` | One report or analysis as a table | no |
@@ -40,5 +40,7 @@ The server also offers the `yoraito-sync` skill (`yoraito://skills/yoraito-sync`
 
 - `sync_query` accepts exactly one SELECT. The tables it names are copied into an in-memory database, then file access and extensions are switched off and locked, so a query cannot read or write files or reach another company's data. Results are capped and a query is stopped after 30 seconds.
 - Exports go to yoraito-sync's `exports` folder and never overwrite a file.
-- Nothing writes to QuickBooks, Xero or Zoho Books. `sync_coa_map` writes only to a consolidation group's own data on this computer.
+- Nothing writes to the accounting systems. `sync_coa_map` writes only to a consolidation group's own data on this computer.
+- `sync_connect` for TallyPrime only reaches this computer and the private network, unless the user lists another host in `tally_allowed_hosts` ([connect](connect.md#tallyprime)).
+- When a system is not set up yet (for example no Sage app saved), `sync_connect` says which command or setting to add.
 - Every tool call is appended to `~/.yoraito/sync/mcp_tool_calls.jsonl` with its arguments (secrets redacted) and outcome. Each line carries the hash of the one before, so `yoraito-sync mcp log` can tell whether entries were edited or removed.

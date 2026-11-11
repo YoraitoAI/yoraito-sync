@@ -47,9 +47,10 @@ CALLS_ACCOUNTING = ToolAnnotations(read_only_hint=False, destructive_hint=False,
                                    open_world_hint=True)
 
 PRODUCT = """\
-yoraito-sync keeps a local, versioned copy of a company's accounting data (QuickBooks Online, Xero, Zoho Books) on \
-this computer: general ledger, trial balance, reports, budgets and master data. These tools read that copy, start \
-syncs, trace numbers to their source and export them to Excel or CSV. Nothing here writes to the accounting system."""
+yoraito-sync keeps a local, versioned copy of a company's accounting data (QuickBooks Online, Xero, Zoho Books, \
+TallyPrime, NetSuite, Sage Accounting) on this computer: general ledger, trial balance, reports, budgets and master \
+data. These tools read that copy, start syncs, trace numbers to their source and export them to Excel or CSV. \
+Nothing here writes to the accounting system."""
 
 WORKFLOW = """\
 Typical workflow:
@@ -100,27 +101,62 @@ def add_tools(server, daemon: DaemonClient, audit: ToolAudit, exports_dir: Path,
         status["schedule"] = daemon.get("/api/v1/sync/schedule")
         return status
 
+    def connect_tally(company: str | None, host: str, port: int) -> dict[str, Any]:
+        try:
+            if not company:
+                found = daemon.get("/api/v1/tally/companies", host=host, port=port)["companies"]
+                names = ", ".join(c["name"] for c in found)
+                raise ToolError("TallyPrime needs company: the name of a company open in TallyPrime"
+                                + (f" ({names})." if names else "; none is open, so ask the user to open one "
+                                   "(Company > Select)."))
+            reply = daemon.post("/api/v1/tally/connect", {"company": company, "host": host, "port": port})
+        except DaemonError as exc:
+            if exc.status == 404:
+                raise ToolError("This version of yoraito-sync cannot connect TallyPrime yet.") from None
+            raise ToolError(f"TallyPrime could not be connected: {exc}") from None
+        return {"tenant_id": reply["tenant_id"], "company_name": reply["company_name"],
+                "next_step": "Connected; the first sync has started." if reply.get("sync_started")
+                else "Connected. Start the first sync with sync_pull."}
+
     @server.tool(name="sync_connect", annotations=CHANGES)
     @audited(audit, "sync_connect")
-    def sync_connect(provider: Literal["quickbooks", "xero", "zoho"],
+    def sync_connect(provider: Literal["quickbooks", "xero", "zoho", "tally", "netsuite", "sage"],
                      quickbooks_mode: Literal["hosted", "byo"] = "hosted",
-                     environment: Literal["production", "sandbox"] = "production") -> dict[str, Any]:
-        """Start connecting a QuickBooks, Xero or Zoho Books company. Returns a login link: show it to the user, who
-        opens it, signs in and picks the company (Xero: ticks organisations; Zoho: every organisation of that login is
-        added). The first sync then starts by itself."""
+                     environment: Literal["production", "sandbox"] = "production",
+                     company: str | None = None, host: str = "localhost", port: int = 9000,
+                     account_id: str | None = None) -> dict[str, Any]:
+        """Start connecting a company. QuickBooks, Xero, Zoho Books, NetSuite and Sage Accounting return a login
+        link: show it to the user, who opens it, signs in and picks the company (Xero: ticks organisations; Zoho and
+        Sage: every organisation or business of that login is added; NetSuite: every subsidiary of the account).
+        NetSuite needs account_id (e.g. 1234567 or 1234567_SB1). TallyPrime (provider "tally") has no login: give
+        company, its name as TallyPrime shows it, plus host and port if TallyPrime is not on this computer at port
+        9000; it is connected at once. The first sync then starts by itself."""
         if provider == "quickbooks":
             reply = daemon.post("/api/v1/qbo/connect", {"mode": quickbooks_mode, "environment": environment})
+        elif provider == "tally":
+            return connect_tally(company, host, port)
         else:
-            names = {"xero": "Xero", "zoho": "Zoho Books"}
+            names = {"xero": "Xero", "zoho": "Zoho Books", "netsuite": "NetSuite", "sage": "Sage Accounting"}
             setup = {"xero": "set xero_client_id in yoraito-sync's settings.json",
-                     "zoho": "run `yoraito-sync zoho set-app` to save the Zoho app's client id and secret"}
+                     "zoho": "run `yoraito-sync zoho set-app` to save the Zoho app's client id and secret",
+                     "netsuite": "run `yoraito-sync netsuite set-app` to save the integration record's client id "
+                                 "and the https address of the relay page (netsuite_redirect_uri)",
+                     "sage": "run `yoraito-sync sage set-app` to save the Sage app's client id and secret"}
+            body = None
+            if provider == "netsuite":
+                if not account_id:
+                    raise ToolError("NetSuite needs account_id: the account id from Setup > Company > Company "
+                                    "Information (e.g. 1234567, or 1234567_SB1 for a sandbox).")
+                body = {"account_id": account_id}
             try:
-                reply = daemon.post(f"/api/v1/{provider}/connect")
+                reply = daemon.post(f"/api/v1/{provider}/connect", body)
             except DaemonError as exc:
                 if exc.status == 404:
                     raise ToolError(f"This version of yoraito-sync cannot connect {names[provider]} yet.") from None
                 if exc.status == 409:
                     raise ToolError(f"{names[provider]} is not set up yet ({exc}): {setup[provider]}, then try again.") from None
+                if exc.status == 400:
+                    raise ToolError(f"The {names[provider]} login could not start ({exc}).") from None
                 raise
         return {"authorize_url": reply["authorize_url"],
                 "next_step": "Open this link in a browser on this computer, sign in and choose the company."}
