@@ -90,6 +90,7 @@ yoraito-sync mcp | mcp config | mcp log
 
 ## Documentation
 
+- [User manual](docs/USER-MANUAL.md): the Windows app for accountants and finance teams
 - [Connecting accounting systems](docs/connect.md)
 - [Consolidation](docs/consolidation.md)
 - [How it works: data, security, schedule](docs/how-it-works.md)
@@ -97,6 +98,7 @@ yoraito-sync mcp | mcp config | mcp log
 - [MCP server for AI clients](docs/mcp.md)
 - [Windows app setup guide](docs/SETUP-GUIDE.md) and [packaging](docs/PACKAGING-GUIDE.md)
 - [Demo video shot list](docs/demo-video.md)
+- [Test plan](docs/TEST-PLAN.md) (cases in [test-cases.csv](docs/test-cases.csv)) and [release plan](docs/RELEASE-PLAN.md)
 - [Product requirements](docs/PRD.md) and the [spike write-up](spike/SPIKE.md)
 
 ## Development
