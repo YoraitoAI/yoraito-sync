@@ -20,8 +20,8 @@ Ready-made report sheets that refresh from yoraito-sync on your computer. Each s
 | `expense-by-account` | Expense by Account | Expenses per account for the last twelve months, largest first, with each one's share of the total | general ledger |
 | `current-quick-ratio` | Current Quick Ratio | Current assets, cash, receivables, current liabilities, the current ratio and the quick ratio | trial balance |
 | `general-ledger` | General Ledger | Every ledger line for the fiscal year to date, by account and date | general ledger |
-| `ar-aging-detail` | AR Aging Detail | Each open invoice by age, with its customer, due date and open balance (QuickBooks and Zoho; Xero has no such report) | AR aging detail report |
-| `ap-aging-detail` | AP Aging Detail | Each unpaid bill by age, with its vendor, due date and open balance (QuickBooks and Zoho; Xero has no such report) | AP aging detail report |
+| `ar-aging-detail` | AR Aging Detail | Each open invoice by age, with its customer, due date and open balance (QuickBooks Online, Zoho Books, TallyPrime, NetSuite and Sage Accounting; Xero has no such report) | AR aging detail report |
+| `ap-aging-detail` | AP Aging Detail | Each unpaid bill by age, with its vendor, due date and open balance (QuickBooks Online, Zoho Books, TallyPrime, NetSuite and Sage Accounting; Xero has no such report) | AP aging detail report |
 | `cash-flow-quarterly` | Cash Flow Quarterly | Operating, investing and financing cash flows by fiscal quarter | cash flow report |
 | `net-income-by-month` | Net Income by Month | Revenue, expenses and net income for every month of the fiscal year to date | general ledger |
 | `operating-margin` | Operating Margin | Revenue, operating expenses, operating income and operating margin % by month | general ledger |
@@ -33,7 +33,7 @@ The ones built from the general ledger use the normalized ledger every connector
 
 Gross margin finds cost of goods sold by account type (QuickBooks `Cost of Goods Sold`, Xero `DIRECTCOSTS`, Zoho `cost_of_goods_sold`), never by account name, and leaves other income out of revenue, as the P&L's Gross Profit line does.
 
-The current and quick ratio comes from the latest trial balance, not from adding up the ledger, which starts partway through a company's history. Current assets are bank, receivable and other current asset accounts; current liabilities are payable, credit card and other current liability accounts (Xero and Zoho by their own account types). Liabilities count as credits minus debits, so they are positive. The quick ratio is (cash + receivables) / current liabilities. Xero has no receivables account type, so its receivables are the total of the aged receivables report.
+The current and quick ratio comes from the latest trial balance, not from adding up the ledger, which starts partway through a company's history. Current assets are bank, receivable and other current asset accounts; current liabilities are payable, credit card and other current liability accounts (Xero and Zoho by their own account types). Liabilities count as credits minus debits, so they are positive. The quick ratio is (cash + receivables) / current liabilities. Xero has no receivables account type, so its receivables are the total of the aged receivables report. TallyPrime, NetSuite and Sage Accounting companies have no current and quick ratio, working capital or DSO/DPO sheet yet: yoraito-sync cannot yet tell their current accounts from their other accounts.
 
 Operating margin leaves other income out of revenue and other expense out of expenses (by account type), so it differs from the net margin whenever a company has either.
 
@@ -61,7 +61,21 @@ yoraito-sync excel template --tenant qbo-<realm id> --out Reports.xlsx
 yoraito-sync excel template --tenant qbo-<realm id> --template budget-vs-actual --template ar-aging --out Budget-and-AR.xlsx
 ```
 
-Without `--template`, the workbook gets every sheet. The builder drives Excel itself, so the saved file is one Excel wrote. The per-install key is passed to it in an environment variable, never on the command line.
+Without `--template`, the workbook gets every template the company has data for, and the command lists the others with the reason (see below). A `--template` the company has no data for is refused before Excel starts. The builder drives Excel itself, so the saved file is one Excel wrote. The per-install key is passed to it in an environment variable, never on the command line.
+
+### When a company has no data for a template
+
+Not every system provides every report, so not every company has data for every template. A workbook of all templates (the window's **All templates**, `excel template` without `--template`, or the MCP `sync_export`) is built from the templates that have data; the others are listed with the reason, for example "Statement of cash flows (Xero does not provide a statement of cash flows)". Asking for one template without data is refused with the same reason, before Excel starts. `GET /api/v1/excel/templates?tenant=<id>` answers `available` and `reason` for each template.
+
+| Templates | Need | Systems that have it |
+|---|---|---|
+| Statement of cash flows, Cash flow by quarter | the cash flow report | QuickBooks Online |
+| Budget versus actual, Budget vs. actual by month | a budget covering the current fiscal year | QuickBooks Online, Xero |
+| AR aging detail, AP aging detail | the aging detail reports | QuickBooks Online, Zoho Books, TallyPrime, NetSuite, Sage Accounting |
+| Current and quick ratio, Working capital | a trial balance with account types yoraito-sync can sort into current and non-current | QuickBooks Online, Xero, Zoho Books |
+| DSO and DPO | that trial balance, and the general ledger | QuickBooks Online, Xero (Advanced tier), Zoho Books |
+| P&L by quarter, Revenue by customer, Expenses by vendor, Gross margin by month, Expenses by account, General ledger detail, Net income by month, Operating margin by month | the general ledger | every system; Xero only for apps on its Advanced tier and above |
+| Trial balance, P&L by month, Balance sheet, AR aging, AP aging | the trial balance and the reports | every system |
 
 On a Mac, or without the builder, `yoraito-sync excel m --tenant <id>` prints the queries to paste into Power Query's Advanced Editor.
 

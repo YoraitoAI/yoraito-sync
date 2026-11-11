@@ -478,9 +478,24 @@ def create_app(services: Services) -> LocalGuard:
         return table
 
     @api.get("/api/v1/excel/templates")
-    def excel_templates():
-        return {"templates": [{"id": t.id, "title": t.title, "sheet": t.sheet, "description": t.description,
-                               "first_batch": t.id in templates.FIRST_BATCH} for t in templates.TEMPLATES.values()]}
+    def excel_templates(tenant: str | None = None):
+        """The template catalog. With ``tenant``, also whether that company or group has data for each
+        template (``available``) and why not (``reason``), so a workbook of all templates is built from
+        the ones that will refresh, and a single one without data is refused before Excel starts."""
+        listed = [{"id": t.id, "title": t.title, "sheet": t.sheet, "description": t.description,
+                   "first_batch": t.id in templates.FIRST_BATCH} for t in templates.TEMPLATES.values()]
+        if tenant is None:
+            return {"templates": listed}
+        if not _TENANT.match(tenant) or tenant in (".", ".."):
+            raise HTTPException(400, "invalid_tenant")
+        if tenant not in s.store.tenants() and s.registry.get(tenant) is None:
+            return _problem(404, "unknown_tenant", f"{tenant} is not a company or consolidation group on this computer")
+        provider = (s.registry.get(tenant) or {}).get("provider") or None
+        month = 1 if is_group(tenant) else s.fiscal_start_month(tenant)
+        found = templates.availability(s.store, tenant, _last_complete_month(), month, provider)
+        for t in listed:
+            t["available"], t["reason"] = found[t["id"]]
+        return {"tenant_id": tenant, "templates": listed}
 
     @api.get("/api/v1/excel/powerquery")
     def powerquery(tenant_id: str):
@@ -939,11 +954,14 @@ def create_app(services: Services) -> LocalGuard:
             raise HTTPException(400, "bad_spreadsheet_id")
         client = sheets.SheetsClient(s.http, s.google().access_token)
         rows = table.to_pylist()
+        # The system the rows came from ("consolidation" for a group), else the connection's.
+        source = (rows[0].get("source_system") if rows else "") or (s.registry.get(tenant_id) or {}).get("provider", "")
         try:
             return sheets.push_trial_balance(
                 client, rows, tenant_id=tenant_id, snapshot_id=info.snapshot_id,
                 as_of=info.params.get("as_of", ""), currency=rows[0]["currency"] if rows else "",
                 drill_base=s.settings.base_url, spreadsheet_id=target, company_name=s.company_name(tenant_id),
+                source_system=source,
             )
         except sheets.GoogleError as exc:
             if target and target == chosen and not body.spreadsheet_id:
@@ -1133,7 +1151,9 @@ def create_app(services: Services) -> LocalGuard:
         with s.lock:
             issued, target = s.session_codes.pop(code, (None, "/"))
         if issued is None or time.monotonic() - issued > SESSION_CODE_SECONDS:
-            return _page("Link expired", "<p>Run <code>yoraito-sync open</code> again.</p>", 400)
+            return _page("Link expired", "<p>This link works once and for two minutes. To get a new one, choose "
+                         "<b>Open dashboard</b> in the menu of the Yoraito Sync tray icon (from a source install: "
+                         "<code>yoraito-sync open</code>).</p>", 400)
         response = RedirectResponse(target, status_code=303)
         response.set_cookie(installkey.SESSION_COOKIE, installkey.browser_session_token(s.install_key()),
                             httponly=True, samesite="lax", path="/")

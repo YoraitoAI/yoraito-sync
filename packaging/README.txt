@@ -41,8 +41,10 @@ and its token refreshes pass through Yoraito's exchange; the accounting data
 does not. Data leaves this computer only when you push it to Google Sheets
 or to your OneDrive.
 
-Uninstalling keeps these folders; delete %USERPROFILE%\.yoraito yourself to
-remove the data.
+Uninstalling keeps these folders and the saved logins. To remove the data,
+delete %USERPROFILE%\.yoraito. To remove the logins, open Credential Manager,
+choose Windows Credentials, and remove each entry named "yoraito" or ending in
+"@yoraito". Other Yoraito tools share the folder and the entries.
 
 Settings
 --------
@@ -50,7 +52,8 @@ Click Settings in the window to open the folder with settings.json. Restart
 Yoraito Sync after editing it. Common settings:
 
   port                    the local port Excel reads from (8765)
-  sync_interval_minutes   how often to sync (60; 0 turns the schedule off)
+  sync_interval_minutes   how often to check which companies are due (60;
+                          0 turns the schedule off for every company)
   qbo_mode                "hosted", "byo", or empty to pick whichever is set up
   qbo_environment         "production", or "sandbox" for an Intuit test company
   google_client_id        needed for Google Sheets
