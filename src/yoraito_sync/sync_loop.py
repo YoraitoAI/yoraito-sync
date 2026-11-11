@@ -159,6 +159,42 @@ class ConnectionRegistry:
         tmp.replace(self.path)
 
 
+class TenantRecords:
+    """A small JSON file of non-secret records by tenant id: the Excel for the web workbook of
+    each company, the Google Sheet chosen for it."""
+
+    def __init__(self, path: Path) -> None:
+        self.path = Path(path)
+        self._lock = threading.Lock()
+
+    def _all(self) -> dict[str, dict]:
+        return json.loads(self.path.read_text(encoding="utf-8")) if self.path.exists() else {}
+
+    def get(self, tenant_id: str) -> dict:
+        """A copy of the company's record; {} when there is none."""
+        with self._lock:
+            return json.loads(json.dumps(self._all().get(tenant_id, {})))
+
+    def put(self, tenant_id: str, record: dict) -> None:
+        _check_tenant(tenant_id)
+        with self._lock:
+            data = self._all()
+            data[tenant_id] = record
+            self._write(data)
+
+    def remove(self, tenant_id: str) -> None:
+        with self._lock:
+            data = self._all()
+            if data.pop(tenant_id, None) is not None:
+                self._write(data)
+
+    def _write(self, data: dict) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = self.path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
+        tmp.replace(self.path)
+
+
 def default_history_start(today: date, fiscal_start_month: int) -> date:
     """Start of the previous fiscal year: enough for this-year-versus-last templates."""
     this_year = fiscal_year_start(today, fiscal_start_month)

@@ -14,11 +14,54 @@ PRD's sidebar cannot pull from the daemon. The daemon pushes instead.
   written with ``valueInputOption=RAW`` and a name like ``=IMPORTXML(...)``
   stays text. Only formulas this module builds (drill links, totals) go in
   with ``USER_ENTERED``.
+* Target: a push writes into the spreadsheet given in the request, else the
+  one chosen for the company with Google Picker, else a new one.
+
+Google Picker (choosing an existing sheet). What this relies on, from Google's
+documentation (checked 11 Nov 2026):
+
+* https://developers.google.com/workspace/drive/api/guides/api-specific-auth:
+  ``drive.file`` covers files "that you open with an app or that the user
+  shares with an app while using the Google Picker API". Picking a sheet is
+  what lets this app open a sheet it did not create.
+* https://developers.google.com/workspace/drive/picker/guides/web-picker: the
+  page loads ``https://apis.google.com/js/api.js`` and ``gapi.load('picker')``;
+  it needs an API key (``setDeveloperKey``), the Cloud project number as the
+  app id (``setAppId``, "to allow the app to access the user's files") and an
+  OAuth access token with the ``drive.file`` scope (``setOAuthToken``). The
+  Picker "renders in an iframe hosted on docs.google.com". The key's API
+  restriction should be the Google Picker API; a website restriction must also
+  list ``https://docs.google.com/*``. The callback gets
+  ``data[google.picker.Response.ACTION]`` (``google.picker.Action.PICKED``)
+  and ``data[google.picker.Response.DOCUMENTS]``.
+* https://developers.google.com/workspace/drive/picker/reference/picker.pickerbuilder:
+  ``setOrigin`` "should be set to the window.location.protocol + '//' +
+  window.location.host"; ``setAppId`` "Sets the Id of the application needing
+  to access the user's files via the Drive API".
+* https://developers.google.com/workspace/drive/picker/reference/picker.viewid:
+  ``ViewId.SPREADSHEETS`` is "Google Drive Spreadsheets";
+  ``DocsView(viewId).setMimeTypes`` narrows it to native Google Sheets, the
+  only kind the Sheets API writes.
+
+The access token reaches the page through ``POST /api/v1/google/picker-token``
+on the daemon's own origin (install key or session cookie), never in the HTML.
+The app id is the project number of the project that holds
+``google_client_id``, so the file is granted to the same app whose refresh
+token the daemon keeps. The page's Content-Security-Policy allows scripts only
+from the daemon and ``apis.google.com``, frames only from
+``docs.google.com``, and fetches only to the daemon. Loaded in Chrome on
+11 Nov 2026 (with a made-up key and token), the page fetched ``api.js`` and
+the picker modules from ``apis.google.com/_/scs/...`` and opened the
+``docs.google.com/picker`` frame with no CSP violation. The Picker adds a
+``<style>`` element and the page uses style attributes, so styles (not
+scripts) may be inline.
 """
 
 from __future__ import annotations
 
+import html
 import json
+import re
 import threading
 import time
 from collections.abc import Callable
@@ -137,7 +180,8 @@ class SheetsClient:
         })
 
     def get(self, spreadsheet_id: str) -> dict:
-        return self._call("GET", f"{SHEETS_API}/{spreadsheet_id}?fields=spreadsheetId,spreadsheetUrl,sheets.properties")
+        return self._call("GET", f"{SHEETS_API}/{spreadsheet_id}"
+                                 "?fields=spreadsheetId,spreadsheetUrl,properties.title,sheets.properties")
 
     def batch_update(self, spreadsheet_id: str, requests: list[dict]) -> dict:
         return self._call("POST", f"{SHEETS_API}/{spreadsheet_id}:batchUpdate", {"requests": requests})
@@ -227,3 +271,115 @@ def push_trial_balance(client: SheetsClient, rows: list[dict], *, tenant_id: str
         "url": meta.get("spreadsheetUrl") or f"https://docs.google.com/spreadsheets/d/{spreadsheet_id}/edit",
         "rows": len(rows),
     }
+
+
+# -- Google Picker -------------------------------------------------------------------------------
+
+SPREADSHEET_ID = re.compile(r"^[A-Za-z0-9_-]{10,200}$")
+PICKER_LOADER = "https://apis.google.com/js/api.js"
+PICKER_CSP = "; ".join([
+    "default-src 'none'",
+    "script-src 'self' https://apis.google.com",
+    "frame-src https://docs.google.com",
+    "connect-src 'self'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data:",
+    "base-uri 'none'",
+    "form-action 'none'",
+    "frame-ancestors 'none'",
+])
+
+
+def picker_page(tenant_id: str, company_name: str = "") -> str:
+    """The page that opens Google Picker. It holds no key and no token: its script asks the daemon."""
+    label = html.escape(company_name or tenant_id)
+    return (
+        "<!doctype html><meta charset=utf-8><title>Choose a Google Sheet</title>"
+        f"<body data-tenant=\"{html.escape(tenant_id, quote=True)}\" "
+        "style='font-family:system-ui;max-width:40rem;margin:3rem auto;padding:0 1rem'>"
+        "<h1 style='font-size:1.3rem'>Choose a Google Sheet</h1>"
+        f"<p>Pick the spreadsheet that {label}'s trial balance should go into. yoraito-sync can open "
+        "that spreadsheet, and the ones it created, but nothing else in your Drive.</p>"
+        "<p id=status role=status>Loading Google Picker...</p>"
+        "<p><button id=open type=button hidden>Choose a spreadsheet</button></p>"
+        f"<script src=\"{PICKER_LOADER}\"></script>"
+        "<script src=\"/sheets/pick.js\"></script>"
+    )
+
+
+PICKER_JS = """\
+"use strict";
+(function () {
+  var tenant = document.body.getAttribute("data-tenant");
+  var status = document.getElementById("status");
+  var button = document.getElementById("open");
+  var config = null;
+
+  function say(text) { status.textContent = text; }
+
+  function post(path, body) {
+    return fetch(path, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify(body || {})
+    }).then(function (response) {
+      return response.json().catch(function () { return {}; }).then(function (data) {
+        if (!response.ok) {
+          throw new Error(data.detail || data.error || ("yoraito-sync answered " + response.status));
+        }
+        return data;
+      });
+    });
+  }
+
+  function picked(data) {
+    var action = data[google.picker.Response.ACTION];
+    if (action === google.picker.Action.CANCEL) {
+      say("Nothing was chosen. Click the button to try again.");
+      return;
+    }
+    if (action !== google.picker.Action.PICKED) { return; }
+    var doc = data[google.picker.Response.DOCUMENTS][0];
+    say("Saving your choice...");
+    post("/api/v1/tenants/" + encodeURIComponent(tenant) + "/sheets/target",
+         {spreadsheet_id: doc[google.picker.Document.ID]})
+      .then(function (saved) {
+        say("Done. Pushes for this company now write into \u201c" + (saved.title || saved.spreadsheet_id) +
+            "\u201d. You can close this tab.");
+      })
+      .catch(function (error) { say("Could not save the choice: " + error.message); });
+  }
+
+  function show() {
+    var view = new google.picker.DocsView(google.picker.ViewId.SPREADSHEETS)
+      .setMimeTypes("application/vnd.google-apps.spreadsheet");
+    new google.picker.PickerBuilder()
+      .addView(view)
+      .setOAuthToken(config.access_token)
+      .setDeveloperKey(config.developer_key)
+      .setAppId(config.app_id)
+      .setOrigin(window.location.protocol + "//" + window.location.host)
+      .setCallback(picked)
+      .build()
+      .setVisible(true);
+  }
+
+  if (typeof gapi === "undefined") {
+    say("Google's Picker script did not load. Check the internet connection, then reload this page.");
+    return;
+  }
+  post("/api/v1/google/picker-token").then(function (data) {
+    config = data;
+    gapi.load("picker", {
+      callback: function () {
+        button.hidden = false;
+        button.addEventListener("click", show);
+        say("Choose the spreadsheet in Google's window.");
+        show();
+      },
+      onerror: function () { say("Google Picker could not load. Reload this page to try again."); }
+    });
+  }).catch(function (error) { say("Could not start: " + error.message); });
+})();
+"""

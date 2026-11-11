@@ -76,6 +76,16 @@ Rows move when the books gain or lose an account, customer or vendor, so do not 
 
 Total and heading rows have no key; find them by their `Line` text (for example `Net Income`).
 
+## Excel for the web
+
+Excel for the web cannot refresh these queries: they read from yoraito-sync on your own computer. `yoraito-sync excel-online push --tenant <id> --tables <template ids>` writes the same tables into a workbook in your OneDrive instead (setup in the [setup guide](SETUP-GUIDE.md#push-to-excel-for-the-web)). Each table is a sheet with the template's sheet name and columns, Key included, starting at row 4 under a title and a "Last pushed" line. They are plain ranges, not Excel tables, so look values up by column:
+
+```
+=XLOOKUP("35", 'Trial Balance'!G:G, 'Trial Balance'!D:D)
+```
+
+The helper columns `Section` and `Kind` stay visible there.
+
 ## Queries in each workbook
 
 | Query | Holds |

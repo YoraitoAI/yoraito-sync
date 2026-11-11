@@ -33,6 +33,16 @@ class Settings:
     # secret as not confidential; it is still sent on the token request.
     google_client_id: str = ""
     google_client_secret: str = ""
+    # Google Picker, to choose an existing sheet: an API key restricted to the Picker API and
+    # the Cloud project number (the "app id"), both from the project that holds google_client_id.
+    # The key is a browser key: Google's Picker runs in the browser and needs it there.
+    google_api_key: str = ""
+    google_app_id: str = ""
+    # Microsoft (Excel for the web, through Microsoft Graph): the app registration's client id
+    # (a public client: PKCE, no secret) and who may sign in: "common", "organizations",
+    # "consumers" or one tenant's id or domain.
+    ms_client_id: str = ""
+    ms_tenant: str = "common"
     # Sync: every N minutes for every connected company (0 turns the schedule off),
     # and a full sync right after a company is connected.
     sync_interval_minutes: int = 60
