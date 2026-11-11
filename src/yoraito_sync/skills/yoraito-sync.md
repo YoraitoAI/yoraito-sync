@@ -1,6 +1,6 @@
 ---
 name: yoraito-sync
-description: Read, sync, trace and export a company's accounting data (QuickBooks Online, Xero) kept locally by yoraito-sync. Use for month-end reviews, "why did this number change", "where does this figure come from", and handing someone a workbook.
+description: Read, sync, trace and export a company's accounting data (QuickBooks Online, Xero, Zoho Books) kept locally by yoraito-sync. Use for month-end reviews, "why did this number change", "where does this figure come from", and handing someone a workbook.
 ---
 
 # yoraito-sync
@@ -16,9 +16,9 @@ yoraito-sync keeps a versioned copy of each connected company's books on this co
 
 ## Find the company
 
-`sync_status` lists connected companies with their `tenant_id` (`qbo-<id>` for QuickBooks, `xero-<id>` for Xero), whether a sync is running, and the last sync's time and outcome. If the last sync is more than a day old or failed, say so and offer `sync_pull`. `sync_pull(tenant_id, wait_seconds=300)` waits for the result.
+`sync_status` lists connected companies with their `tenant_id` (`qbo-<id>` for QuickBooks, `xero-<id>` for Xero, `zoho-<id>` for Zoho Books), whether a sync is running, and the last sync's time and outcome. If the last sync is more than a day old or failed, say so and offer `sync_pull`. `sync_pull(tenant_id, wait_seconds=300)` waits for the result.
 
-No company yet: `sync_connect(provider)` returns a link. Give it to the user; they sign in and pick the company, and the first sync starts by itself.
+No company yet: `sync_connect(provider)` (`quickbooks`, `xero` or `zoho`) returns a link. Give it to the user; they sign in and pick the company, and the first sync starts by itself.
 
 ## Month-end review
 

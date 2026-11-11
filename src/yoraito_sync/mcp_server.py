@@ -93,19 +93,25 @@ def build_server(daemon: DaemonClient, audit: ToolAudit, exports_dir: Path, inst
 
     @server.tool(name="sync_connect", annotations=CHANGES)
     @audited(audit, "sync_connect")
-    def sync_connect(provider: Literal["quickbooks", "xero"],
+    def sync_connect(provider: Literal["quickbooks", "xero", "zoho"],
                      quickbooks_mode: Literal["hosted", "byo"] = "hosted",
                      environment: Literal["production", "sandbox"] = "production") -> dict[str, Any]:
-        """Start connecting a QuickBooks or Xero company. Returns a login link: show it to the user, who opens it,
-        signs in and picks the company. The first sync then starts by itself."""
+        """Start connecting a QuickBooks, Xero or Zoho Books company. Returns a login link: show it to the user, who
+        opens it, signs in and picks the company (Xero: ticks organisations; Zoho: every organisation of that login is
+        added). The first sync then starts by itself."""
         if provider == "quickbooks":
             reply = daemon.post("/api/v1/qbo/connect", {"mode": quickbooks_mode, "environment": environment})
         else:
+            names = {"xero": "Xero", "zoho": "Zoho Books"}
+            setup = {"xero": "set xero_client_id in yoraito-sync's settings.json",
+                     "zoho": "run `yoraito-sync zoho set-app` to save the Zoho app's client id and secret"}
             try:
-                reply = daemon.post("/api/v1/xero/connect")
+                reply = daemon.post(f"/api/v1/{provider}/connect")
             except DaemonError as exc:
                 if exc.status == 404:
-                    raise ToolError("This version of yoraito-sync cannot connect Xero yet.") from None
+                    raise ToolError(f"This version of yoraito-sync cannot connect {names[provider]} yet.") from None
+                if exc.status == 409:
+                    raise ToolError(f"{names[provider]} is not set up yet ({exc}): {setup[provider]}, then try again.") from None
                 raise
         return {"authorize_url": reply["authorize_url"],
                 "next_step": "Open this link in a browser on this computer, sign in and choose the company."}

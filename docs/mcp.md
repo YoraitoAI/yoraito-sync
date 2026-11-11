@@ -19,7 +19,7 @@ yoraito-sync includes an MCP server, so Claude Desktop, Claude Code, Cursor, Ope
 | Tool | What it does | Changes anything? |
 |---|---|---|
 | `sync_status` | Connected companies, last sync and outcome, schedule | no |
-| `sync_connect` | A QuickBooks or Xero login link for the user to open | starts a login |
+| `sync_connect` | A QuickBooks, Xero or Zoho Books login link for the user to open | starts a login |
 | `sync_pull` | Sync a company now (optionally wait for the result) | calls the accounting system |
 | `sync_reports` | Which reports and analyses are available | no |
 | `sync_report` | One report or analysis as a table | no |
