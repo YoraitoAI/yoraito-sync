@@ -41,3 +41,7 @@ packages = ["src/yoraito_sync"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.ruff.lint]
+# Pyflakes and syntax errors; CI runs `ruff check src tests`.
+select = ["F", "E9"]
