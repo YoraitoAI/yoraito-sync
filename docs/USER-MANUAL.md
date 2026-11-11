@@ -131,7 +131,7 @@ Other Yoraito tools share the `.yoraito` folder.
 1. Right-click the tray icon and choose **Quit**.
 2. In Windows Settings, open **Apps**, find **Yoraito Sync** and choose **Uninstall**. **Uninstall Yoraito Sync** in the Start menu does the same.
 
-The uninstaller removes the program and the start-at-sign-in entry. It keeps your data: the `%USERPROFILE%\.yoraito` folder and the Credential Manager entries. To remove them as well, delete the folder and the `yoraito` entries in Credential Manager. If you use other Yoraito tools, their data is in the same folder.
+The uninstaller removes the program and the start-at-sign-in entry. It keeps your data: the `%USERPROFILE%\.yoraito` folder and the Credential Manager entries. To remove them as well, delete the folder, then open Credential Manager (search for it in the Start menu), choose **Windows Credentials** and remove each entry named `yoraito` or ending in `@yoraito`. Other Yoraito tools use the same folder and entries, which is why the uninstaller leaves them.
 
 ### Using the command line
 
@@ -506,21 +506,25 @@ yoraito-sync excel template --tenant qbo-9341453045571234 --out Reports.xlsx
 yoraito-sync excel template --tenant zoho-123456 --template pnl-monthly --template ar-aging --out Monthly.xlsx
 ```
 
-The first command lists the template ids. Without `--template` the workbook gets every template.
+The first command lists the template ids. Without `--template` the workbook gets every template the company has data for, and the command prints the ones it skipped and why. A `--template` the company has no data for is refused before Excel starts.
 
 ### When a template has no data for a company
 
-A workbook build stops when any template in it has no data for the company, and the error ends with "yoraito-sync answered 404: no_report" or "yoraito-sync answered 404: no_data". **All templates** therefore only builds for a company that has data for all 22, such as a QuickBooks Online company with a budget for the current fiscal year. What each template needs:
+**All templates** builds the templates the company has data for. When Excel has finished, the question "Saved <file name>. ... Open it in Excel now?" lists the others under "Left out, because the company has no data for them:", each with the reason, for example "Statement of cash flows: Xero does not provide a statement of cash flows". The Excel box also says how many were skipped.
+
+Choosing one template the company has no data for stops before the **Save the workbook as** window opens, with a message such as "Could not build the workbook: Statement of cash flows has no data for xero-...: Xero does not provide a statement of cash flows." Choose another template, or **All templates**.
+
+What each template needs:
 
 | Templates | Need | Systems that have it |
 |---|---|---|
 | Statement of cash flows, Cash flow by quarter | the cash flow report | QuickBooks Online only |
 | Budget versus actual, Budget vs. actual by month | a budget for the current fiscal year | QuickBooks Online and Xero |
 | AR aging detail, AP aging detail | the aging detail reports | every system except Xero |
-| P&L by quarter, Revenue by customer, Expenses by vendor, Gross margin by month, Expenses by account, General ledger detail, Net income by month, Operating margin by month, DSO and DPO | the general ledger | every system; Xero only on its Advanced tier |
-| Trial balance, P&L by month, Balance sheet, AR aging, AP aging, Current and quick ratio, Working capital | the trial balance and reports | every system |
-
-For any other company, build the templates you need one at a time from the window, or several at once with `--template` on the command line.
+| Current and quick ratio, Working capital | a trial balance whose account types Yoraito Sync can sort into current and non-current | QuickBooks Online, Xero and Zoho Books |
+| DSO and DPO | that trial balance, and the general ledger | QuickBooks Online, Xero (Advanced tier) and Zoho Books |
+| P&L by quarter, Revenue by customer, Expenses by vendor, Gross margin by month, Expenses by account, General ledger detail, Net income by month, Operating margin by month | the general ledger | every system; Xero only on its Advanced tier |
+| Trial balance, P&L by month, Balance sheet, AR aging, AP aging | the trial balance and reports | every system |
 
 ### The 22 templates
 
@@ -558,7 +562,7 @@ For any other company, build the templates you need one at a time from the windo
 - One sheet per template. Cell A1 holds the title, A2 a one-line description ending "Data > Refresh All updates it from yoraito-sync.", and the table starts at row 4. Money is formatted with negatives in brackets; totals and headings are bold.
 - Reports keep the accounting system's layout: section headings, indented lines, totals at their section's level, and one column per month or aging bucket.
 - Hidden helper columns: `Source` on the trial balance, `Section` and `Kind` on every other sheet.
-- A last sheet, **About**, gives the company id, the address the data comes from (`http://127.0.0.1:8765`) and when the workbook was built.
+- A last sheet, **About**, gives the company id, the address the data comes from (`http://127.0.0.1:8765`) and when the workbook was built, and says to look values up by the Key column (the source system's id).
 - The queries: `YoraitoKey` holds the install key, `YoraitoTenant` the company id, and there is one query per sheet.
 - The tables computed from the ledger run through the last complete month. On 11 November they run through 31 October, so a few days of November are never compared with a whole month.
 
@@ -665,7 +669,7 @@ On the command line: `yoraito-sync sheets push --tenant ID`, with `--spreadsheet
 Yoraito Sync writes a tab called **Trial Balance**:
 
 - row 1: "Trial balance as of <date> (<currency>)";
-- row 2: "Source: QuickBooks Online - snapshot <snapshot id>". This version writes "QuickBooks Online" whatever the company's system; the snapshot id is correct;
+- row 2: "Source: <system> - snapshot <snapshot id>", where the system is QuickBooks Online, Xero, Zoho Books, TallyPrime, NetSuite, Sage Accounting, or Consolidation group for a group;
 - row 4: the headings Account code, Account, Type, Debit, Credit, Net and Source;
 - one row per account, with an **open** link in the Source column;
 - a Total row that adds up Debit, Credit and Net with SUM formulas.
@@ -763,7 +767,7 @@ Yoraito Sync includes an MCP server, so an AI assistant such as Claude Desktop, 
 | `sync_diff` | Trial balance changes between two syncs | no |
 | `sync_lineage` | Where a trial balance figure came from: its snapshot, source reference and ledger lines | no |
 | `sync_schedule` | Reads or changes how often companies sync | can change `sync_interval_minutes` in settings.json |
-| `sync_export` | An Excel workbook of the templates, or one report as a CSV file, in `%USERPROFILE%\.yoraito\sync\exports` | writes a new file |
+| `sync_export` | An Excel workbook of the templates the company has data for (it names the ones it skipped and why), or one report as a CSV file, in `%USERPROFILE%\.yoraito\sync\exports`. In the CSV, text that Excel would read as a formula (starting with =, +, - or @) gets a leading apostrophe. | writes a new file |
 | `sync_coa_map` | Consolidation: creates groups, suggests and confirms the mapping, enters rates and eliminations, consolidates | changes a group's setup |
 
 ### What it cannot do
@@ -793,7 +797,7 @@ Every tool call is written to `%USERPROFILE%\.yoraito\sync\mcp_tool_calls.jsonl`
 ## 11. Your data and security
 
 - **Your books stay on your computer.** The copy is in `%USERPROFILE%\.yoraito`, in files that only your Windows account and administrators can open. Yoraito Sync does not encrypt them itself; use your firm's disk encryption on laptops.
-- **Logins are in Windows Credential Manager.** Refresh tokens, the app secrets your administrator saved, and the install key are kept there. Short-lived access tokens are only kept in memory. `settings.json` and the logs hold no passwords or tokens; the one secret in settings.json, `google_client_secret`, belongs to a desktop app, which Google does not treat as confidential.
+- **Logins are in Windows Credential Manager.** Refresh tokens, the app secrets your administrator saved, and the install key are kept there. Short-lived access tokens are only kept in memory. `settings.json` and the logs hold no passwords or tokens. `settings.json` does hold two Google values: `google_client_secret`, which belongs to a desktop app and which Google does not treat as confidential, and `google_api_key`, a browser key restricted to the Google Picker API.
 - **The install key.** Each installation gets its own random key. Excel, the window, the command line and an AI assistant send it with every request, and Yoraito Sync refuses requests without it. Browser pages use a sign-in made from it. Other people who use the same computer under their own Windows accounts can reach Yoraito Sync but cannot read your key from your Credential Manager. `yoraito-sync key rotate` replaces the key.
 - **Only your computer can reach Yoraito Sync.** It listens on `127.0.0.1`, so other machines on the network cannot connect, and it refuses requests from websites you visit.
 - **Read-only.** Yoraito Sync never writes to your accounting systems.
@@ -848,7 +852,9 @@ Other messages in the window:
 | could not read the install key from the keychain (...) | Windows Credential Manager did not answer. Sign out of Windows and in again; if it persists, ask your administrator. |
 | There is no company yet. Connect QuickBooks, or load the demo company. | Choose or add a company first. |
 | That file already exists. Choose a new name; the builder never writes over a file. | Choose a new file name. |
-| Could not build the workbook: Excel could not build the workbook: ... yoraito-sync answered 404: no_report (or no_data) | One of the templates has no data for that company. See [When a template has no data for a company](#when-a-template-has-no-data-for-a-company). |
+| Could not build the workbook: <template> has no data for <company id>: <reason>. | The template does not apply to the company's system, or its data is not synced yet. See [When a template has no data for a company](#when-a-template-has-no-data-for-a-company). Choose another template, or **All templates**. |
+| Could not build the workbook: No template has data for <company id> yet: <reason>. | Sync the company first, or wait for its first sync to finish. |
+| Yoraito Sync cannot start: settings.json is not valid JSON at line N (<what is wrong>); fix or delete it. It is <path> | settings.json was edited by hand and has a typing error at that line, often a missing comma or quote. Fix it in Notepad, or delete the file to go back to the default settings, then start Yoraito Sync again. The command line stops with the same message. |
 | Could not build the workbook: Excel could not build the workbook: ... (other text) | Check that Excel for Windows is installed and activated, close any Excel window that is asking a question, and try again. |
 | QuickBooks company ... is not connected | Connect the company again with **Connect QuickBooks**. |
 
@@ -862,7 +868,7 @@ Other messages in the window:
 | **No organisation chosen** (Xero) | Connect again and tick at least one organisation. |
 | **No organisation found** (Zoho Books) | That login has no Zoho Books organisation. Sign in with another login. |
 | **No business found** (Sage) | That login reaches no active business. Sign in with another login. |
-| **Link expired**: "Run `yoraito-sync open` again." | A dashboard link works once and for 2 minutes. Choose **Open dashboard** in the tray menu again. |
+| **Link expired**: "This link works once and for two minutes. To get a new one, choose Open dashboard in the menu of the Yoraito Sync tray icon (from a source install: yoraito-sync open)." | Choose **Open dashboard** in the tray menu again. |
 
 ### "Could not start on port 8765" or "Not reachable"
 
