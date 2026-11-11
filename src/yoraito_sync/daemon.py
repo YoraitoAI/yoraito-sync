@@ -7,6 +7,7 @@ cookie; see :mod:`yoraito_core.localapi`.
 
 from __future__ import annotations
 
+import getpass
 import html
 import json
 import re
@@ -42,7 +43,9 @@ from yoraito_core.ratelimit import RateLimiter
 from yoraito_core.secretstore import SecretStore
 from yoraito_core.storage import SnapshotStore
 
-from . import APP, __version__, ai_api, analysis_tables, excel, graph, report_tables, sheets, templates
+from . import (APP, __version__, ai_api, analysis_tables, consolidation_api, excel, graph, report_tables, sheets,
+               templates)
+from .consolidation_api import is_group
 from .settings import Settings
 from .sync_loop import ConnectionRegistry, SyncLog, SyncRunner, SyncStateStore, TenantRecords
 
@@ -53,6 +56,14 @@ SESSION_CODE_SECONDS = 120
 # Where a session link may send the browser: a path on this daemon, never another site.
 _NEXT_PATH = re.compile(r"^/(?![/\\])[A-Za-z0-9/_.?=&%-]{0,500}$")
 _TENANT = re.compile(r"^[A-Za-z0-9_.-]{1,128}$")
+
+
+def os_user() -> str:
+    """Who changes a consolidation group's setup: the OS user running the daemon."""
+    try:
+        return getpass.getuser() or "local user"
+    except Exception:  # no user name in the environment or the password database
+        return "local user"
 
 
 @dataclass
@@ -73,6 +84,8 @@ class Services:
     excel_pushes: graph.PushRunner = field(default_factory=graph.PushRunner)
     # The Google Sheet chosen for each company with Google Picker.
     sheet_targets: TenantRecords | None = None
+    # Recorded as created_by / confirmed_by on consolidation groups, rules, rates and eliminations.
+    user_name: str = field(default_factory=os_user)
     # One limiter for every QuickBooks call the daemon makes, so a background
     # sync and an API request together stay under Intuit's per-company limits.
     limiter: RateLimiter = field(default_factory=RateLimiter)
@@ -281,11 +294,17 @@ def create_app(services: Services) -> LocalGuard:
 
     @api.get("/api/v1/tenants")
     def tenants():
-        out = []
+        """Companies with data, and apart from them the consolidation groups (``group-...``), so
+        nothing that lists companies shows a group as one."""
+        companies, groups = [], []
         for tenant in s.store.tenants():
             latest = s.store.latest(tenant, "trial_balance")
-            out.append({"tenant_id": tenant, "trial_balance": latest.to_dict() if latest else None})
-        return {"tenants": out}
+            entry = {"tenant_id": tenant, "trial_balance": latest.to_dict() if latest else None}
+            if is_group(tenant):
+                groups.append({**entry, "kind": "group", "name": consolidation_api.group_name(s.store, tenant)})
+            else:
+                companies.append({**entry, "kind": "company"})
+        return {"tenants": companies, "groups": groups}
 
     # -- data for spreadsheets ---------------------------------------------------
 
@@ -344,6 +363,8 @@ def create_app(services: Services) -> LocalGuard:
         if table_name not in analysis_tables.ANALYSES:
             raise HTTPException(404, "unknown_table")
         month = fiscal_start_month
+        if is_group(tenant_id):
+            raise HTTPException(404, "tables_are_for_companies")  # a group has no ledger of its own
         if month is None:
             try:
                 month = s.fiscal_start_month(tenant_id)
@@ -474,6 +495,8 @@ def create_app(services: Services) -> LocalGuard:
     def _start_sync(tenant_id: str, mode: str):
         if mode not in ("auto", "full"):
             raise HTTPException(400, "bad_mode")
+        if is_group(tenant_id):
+            raise HTTPException(400, "groups_are_not_synced")  # consolidate the group instead
         if s.registry.get(tenant_id) is None:
             raise HTTPException(404, "not_connected")
         if not s.runner.run_now(tenant_id, mode):
@@ -792,7 +815,7 @@ def create_app(services: Services) -> LocalGuard:
     @api.post("/api/v1/tenants/{tenant_id}/excel-online/push")
     def excel_online_push(tenant_id: str, body: ExcelOnlinePushBody):
         try:
-            template_ids = graph.pick_templates(body.tables)
+            template_ids = graph.pick_templates(body.tables, tenant_id)
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from None
         try:
@@ -855,10 +878,15 @@ def create_app(services: Services) -> LocalGuard:
 
     @api.get("/")
     def home():
+        tenants = s.store.tenants()
         items = "".join(
-            f"<li>{html.escape(t)}</li>" for t in s.store.tenants()
+            f"<li>{html.escape(t)}</li>" for t in tenants if not is_group(t)
         ) or "<li>No data yet.</li>"
-        return _page("yoraito-sync", f"<p>Companies with data:</p><ul>{items}</ul>")
+        groups = "".join(f"<li>{html.escape(t)}</li>" for t in tenants if is_group(t))
+        body = f"<p>Companies with data:</p><ul>{items}</ul>"
+        if groups:
+            body += f"<p>Consolidation groups:</p><ul>{groups}</ul>"
+        return _page("yoraito-sync", body)
 
     @api.get("/drill/tb/{tenant_id}/{snapshot_id}/{account_id}")
     def drill(tenant_id: str, snapshot_id: str, account_id: str):
@@ -889,6 +917,7 @@ def create_app(services: Services) -> LocalGuard:
         return JSONResponse({"error": "quickbooks_auth", "detail": str(exc)}, status_code=401)
 
     ai_api.register(api, s)
+    consolidation_api.register(api, s)
 
     return LocalGuard(api, port=port, install_key=s.install_key,
                       open_paths=("/api/health", SESSION_PATH), open_prefixes=("/oauth/",))

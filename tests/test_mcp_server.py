@@ -43,11 +43,12 @@ def test_tools_and_annotations(server):
 
     tools = {t.name: t for t in asyncio.run(main())}
     assert set(tools) == {"sync_status", "sync_connect", "sync_pull", "sync_reports", "sync_report", "sync_query",
-                          "sync_diff", "sync_lineage", "sync_schedule", "sync_export"}
+                          "sync_diff", "sync_lineage", "sync_schedule", "sync_export", "sync_coa_map"}
     for name in ("sync_status", "sync_reports", "sync_report", "sync_query", "sync_diff", "sync_lineage"):
         assert tools[name].annotations.read_only_hint is True, name
     assert tools["sync_pull"].annotations.open_world_hint is True
     assert tools["sync_export"].annotations.read_only_hint is False
+    assert tools["sync_coa_map"].annotations.read_only_hint is False  # some of its actions change a group
 
 
 def test_reading_tools(server):
@@ -212,7 +213,8 @@ def test_mcp_pack_registers_the_same_tools_prompt_and_skill(monkeypatch, tmp_pat
 
     tools, prompts = asyncio.run(main())
     assert {t.name for t in tools} == {"sync_status", "sync_connect", "sync_pull", "sync_reports", "sync_report",
-                                       "sync_query", "sync_diff", "sync_lineage", "sync_schedule", "sync_export"}
+                                       "sync_query", "sync_diff", "sync_lineage", "sync_schedule", "sync_export",
+                                       "sync_coa_map"}
     assert [p.name for p in prompts] == ["review_month"]
     (skill,) = shared.skills
     assert skill.name == "yoraito-sync.md" and "name: yoraito-sync" in skill.read_text(encoding="utf-8")

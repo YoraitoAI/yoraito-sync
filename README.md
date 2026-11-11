@@ -14,12 +14,13 @@ The product requirements are in [docs/PRD.md](docs/PRD.md). This page describes 
 | Google Sheets | Push the trial balance to a sheet the app creates. Each line has an "open" link to where the figure came from: the snapshot, when it was pulled and its source reference. |
 | History | Every sync is a snapshot. Trial balance differences between any two syncs; lineage from a figure to its ledger lines. |
 | Schedule | Every company syncs every 60 minutes by default; Xero every 4 hours and Zoho every 6, because of their daily call limits. |
-| AI clients | An MCP server with 10 tools for Claude, Cursor and others ([MCP](docs/mcp.md)). The AI reads and explains; every number comes from yoraito-sync. |
+| Consolidation | Groups of companies from any of these systems: each company's accounts mapped to one standard chart (suggested, then confirmed by a person), exchange rates, eliminations, and a consolidated trial balance, P&L by month and balance sheet with drill-down to every member account ([consolidation](docs/consolidation.md)) |
+| AI clients | An MCP server with 11 tools for Claude, Cursor and others ([MCP](docs/mcp.md)). The AI reads and explains; every number comes from yoraito-sync. |
 | Windows app | A window, a tray icon and an installer script ([setup guide](docs/SETUP-GUIDE.md), [packaging](docs/PACKAGING-GUIDE.md)) |
 
 Not built yet, from the PRD:
 - NetSuite;
-- multi-company consolidation and chart-of-accounts mapping (`sync.coa_map`);
+- a screen for editing the chart-of-accounts mapping (today it is the API, the command line or an AI client);
 - Excel on the web;
 - sidebars inside Excel and Google Sheets.
 
@@ -74,6 +75,8 @@ yoraito-sync excel template --tenant ID --out Book.xlsx [--template ID ...]
 yoraito-sync excel m --tenant ID        Power Query code to paste into Excel
 yoraito-sync google connect
 yoraito-sync sheets push --tenant ID [--spreadsheet-id ID]
+yoraito-sync groups list | create --name N --members ID,ID --currency USD
+yoraito-sync groups suggest | validate | consolidate --group G [--start ... --end ...]
 yoraito-sync key show | rotate          the per-install key Excel uses
 yoraito-sync open                       the daemon's pages in the browser
 yoraito-sync mcp | mcp config | mcp log
@@ -84,6 +87,7 @@ yoraito-sync mcp | mcp config | mcp log
 ## Documentation
 
 - [Connecting accounting systems](docs/connect.md)
+- [Consolidation](docs/consolidation.md)
 - [How it works: data, security, schedule](docs/how-it-works.md)
 - [Excel templates](docs/templates.md)
 - [MCP server for AI clients](docs/mcp.md)

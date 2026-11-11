@@ -8,7 +8,9 @@
 ``GET /api/v1/tenants/{tenant}/lineage/trial-balance/{account_id}``
     Where a trial balance figure came from: the stored snapshot and its source
     reference, the account's ledger lines by month, the largest lines, and how
-    the stored ledger compares with the balance.
+    the stored ledger compares with the balance. For a consolidation group
+    (``account_id`` a standard code): every member account, elimination and
+    translation adjustment behind the consolidated line.
 ``GET`` / ``PUT /api/v1/sync/schedule``
     Read or change how often every company is synced.
 """
@@ -25,6 +27,8 @@ from pydantic import BaseModel, Field
 
 from yoraito_core.ledger import DATASETS
 from yoraito_core.mcp import jsonable
+
+from .consolidation_api import is_group, stored_contributions
 
 # Income-statement classifications: their trial balance figure is the fiscal
 # year to date; balance-sheet accounts carry everything since the books began.
@@ -106,6 +110,15 @@ def register(api: FastAPI, s) -> None:
                               "pulled_at": info.created_at, "source_ref": row["source_ref"]},
             "ledger": None,
         }
+        if is_group(tenant_id):
+            detail, by_code = stored_contributions(s.store, tenant_id, info)
+            result["consolidation"] = {"detail_snapshot_id": detail.snapshot_id if detail else None,
+                                       "contributions": by_code.get(account_id, [])}
+            result["note"] = ("A consolidated line: each contribution is a member company's account translated into "
+                              "the group's currency, an elimination entry, or a member's currency translation "
+                              "adjustment, and together they make up the balance. Use sync_lineage on a member's "
+                              "account for its ledger lines.")
+            return jsonable(result)
         if not s.store.current(tenant_id, "general_ledger"):
             result["note"] = "No general ledger is stored for this company yet, so the balance cannot be traced to lines."
             return jsonable(result)

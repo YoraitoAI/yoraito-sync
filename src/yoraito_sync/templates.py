@@ -15,11 +15,20 @@ Third: gross margin by month, expense by account, current and quick ratio
 report rolled up). Fourth: net income and operating margin by month, working
 capital and DSO/DPO (balances from the trial balance), and budget versus
 actual by month.
+
+A consolidation group (``group-<name>``) uses the same templates: its
+consolidated P&L by month and balance sheet are stored as the reports
+``ProfitAndLoss`` and ``BalanceSheet`` and its trial balance as a trial
+balance, so the P&L, balance sheet and trial balance templates read them with
+the same Power Query once ``YoraitoTenant`` names the group. The templates built
+from a company's own ledger have nothing to read for a group and are refused.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+
+from yoraito_core.consolidation.group import GROUP_PREFIX
 
 from . import excel
 
@@ -109,6 +118,23 @@ TEMPLATES: dict[str, Template] = {
 
 FIRST_BATCH = ["trial-balance", "pnl-monthly", "balance-sheet", "ar-aging", "ap-aging"]
 ALL_TEMPLATES = list(TEMPLATES)
+# What a consolidation group has: its consolidated trial balance, P&L by month and balance sheet.
+GROUP_TEMPLATES = ["trial-balance", "pnl-monthly", "balance-sheet"]
+
+
+def default_templates(tenant_id: str) -> list[str]:
+    """Every template the company or group has data for."""
+    return list(GROUP_TEMPLATES if tenant_id.startswith(GROUP_PREFIX) else ALL_TEMPLATES)
+
+
+def check_for_tenant(template_ids: list[str], tenant_id: str) -> list[str]:
+    """``template_ids`` as they are, or ValueError naming the ones a group cannot fill."""
+    if tenant_id.startswith(GROUP_PREFIX):
+        other = [t for t in template_ids if t not in GROUP_TEMPLATES]
+        if other:
+            raise ValueError(f"{tenant_id} is a consolidation group; it has the {', '.join(GROUP_TEMPLATES)} "
+                             f"templates, not {', '.join(other)}")
+    return template_ids
 
 
 def workbook_spec(template_ids: list[str], tenant_id: str, port: int = 8765) -> dict:
@@ -118,6 +144,7 @@ def workbook_spec(template_ids: list[str], tenant_id: str, port: int = 8765) -> 
         raise ValueError(f"unknown template(s): {', '.join(unknown)}; choose from {', '.join(TEMPLATES)}")
     if not template_ids:
         raise ValueError("choose at least one template")
+    check_for_tenant(template_ids, tenant_id)
     queries = [{"name": "YoraitoTenant", "formula": excel.tenant_parameter_m(tenant_id)}]
     sheets = []
     for template_id in dict.fromkeys(template_ids):

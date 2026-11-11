@@ -28,8 +28,11 @@ yoraito-sync includes an MCP server, so Claude Desktop, Claude Code, Cursor, Ope
 | `sync_lineage` | Where a trial balance figure came from | no |
 | `sync_schedule` | Read or change how often companies sync | can change the schedule |
 | `sync_export` | An Excel workbook of the templates, or one report as CSV | writes a new file |
+| `sync_coa_map` | Consolidation groups: create one, suggest and confirm the chart-of-accounts mapping, enter exchange rates and eliminations, consolidate. `action` picks the step; `list_groups`, `show_group`, `show_mapping` and `validate` only read | the other actions change a group's setup |
 
-The PRD names these `sync.connect`, `sync.pull` and so on; some clients reject dots in tool names, so they use underscores. `sync.coa_map` follows the chart-of-accounts mapping.
+The PRD names these `sync.connect`, `sync.pull`, `sync.coa_map` and so on; some clients reject dots in tool names, so they use underscores.
+
+`sync_coa_map` is one tool with an `action`, so the client's tool list stays short. Its description tells the model to say what a changing action will do and wait for the user's yes, and to take exchange rates from the user rather than make them up. Every changing action returns `did`, a sentence saying what changed. A group's id (`group-<name>`) works as the `tenant_id` of `sync_report`, `sync_query` and `sync_lineage`, so the consolidated reports read like a company's. The steps are in [Consolidation](consolidation.md).
 
 The server also offers the `yoraito-sync` skill (`yoraito://skills/yoraito-sync`), which teaches the workflow, and a `review_month` prompt.
 
@@ -37,5 +40,5 @@ The server also offers the `yoraito-sync` skill (`yoraito://skills/yoraito-sync`
 
 - `sync_query` accepts exactly one SELECT. The tables it names are copied into an in-memory database, then file access and extensions are switched off and locked, so a query cannot read or write files or reach another company's data. Results are capped and a query is stopped after 30 seconds.
 - Exports go to yoraito-sync's `exports` folder and never overwrite a file.
-- Nothing writes to QuickBooks or Xero.
+- Nothing writes to QuickBooks, Xero or Zoho Books. `sync_coa_map` writes only to a consolidation group's own data on this computer.
 - Every tool call is appended to `~/.yoraito/sync/mcp_tool_calls.jsonl` with its arguments (secrets redacted) and outcome. Each line carries the hash of the one before, so `yoraito-sync mcp log` can tell whether entries were edited or removed.

@@ -7,8 +7,9 @@ model chooses tools and explains. Every call is written to a hash-chained
 audit log (``~/.yoraito/sync/mcp_tool_calls.jsonl``).
 
 Tool names follow the PRD's ``sync.*`` list with underscores (``sync_pull``),
-because some clients reject dots in tool names. ``sync.coa_map`` waits for the
-chart-of-accounts mapping; it is not built yet.
+because some clients reject dots in tool names. ``sync_coa_map`` (the PRD's
+``sync.coa_map``) maps several companies' charts of accounts to one standard
+chart and consolidates them; it lives in :mod:`yoraito_sync.mcp_coa`.
 
 The same tools are also a yoraito-mcp pack: ``register`` (entry point
 ``yoraito.mcp_packs: sync``) adds them, the ``review_month`` prompt and the skill
@@ -33,7 +34,7 @@ from mcp.types import ToolAnnotations
 
 from yoraito_core.mcp import DaemonClient, DaemonError, ToolAudit, audited, create_server, server_instructions
 
-from . import __version__, excel
+from . import __version__, excel, mcp_coa
 from . import templates as template_catalog
 from .analysis_tables import ANALYSES
 
@@ -57,7 +58,10 @@ Typical workflow:
 3. sync_reports, then sync_report for statements and analyses, or sync_query for anything else (SQL over \
 general_ledger, trial_balance, master_data, budget, report_cells).
 4. sync_diff to see what changed between syncs; sync_lineage to trace a trial balance figure to ledger lines.
-5. sync_export to hand the user an Excel workbook or a CSV file."""
+5. sync_export to hand the user an Excel workbook or a CSV file.
+6. sync_coa_map for several companies as one group: create the group, suggest a mapping, have the user review and \
+confirm it, enter exchange rates and eliminations, consolidate; then read the group's reports with sync_report like \
+a company's (its tenant_id is the group id)."""
 
 
 def skill_text() -> str:
@@ -75,7 +79,7 @@ def _rows(table: dict, max_rows: int) -> dict:
 
 def add_tools(server, daemon: DaemonClient, audit: ToolAudit, exports_dir: Path, install_key: str,
               port: int = 8765) -> None:
-    """The ten sync_* tools and the review_month prompt, on yoraito-sync's own server (``build_server``) or on
+    """The eleven sync_* tools and the review_month prompt, on yoraito-sync's own server (``build_server``) or on
     yoraito-mcp's shared one (``register``)."""
 
     def report_table(tenant_id: str, name: str, as_of: str | None = None) -> dict:
@@ -148,8 +152,10 @@ def add_tools(server, daemon: DaemonClient, audit: ToolAudit, exports_dir: Path,
             if run["report"] and (run["report"] not in latest or run["created_at"] > latest[run["report"]]["pulled_at"]):
                 latest[run["report"]] = {"report": run["report"], "pulled_at": run["created_at"],
                                          "params": run.get("params", {})}
+        # A consolidation group has its consolidated reports and trial balance, not the ledger analyses.
+        group = tenant_id.startswith("group-")
         return {"tenant_id": tenant_id, "reports": sorted(latest.values(), key=lambda r: r["report"]),
-                "always": ["TrialBalance"], "analyses": list(ANALYSES)}
+                "always": ["TrialBalance"], "analyses": [] if group else list(ANALYSES)}
 
     @server.tool(name="sync_report", annotations=READ)
     @audited(audit, "sync_report")
@@ -215,7 +221,8 @@ def add_tools(server, daemon: DaemonClient, audit: ToolAudit, exports_dir: Path,
         if path.exists():
             raise ValueError(f"{path.name} already exists in the exports folder; choose another file_name")
         if format == "xlsx":
-            spec = template_catalog.workbook_spec(templates or template_catalog.ALL_TEMPLATES, tenant_id, port)
+            spec = template_catalog.workbook_spec(templates or template_catalog.default_templates(tenant_id),
+                                                  tenant_id, port)
             try:
                 built = excel.build_workbook(spec, path, install_key)
             except excel.BuildError as exc:
@@ -232,6 +239,26 @@ def add_tools(server, daemon: DaemonClient, audit: ToolAudit, exports_dir: Path,
             for row in table.get("rows") or []:
                 writer.writerow(row)
         return {"path": str(path), "rows": len(table.get("rows") or [])}
+
+    @server.tool(name="sync_coa_map", description=mcp_coa.DESCRIPTION, annotations=CHANGES)
+    @audited(audit, "sync_coa_map")
+    def sync_coa_map(action: mcp_coa.Action, group_id: str | None = None, name: str | None = None,
+                     members: list[str] | None = None, reporting_currency: str | None = None,
+                     fiscal_year_start_month: int | None = None, member_tenant_id: str | None = None,
+                     account_id: str | None = None, standard_code: str | None = None,
+                     override_cross_class: bool = False, reason: str | None = None, rules: list[str] | None = None,
+                     min_confidence: float | None = None, rates: list[dict[str, Any]] | None = None,
+                     entry_date: str | None = None, description: str | None = None,
+                     lines: list[dict[str, Any]] | None = None, start: str | None = None, end: str | None = None,
+                     as_of: str | None = None, basis: Literal["Accrual", "Cash"] = "Accrual",
+                     include_suggested: bool = False, max_rows: int = 200) -> dict[str, Any]:
+        return mcp_coa.run(daemon, action, {
+            "group_id": group_id, "name": name, "members": members, "reporting_currency": reporting_currency,
+            "fiscal_year_start_month": fiscal_year_start_month, "member_tenant_id": member_tenant_id,
+            "account_id": account_id, "standard_code": standard_code, "override_cross_class": override_cross_class,
+            "reason": reason, "rules": rules, "min_confidence": min_confidence, "rates": rates,
+            "entry_date": entry_date, "description": description, "lines": lines, "start": start, "end": end,
+            "as_of": as_of, "basis": basis, "include_suggested": include_suggested, "max_rows": max_rows})
 
     @server.prompt(name="review_month", description="Review one company's month: freshness, statements, "
                                                     "what changed, and where the big numbers come from.")
