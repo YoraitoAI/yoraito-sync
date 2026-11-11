@@ -402,3 +402,9 @@ def test_the_relay_page_uses_the_port_in_the_state_and_nothing_else():
     for state in ("v1.abc.80", "v1.abc.8765@evil.example", "v2.abc.8765", "v1..8765", "v1.abc.0x2000", ""):
         outcome = run_relay(f"?code=c&state={state}")
         assert outcome["sent"] is None and "did not come from yoraito-sync" in outcome["shown"], state
+
+
+def test_the_hosted_relay_is_the_default_redirect():
+    from yoraito_sync.settings import Settings
+
+    assert Settings().netsuite_redirect_uri == "https://yoraitoai.github.io/netsuite-relay/"
