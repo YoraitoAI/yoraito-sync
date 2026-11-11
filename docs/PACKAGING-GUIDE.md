@@ -11,7 +11,7 @@ The Windows build is one program, `yoraito-sync.exe`: the window, the tray icon 
 | `packaging/yoraito-sync.iss` | The Inno Setup script. It installs for the current user, so no admin rights are needed. |
 | `packaging/README.txt` | Installed next to the `.exe`: what the app does, how to start it, where the data lives. |
 | `scripts/build-windows.sh` | Runs the whole build. |
-| `.github/workflows/windows-build.yml` | Builds both on GitHub's Windows runners on every push to main (a workflow artifact) and publishes them as a release for a tag `v*`. |
+| `.github/workflows/windows-build.yml` | Builds both on GitHub's Windows runners on every push to main (the installer as a 7-day workflow artifact) and publishes both as a release for a tag `v*`. |
 
 The hosted QuickBooks exchange is not part of this repository. It lives in yoraito-core, next to the exchange code, and is built and deployed from there.
 
@@ -51,7 +51,7 @@ If you add a file that is loaded with `importlib.resources`, add it to `datas` t
 
 ## Releases
 
-- **Every push to main** runs the Windows build workflow and keeps `yoraito-sync.exe` and `yoraito-sync-setup.exe` as a workflow artifact (Actions → Windows build → the run → Artifacts).
+- **Every push to main** runs the Windows build workflow and keeps `yoraito-sync-setup.exe` as a workflow artifact for 7 days (Actions → Windows build → the run → Artifacts). Only the installer is kept, because the account's Actions storage quota is shared with the other repositories; the exe is inside it.
 - **A tag** such as `v0.1.0` also creates a GitHub release with both files.
 - **What the workflow needs:** the repository secret `YORAITO_CORE_TOKEN`, as the Tests workflow does. It also checks that the installer installs and uninstalls silently.
 - **Code signing:** the files aren't signed yet, so Windows SmartScreen warns on first run. Signing needs a code-signing certificate, and then a `SignTool` line in the `.iss` file.
