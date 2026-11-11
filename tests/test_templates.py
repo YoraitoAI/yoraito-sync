@@ -1,3 +1,4 @@
+import subprocess
 import sys
 from datetime import date
 from decimal import Decimal
@@ -139,6 +140,22 @@ def test_build_workbook_guards(tmp_path, monkeypatch):
         excel.build_workbook(spec, existing, "k" * 43)
     with pytest.raises(excel.BuildError, match="key"):
         excel.build_workbook(spec, tmp_path / "c.xlsx", "short")
+
+
+def test_build_workbook_timeout_is_a_build_error(tmp_path, monkeypatch):
+    spec = templates.workbook_spec(["trial-balance"], "demo")
+    monkeypatch.setattr(sys, "platform", "win32")
+
+    def slow(cmd, **kwargs):
+        raise subprocess.TimeoutExpired(cmd, kwargs["timeout"])
+
+    monkeypatch.setattr(excel.subprocess, "run", slow)
+    with pytest.raises(excel.BuildError) as err:
+        excel.build_workbook(spec, tmp_path / "Book.xlsx", "k" * 43, timeout=600)
+    message = str(err.value)
+    assert "within 10 minutes" in message and "Task Manager" in message and "Book.xlsx" in message
+    assert "powershell" not in message.lower()  # not Python's text with the builder's command line
+    assert err.value.__cause__ is None
 
 
 def test_builder_script_ships_with_the_package():

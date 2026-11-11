@@ -43,14 +43,14 @@ This plan covers testing for the first release of yoraito-sync: what is tested a
 
 The counts come from `pytest --collect-only`, one file at a time, on 11 November 2026; a parametrized test counts once per parameter set.
 
-yoraito-sync: 236 tests in 19 files.
+yoraito-sync: 237 tests in 19 files.
 
 | Area | Files (tests) | Tests |
 |---|---|---|
 | Daemon, local guard, QuickBooks and Google logins, drill page, formula text in Sheets | test_daemon.py (10) | 10 |
 | Sync loop, schedule, shared rate limiter, first sync on connect | test_sync_loop.py (14) | 14 |
 | Connect and sync per system | test_xero_sync.py (6), test_zoho_sync.py (6), test_tally_sync.py (25), test_netsuite_sync.py (12), test_sage_sync.py (9) | 58 |
-| Reports, ledger analyses, template specs, Power Query code, which templates a company has data for | test_analysis_tables.py (26), test_templates.py (11), test_excel.py (5), test_template_availability.py (14) | 56 |
+| Reports, ledger analyses, template specs, Power Query code, which templates a company has data for | test_analysis_tables.py (26), test_templates.py (12), test_excel.py (5), test_template_availability.py (14) | 57 |
 | Excel for the web | test_graph.py (20), test_excel_online.py (10) | 30 |
 | Google Picker and the chosen sheet | test_sheets_picker.py (8) | 8 |
 | Consolidation routes, the `groups` command, `sync_coa_map` | test_consolidation_api.py (11) | 11 |
@@ -768,4 +768,4 @@ Differences between the code and the docs, to log as issues once a tester confir
 - `sync_status`, and the MCP tool of the same name, list connected companies only, so an AI client with only the demo loaded finds no company, although the skill tells it to start there.
 - Fixed in this PR: the workbook's About sheet called the Key column "the QuickBooks id", and the P&L by Month description said "in QuickBooks' layout", for every system. packaging/README.txt and the first paragraph of the setup guide still describe QuickBooks only.
 - The demo ledger ends in October 2026. From 1 February 2027 its fiscal-year-to-date tables have no rows, so DEMO-07 fails for that reason alone, and DEMO-04 too if the builder stops on an empty table (decision 2).
-- When a workbook build runs past 600 seconds, `excel.build_workbook` lets `subprocess.TimeoutExpired` through instead of raising its own BuildError, so the window shows Python's "timed out after 600 seconds" text with the builder's command line.
+- Fixed in this PR: a workbook build that ran past 600 seconds showed Python's "timed out after 600 seconds" text with the builder's command line. It now says Excel did not finish within 10 minutes, and that the hidden Excel may still be running and should be ended in Task Manager.
