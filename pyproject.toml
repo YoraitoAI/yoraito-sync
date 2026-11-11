@@ -18,6 +18,10 @@ gui = ["pystray>=0.19", "Pillow>=10.0"]
 yoraito-sync = "yoraito_sync.cli:main"
 yoraito-sync-gui = "yoraito_sync.gui.app:main"
 
+# yoraito-mcp finds this pack and serves the sync_* tools next to other Yoraito tools' packs.
+[project.entry-points."yoraito.mcp_packs"]
+sync = "yoraito_sync.mcp_server:register"
+
 [dependency-groups]
 dev = ["pytest>=8"]
 
