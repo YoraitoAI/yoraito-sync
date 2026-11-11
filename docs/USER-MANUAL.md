@@ -46,24 +46,24 @@ The copied books, the settings and the sync history stay in the `.yoraito` folde
 
 ### What the window does, and what needs the command line
 
-The window covers the everyday work for QuickBooks Online companies. The rest needs the `yoraito-sync` command, which your administrator has to set up first ([Using the command line](#using-the-command-line)).
+The window covers everything an accountant needs, and its **Settings** dialog everything an administrator sets up. The `yoraito-sync` command does the same from a copy installed from the source code ([Using the command line](#using-the-command-line)). One task still needs the command line or an AI assistant: setting up and running a consolidation. The window lists consolidation groups and builds their workbooks.
 
 | Task | In the window | On the command line |
 |---|---|---|
 | Load the demo company | **Load demo company** | `yoraito-sync demo load` |
-| Connect QuickBooks Online | **Connect QuickBooks** | `yoraito-sync qbo connect` |
-| Connect Xero, Zoho Books, TallyPrime, NetSuite or Sage Accounting | no | section 5 |
+| Connect QuickBooks Online, Xero, Zoho Books, TallyPrime, NetSuite or Sage Accounting | **Connect...**, then the system | `yoraito-sync qbo connect`, `xero connect`, `zoho connect`, `tally connect`, `netsuite connect`, `sage connect` |
+| Enter app keys and settings (administrator) | **Settings** | `yoraito-sync qbo set-app` (and `zoho`, `netsuite`, `sage`), or settings.json |
 | Sync one company now | **Sync now** | `yoraito-sync sync now --tenant ID` |
 | Sync every company now | **Sync all companies** in the tray menu | no |
-| Run a full sync | no | `yoraito-sync sync now --tenant ID --full` |
-| See past syncs and their notes | the last result only | `yoraito-sync sync log --tenant ID` |
-| Build an Excel workbook | **Generate workbook**: all templates, or one | `yoraito-sync excel template`: any set of templates |
+| Run a full sync | **Full sync** | `yoraito-sync sync now --tenant ID --full` |
+| See past syncs and their notes | **Sync log...**: the last 10 | `yoraito-sync sync log --tenant ID` |
+| Build an Excel workbook | **Generate workbook**: all templates the company has data for, or one | `yoraito-sync excel template`: any set of templates |
 | Connect Google and push the trial balance | **Connect Google**, **Push to Google Sheets** | `yoraito-sync google connect`, `yoraito-sync sheets push` |
-| Choose an existing Google Sheet | no | `yoraito-sync sheets pick` |
-| Push to Excel for the web | no | `yoraito-sync microsoft connect`, `yoraito-sync excel-online push` |
-| Consolidate several companies | no | `yoraito-sync groups ...`, or an AI assistant |
-| Show or replace the install key | no | `yoraito-sync key show`, `yoraito-sync key rotate` |
-| Set up an AI assistant | no | `yoraito-sync mcp config` |
+| Choose an existing Google Sheet | **Choose spreadsheet...** | `yoraito-sync sheets pick` |
+| Push to Excel for the web | **Connect Microsoft**, **Push to Excel for the web** | `yoraito-sync microsoft connect`, `yoraito-sync excel-online push` |
+| Consolidate several companies | no; groups are listed, and their workbooks built | `yoraito-sync groups ...`, or an AI assistant |
+| Show or replace the install key | **Install key...**: **Copy**, **Replace key...** | `yoraito-sync key show`, `yoraito-sync key rotate` |
+| Set up an AI assistant | **Set up AI assistant...** | `yoraito-sync mcp config` |
 
 `ID` is the company id shown in the window's Company list, for example `qbo-9341453045571234`.
 
@@ -99,7 +99,7 @@ The Yoraito Sync window opens. The top-right corner says **Starting...**, then *
 
 On a new installation the Company list is empty and the Connections box says **No company connected yet**. Section 4 shows how to try the app with the demo company, and section 5 how to connect your books.
 
-After that, start Yoraito Sync from the Start menu or the desktop shortcut. If it is already running, click its tray icon instead: starting it a second time opens a second window and a second tray icon that share the one running service.
+After that, start Yoraito Sync from the Start menu or the desktop shortcut. If it is already running, starting it again brings its window to the front instead of opening a second one.
 
 ### What runs in the background
 
@@ -135,7 +135,7 @@ The uninstaller removes the program and the start-at-sign-in entry. It keeps you
 
 ### Using the command line
 
-The installer does not add a `yoraito-sync` command. Starting `yoraito-sync.exe` with words after it opens the window and ignores the words. The commands in this manual need a copy of yoraito-sync installed from its source code, next to the app:
+The installer does not add a `yoraito-sync` command, and the window covers what an accountant needs. Starting `yoraito-sync.exe` with words after it opens the window and ignores the words, except `yoraito-sync.exe mcp`, which an AI client runs (section 10). The commands in this manual are for a copy of yoraito-sync installed from its source code, next to the app:
 
 - Python 3.11 or later, and uv;
 - read access to the private GitHub repository `YoraitoAI/yoraito-core`;
@@ -156,21 +156,30 @@ The commands work with the Yoraito Sync that is already running: they read the s
 | Box | Control | What it does |
 |---|---|---|
 | Header | status, top right | **Starting...**, then **Running** in green. **Not reachable** in red when the window cannot reach the background service, and **Could not start on port 8765** in red when another program holds the port (section 12). |
-| Company | list | Every company with data on this computer, and every connected company whose first sync has not finished yet. A connected company shows as its name and id, for example `Acme Ltd (qbo-9341453045571234)`; the demo company shows as `demo`. The Sync, Excel and Google Sheets boxes act on the company chosen here. Consolidation groups are not listed. |
+| Company | list | Every company with data on this computer, and every connected company whose first sync has not finished yet. A connected company shows as its name and id, for example `Acme Ltd (qbo-9341453045571234)`; the demo company shows as `demo`. Consolidation groups follow, as `Consolidation group: <name> (group-<name>)`. The boxes below act on the company or group chosen here. |
 | | **Load demo company** | Adds the sample company `demo` (section 4). |
 | Connections | status | How many companies are connected, for example **2 companies connected**, or **No company connected yet**. |
-| | **Connect QuickBooks** | Opens the QuickBooks Online login in your browser (section 5). |
+| | **Connect...** | Opens a box to choose QuickBooks Online, Xero, Zoho Books, TallyPrime, NetSuite or Sage Accounting, then opens that system's sign-in in your browser; TallyPrime connects without one (section 5). |
 | | **Connect Google** | Opens the Google login in your browser, so Yoraito Sync can write to Google Sheets (section 8). |
-| Sync | status | For the chosen company: **Last sync 11 Nov 2026 09:15: done.**, or **failed.** followed by the error; **Syncing...**; **Not synced yet.**; **Not connected, so it does not sync.** for a company with no accounting system behind it, such as the demo. With no company at all it says **Connect QuickBooks, or load the demo company.** |
-| | **Sync now** | Starts a sync of the chosen company (section 6). |
+| Sync | status | For the chosen company: **Last sync 11 Nov 2026 09:15: done.**, or **failed.** followed by the error; **Syncing...**; **Not synced yet.**; **Not connected, so it does not sync.** for a company with no accounting system behind it, such as the demo. With no company at all it says **Click Connect... to connect a company, or load the demo company.**, and for a consolidation group **A consolidation group is not synced: its figures come from consolidating its companies.** |
+| | **Sync now** | Starts a sync of the chosen company (section 6). The Sync buttons are greyed out for a consolidation group. |
+| | **Full sync** | Starts a full sync of the chosen company, which pulls everything again (section 6). |
+| | **Sync log...** | Shows the chosen company's last 10 syncs, newest first, with their notes and errors (section 6). |
 | Excel (Power Query template workbook) | template list | **All templates**, or one of the 22 templates (section 7). |
-| | **Generate workbook** | Asks where to save, then has Excel build the workbook. A line under the list shows progress and where the file was saved. |
+| | **Generate workbook** | Asks where to save, then has Excel build the workbook: with **All templates**, the templates the company has data for. A line under the list shows progress and where the file was saved. |
 | | **Open workbook** | Opens the workbook you built last since Yoraito Sync started, or asks you to choose one. |
-| Google Sheets | **Push to Google Sheets** | Writes the chosen company's latest trial balance to a spreadsheet (section 8). |
+| Excel for the web (OneDrive) | status | Who is signed in to Microsoft and how the chosen company's last push went; **Microsoft is not connected.**; or what the administrator has to set up. |
+| | **Connect Microsoft** | Opens the Microsoft sign-in in your browser; a work or school account (section 7). |
+| | **Push to Excel for the web** | Writes the trial balance and the template chosen in the Excel box to the company's workbook in OneDrive, and follows the push until it ends (section 7). |
+| Google Sheets | status | Where pushes write: **Pushes write to "<title>".**, or **No spreadsheet chosen: each push creates a new one.** |
+| | **Choose spreadsheet...** | Opens Google's file picker in your browser, to choose an existing spreadsheet for the company (section 8). |
+| | **Push to Google Sheets** | Writes the chosen company's latest trial balance to a spreadsheet (section 8). |
 | Footer | version | For example `yoraito-sync 0.1.0.dev0`. |
-| | **Settings** | Shows where `settings.json` is and offers to open its folder ([Settings](#settings)). |
+| | **Install key...** | Shows the install key, with **Copy** and **Replace key...** ([Sharing a workbook, and the install key](#sharing-a-workbook-and-the-install-key)). |
+| | **Set up AI assistant...** | Shows the entry for your AI client's settings, with **Copy** (section 10). |
+| | **Settings** | Opens the Settings dialog, where an administrator enters app keys and settings ([Settings](#settings)). |
 
-The window reads the company list and sync status again every 30 seconds. When an action fails, a message box says what failed and why, for example "Could not start the sync: a sync for that company is already running." Section 12 lists the reasons and what to do.
+The window reads the company list, the sync status, and the chosen company's Excel for the web and Google Sheets lines again every 30 seconds. When an action fails, a message box says what failed and why, for example "Could not start the sync: a sync for that company is already running." Section 12 lists the reasons and what to do.
 
 ### Closing the window
 
@@ -203,7 +212,26 @@ Click the icon to open the window. Right-click it for the menu:
 
 ### Settings
 
-Click **Settings**. A message shows where the settings file is, `%USERPROFILE%\.yoraito\sync\settings.json`, and asks whether to open its folder. If the file does not exist yet, Yoraito Sync creates it with the default values. Edit it in Notepad and save it. Then quit Yoraito Sync from the tray and start it again, because it reads the settings when it starts.
+Click **Settings**. The Settings dialog is for whoever sets up Yoraito Sync. It has a tab for each thing that needs a one-time setup: **QuickBooks**, **Xero**, **Zoho Books**, **NetSuite**, **Sage**, **Google**, **Microsoft**, and **Sync and TallyPrime**.
+
+![The Settings dialog, QuickBooks tab](manual/dialog-settings.png)
+
+| Tab | What to enter |
+|---|---|
+| QuickBooks | **Login method** (whichever is set up, the hosted login, or your firm's own Intuit app) and **Company type** (Production, or Sandbox for an Intuit developer test company); the hosted login's **Exchange URL** and **Client ID** from Yoraito; or your own Intuit app's **Client ID**, **Client secret** and **Redirect URI** |
+| Xero | The Xero app's **Client ID** |
+| Zoho Books | The Zoho app's **Client ID** and **Client secret** |
+| NetSuite | The integration record's **Client ID**, and its **Client secret** or **Public client**; the **Relay page address** |
+| Sage | The Sage app's **Client ID** and **Client secret** |
+| Google | The OAuth client's **Client ID** and **Client secret**; the **API key** and **App ID** for choosing an existing spreadsheet |
+| Microsoft | The app registration's **Client ID** and **Tenant** |
+| Sync and TallyPrime | **Check every (minutes)**, which is `sync_interval_minutes`; **TallyPrime allowed hosts**, separated by commas |
+
+Each tab also shows the redirect or callback address to register in that system's developer console, with this installation's port. Click **Save**: Yoraito Sync checks the entries, saves them and uses them at once, without a restart. If an entry is wrong, a message names it, for example "Could not save the settings: Relay page address must start with https://.", and nothing is saved.
+
+Client secrets for QuickBooks (your own app), Zoho, NetSuite and Sage go to Windows Credential Manager, under the same entries the `set-app` commands use, and are never shown again: the dialog says **saved** next to a secret that is there, and **not saved** otherwise. Leave a secret empty to keep the saved one; a new client ID needs its secret entered again. The Google client secret is kept in settings.json, but the dialog does not show it either.
+
+**Open settings folder** opens the folder with `settings.json`, `%USERPROFILE%\.yoraito\sync\settings.json`, for the settings the dialog does not show, such as `port` and the per-system intervals. If the file does not exist yet, Yoraito Sync creates it with the default values the first time you save. Edit it in Notepad and save it, then quit Yoraito Sync from the tray and start it again, because it reads a file edited by hand only when it starts.
 
 Any setting can also come from an environment variable named `YORAITO_SYNC_` followed by the setting in capitals, for example `YORAITO_SYNC_PORT`.
 
@@ -217,7 +245,7 @@ Any setting can also come from an environment variable named `YORAITO_SYNC_` fol
 | `netsuite_sync_interval_minutes` | 120 | Interval for NetSuite companies |
 | `sage_sync_interval_minutes` | 60 | Interval for Sage Accounting companies |
 | `sync_on_connect` | `true` | Start a full sync as soon as a company is connected |
-| `qbo_mode` | empty | How **Connect QuickBooks** logs in: `hosted`, `byo` (your firm's own Intuit app), or empty for whichever is set up, hosted first |
+| `qbo_mode` | empty | How connecting QuickBooks Online logs in (**Login method** on the QuickBooks tab): `hosted`, `byo` (your firm's own Intuit app), or empty for whichever is set up, hosted first |
 | `qbo_environment` | `production` | `sandbox` connects an Intuit developer sandbox company |
 | `qbo_hosted_exchange_url`, `qbo_hosted_client_id` | empty | The hosted QuickBooks login. Yoraito supplies both values. |
 | `qbo_byo_redirect_uri` | empty | The redirect URI registered in your firm's own Intuit app |
@@ -229,7 +257,7 @@ Any setting can also come from an environment variable named `YORAITO_SYNC_` fol
 | `ms_client_id` | empty | Needed for Excel for the web |
 | `ms_tenant` | `common` | Who may sign in to Microsoft: `common`, `organizations`, or your organisation's tenant id or domain |
 
-The Zoho, NetSuite and Sage app keys and your own Intuit app's keys are not in this file. The administrator saves them in Credential Manager with the `set-app` commands in section 5.
+The Zoho, NetSuite and Sage app keys and your own Intuit app's keys are not in this file. The administrator enters them in the Settings dialog, which saves them in Credential Manager; from a source install, the `set-app` commands in section 5 do the same.
 
 ## 4. Try it with the demo company
 
@@ -267,17 +295,21 @@ To remove the demo company, quit Yoraito Sync and delete the folder `%USERPROFIL
 
 Connecting has two parts:
 
-- **Your firm's administrator** registers the firm's app with the accounting system's developer site (Intuit, Xero, Zoho, NetSuite or Sage), puts the app's keys into Yoraito Sync, and sets up the command line. TallyPrime needs no app.
-- **You, the accountant,** sign in with your own accounting login and choose the companies.
+- **Your firm's administrator** registers the firm's app with the accounting system's developer site (Intuit, Xero, Zoho, NetSuite or Sage) and enters the app's keys in Yoraito Sync's **Settings** (section 3). TallyPrime needs no app.
+- **You, the accountant,** click **Connect...**, choose the system, sign in with your own accounting login and choose the companies.
 
-| System | One-time setup by the administrator | Then you run | Button in the window |
-|---|---|---|---|
-| QuickBooks Online | Hosted login: `qbo_hosted_exchange_url` and `qbo_hosted_client_id` in settings.json. Or the firm's own Intuit app: `yoraito-sync qbo set-app` | **Connect QuickBooks** | yes |
-| Xero | A Xero app; `xero_client_id` in settings.json | `yoraito-sync xero connect` | no |
-| Zoho Books | A Zoho app; `yoraito-sync zoho set-app` | `yoraito-sync zoho connect` | no |
-| TallyPrime | TallyPrime's HTTP server turned on; no app | `yoraito-sync tally connect --company "NAME"` | no |
-| NetSuite | A relay page, an integration record; `yoraito-sync netsuite set-app` | `yoraito-sync netsuite connect --account ID` | no |
-| Sage Accounting | A Sage app; `yoraito-sync sage set-app` | `yoraito-sync sage connect` | no |
+![The Connect box](manual/dialog-connect.png)
+
+| System | One-time setup by the administrator | Then you |
+|---|---|---|
+| QuickBooks Online | On the QuickBooks tab of Settings: the hosted login's Exchange URL and Client ID from Yoraito, or the firm's own Intuit app's Client ID, Client secret and Redirect URI | **Connect...** > QuickBooks Online |
+| Xero | A Xero app; its Client ID on the Xero tab of Settings | **Connect...** > Xero |
+| Zoho Books | A Zoho app; its Client ID and Client secret on the Zoho Books tab | **Connect...** > Zoho Books |
+| TallyPrime | TallyPrime's HTTP server turned on; no app | **Connect...** > TallyPrime, then choose the company |
+| NetSuite | A relay page and an integration record; its Client ID (and Client secret, or Public client) and the relay address on the NetSuite tab | **Connect...** > NetSuite, with the account ID |
+| Sage Accounting | A Sage app; its Client ID and Client secret on the Sage tab | **Connect...** > Sage Accounting |
+
+If something is not set up yet, the message names the Settings tab the administrator has to fill in. The command line has the same steps for a source install: the `set-app` commands, and `yoraito-sync <system> connect`.
 
 Yoraito Sync must be running while you connect. Every login except TallyPrime opens in your browser and comes back to Yoraito Sync on the same computer, so finish it there. A login link works once and for 10 minutes, and restarting Yoraito Sync cancels any login in progress.
 
@@ -289,19 +321,19 @@ The redirect and callback addresses below use port 8765. If your `port` setting 
 
 **The administrator, once.** Choose one of two ways to log in:
 
-- **Hosted login.** Yoraito runs the Intuit app. Put the two values Yoraito gives you into settings.json as `qbo_hosted_exchange_url` and `qbo_hosted_client_id`, then restart Yoraito Sync. Until they are there, **Connect QuickBooks** shows this message:
+- **Hosted login.** Yoraito runs the Intuit app. Enter the two values Yoraito gives you in **Settings**, on the QuickBooks tab, as **Exchange URL** and **Client ID** under "Hosted login", and click **Save**. They are `qbo_hosted_exchange_url` and `qbo_hosted_client_id` in settings.json. Until they are there, connecting QuickBooks Online shows this message:
 
   ![Message when the hosted QuickBooks login is not set up](manual/dialog-quickbooks-not-set-up.png)
 
-- **Your firm's own Intuit app.** Create an app at developer.intuit.com with the Accounting scope and register a redirect URI: `http://localhost:8765/oauth/qbo/callback` for a sandbox company, or, for production, an https relay page, because Intuit requires https there. Then run `yoraito-sync qbo set-app`. It asks for the client ID, the client secret and the redirect URI, and saves the ID and secret in Credential Manager. If both ways are set up, set `qbo_mode` to `byo` to use this one.
+- **Your firm's own Intuit app.** Create an app at developer.intuit.com with the Accounting scope and register a redirect URI: `http://localhost:8765/oauth/qbo/callback` for a sandbox company, or, for production, an https relay page, because Intuit requires https there. Then enter the app's client ID, client secret and redirect URI in **Settings**, on the QuickBooks tab, under "Your firm's own Intuit app", and click **Save**. The ID and secret go to Credential Manager (from a source install: `yoraito-sync qbo set-app`). If both ways are set up, choose **Your firm's own Intuit app** as the **Login method** to use this one.
 
 **You:**
 
-1. Click **Connect QuickBooks**. Your browser opens the Intuit sign-in, and Yoraito Sync says "Finish the login in your browser, then come back here."
+1. Click **Connect...**, leave **QuickBooks Online** chosen and click **Connect**. Your browser opens the Intuit sign-in, and Yoraito Sync says "Finish the login in your browser, then come back here."
 2. Sign in and choose the company.
 3. The browser says **QuickBooks connected**. You can close the tab.
 
-The company's id is `qbo-` followed by its QuickBooks company ID. Click **Connect QuickBooks** again for each further company. On the command line the same login is `yoraito-sync qbo connect`; add `--environment sandbox` for an Intuit sandbox company.
+The company's id is `qbo-` followed by its QuickBooks company ID. Connect again for each further company. For an Intuit sandbox company, the administrator chooses **Sandbox** as the **Company type** on the QuickBooks tab. On the command line the same login is `yoraito-sync qbo connect`, with `--environment sandbox` for a sandbox company.
 
 QuickBooks reports what changed in the last 30 days. If a company's last sync is older than that, its next sync is a full sync.
 
@@ -311,11 +343,11 @@ QuickBooks reports what changed in the last 30 days. If a company's last sync is
 
 1. At developer.xero.com, create an app of type **Auth code with PKCE**. It has no client secret.
 2. Add the redirect URI `http://localhost:8765/oauth/xero/callback`.
-3. Put the app's client id into settings.json as `xero_client_id`, and restart Yoraito Sync.
+3. Enter the app's client ID in **Settings**, on the Xero tab, and click **Save**. It is `xero_client_id` in settings.json.
 
 **You:**
 
-1. Run `yoraito-sync xero connect`. Your browser opens the Xero login.
+1. Click **Connect...**, choose **Xero** and click **Connect**. Your browser opens the Xero login.
 2. Sign in and tick the organisations to connect.
 3. The browser says **Xero connected** and lists them.
 
@@ -334,11 +366,11 @@ Limits to know:
 1. In Zoho's API console (api-console.zoho.com), create a **Server-based application**.
 2. Add the redirect URI `http://localhost:8765/oauth/zoho/callback`.
 3. Turn on **Multi DC** in the application's settings, so people whose Zoho account is in another data centre (EU, India, Australia and others) can sign in.
-4. Run `yoraito-sync zoho set-app`. It asks for the client ID and the client secret and saves them in Credential Manager.
+4. Enter the client ID and the client secret in **Settings**, on the Zoho Books tab, and click **Save**. They go to Credential Manager (from a source install: `yoraito-sync zoho set-app`).
 
 **You:**
 
-1. Run `yoraito-sync zoho connect` and sign in.
+1. Click **Connect...**, choose **Zoho Books**, click **Connect** and sign in.
 2. Every Zoho Books organisation of that login is connected, each with the id `zoho-` followed by its organization id. The browser says **Zoho Books connected**.
 
 Limits to know:
@@ -359,13 +391,17 @@ TallyPrime has no login. Yoraito Sync reads from TallyPrime on the PC where it r
 
 **You:**
 
-1. Run `yoraito-sync tally companies` to list the companies open in TallyPrime. For a TallyPrime on another PC, add `--host` with that PC's name or address, for example `--host ACCOUNTS-PC`, and `--port` if it is not 9000.
-2. Run `yoraito-sync tally connect --company "Kumar Traders"`, with the name exactly as TallyPrime shows it and the same `--host` and `--port`.
-3. It answers, for example, "Connected Kumar Traders as tally-.... The first sync has started."
+1. Click **Connect...** and choose **TallyPrime**. For a TallyPrime on another PC, replace `localhost` under **Computer** with that PC's name or address, for example `ACCOUNTS-PC`, and change **Port** if it is not 9000.
+2. Click **List companies**. The list shows the companies open in TallyPrime. Choose one, or type its name under **Company** exactly as TallyPrime shows it.
+3. Click **Connect**. Yoraito Sync says, for example, "Connected Kumar Traders as tally-.... The first sync has started."
+
+![Connecting a TallyPrime company](manual/dialog-connect-tally.png)
+
+On the command line: `yoraito-sync tally companies`, then `yoraito-sync tally connect --company "Kumar Traders"`, with `--host` and `--port` for another PC.
 
 The company's id is `tally-` followed by TallyPrime's company GUID, so renaming the company in TallyPrime does not change it.
 
-**Which addresses are allowed.** Yoraito Sync only sends requests to a TallyPrime on this computer or on the office network: addresses starting 10., 172.16. to 172.31., or 192.168., IPv6 addresses starting `fc` or `fd`, and PC names that resolve only to such addresses. Any other address, for example a TallyPrime reached over a VPN on a public address, must be added by hand to `tally_allowed_hosts` in settings.json, such as `"tally_allowed_hosts": ["203.0.113.7"]`. No command, window or AI assistant can change that list.
+**Which addresses are allowed.** Yoraito Sync only sends requests to a TallyPrime on this computer or on the office network: addresses starting 10., 172.16. to 172.31., or 192.168., IPv6 addresses starting `fc` or `fd`, and PC names that resolve only to such addresses. Any other address, for example a TallyPrime reached over a VPN on a public address, must be added by the administrator: in **Settings**, on the Sync and TallyPrime tab, under **TallyPrime allowed hosts** (several separated by commas), or in settings.json as `"tally_allowed_hosts": ["203.0.113.7"]`. No command, AI assistant or request to Yoraito Sync's background service can change that list.
 
 Limits to know:
 
@@ -384,18 +420,18 @@ NetSuite only sends a login back to an https address, so the login returns throu
 2. In NetSuite, **Setup > Company > Enable Features > SuiteCloud**: tick **REST Web Services** and **OAuth 2.0**.
 3. **Setup > Integration > Manage Integrations > New**: tick **Authorization Code Grant** and the **REST Web Services** scope, enter the relay page's address (`https://yoraitoai.github.io/netsuite-relay/` unless your firm hosts its own) as the **Redirect URI**, tick **Public Client**, save, and copy the client ID.
 4. Give the role people sign in with the "Log in using OAuth 2.0 Access Tokens" and "REST Web Services" permissions, and view access to transactions, accounts, subsidiaries and accounting periods.
-5. Run `yoraito-sync netsuite set-app`. It asks for the client ID, the client secret (leave it empty for a public client) and the relay page's address; press Enter to keep Yoraito's hosted relay.
+5. In **Settings**, on the NetSuite tab, enter the client ID, tick **Public client** (or enter the client secret of a confidential record), leave **Relay page address** as it is to keep Yoraito's hosted relay or enter your firm's own, and click **Save** (from a source install: `yoraito-sync netsuite set-app`).
 
 **You:**
 
 1. Find the account ID under **Setup > Company > Company Information**. It looks like `1234567`, or `1234567_SB1` for a sandbox.
-2. Run `yoraito-sync netsuite connect --account 1234567` and sign in.
+2. Click **Connect...**, choose **NetSuite**, enter the account ID and click **Connect**. Sign in.
 3. The browser says **NetSuite connected**. With OneWorld, each active subsidiary becomes its own company, `netsuite-<account>-<subsidiary id>`, in that subsidiary's base currency; elimination subsidiaries are skipped. Without OneWorld the account is one company, `netsuite-<account>`.
 
 Limits to know:
 
 - Every NetSuite request holds one slot of the account's concurrency pool (5 on the Standard tier), which the firm's other integrations share. Yoraito Sync keeps at most two requests in flight and syncs NetSuite companies every 2 hours.
-- With NetSuite's default token settings, expect to run `yoraito-sync netsuite connect` again about once a week.
+- With NetSuite's default token settings, expect to connect again (**Connect...** > NetSuite) about once a week.
 - The trial balance, P&L and balance sheet are computed from the ledger by transaction date. NetSuite's own reports use the posting period; lines dated outside their period are listed in the sync log. Only the primary accounting book is read.
 - Budgets are not pulled. Only the accrual basis is available.
 
@@ -405,11 +441,11 @@ Limits to know:
 
 1. Sign in to Sage Developer Self Service (developerselfservice.sageone.com) and create an app.
 2. Add the callback URL `http://localhost:8765/oauth/sage/callback`, exactly, including the port.
-3. Run `yoraito-sync sage set-app`. It asks for the client ID and the client secret and saves them in Credential Manager.
+3. Enter the client ID and the client secret in **Settings**, on the Sage tab, and click **Save**. They go to Credential Manager (from a source install: `yoraito-sync sage set-app`).
 
 **You:**
 
-1. Run `yoraito-sync sage connect`, sign in and choose your country.
+1. Click **Connect...**, choose **Sage Accounting** and click **Connect**. Sign in and choose your country.
 2. Every active business that login reaches becomes a company, `sage-` followed by the business id. The browser says **Sage Accounting connected**.
 
 Limits to know:
@@ -455,7 +491,7 @@ Choose the company and click **Sync now**. The Sync box says **Syncing...**, and
 
 **Sync all companies** in the tray menu starts a sync of every connected company.
 
-**Sync now** and **Sync all companies** run a normal sync, which turns into a full sync when one is due.
+**Sync now** and **Sync all companies** run a normal sync, which turns into a full sync when one is due. **Full sync** starts a full sync of the chosen company straight away.
 
 ### Full and incremental syncs
 
@@ -464,7 +500,7 @@ A **full sync** pulls everything again, from the start of the previous fiscal ye
 - on the first sync after a company is connected;
 - once every 7 days, as a backstop;
 - when an incremental sync is not possible, for example a QuickBooks company whose last sync is more than 30 days old;
-- when you ask for one: `yoraito-sync sync now --tenant ID --full`.
+- when you ask for one: **Full sync** (or `yoraito-sync sync now --tenant ID --full`).
 
 An **incremental sync** pulls again only the ledger months that changed, plus the current and the previous month. How each system finds what changed:
 
@@ -478,9 +514,9 @@ A sync writes a new snapshot only for data that changed.
 
 ### Where to see how syncs went
 
-- **The window:** the Sync box shows the chosen company's last sync and whether it worked, with the error if it failed.
+- **The window:** the Sync box shows the chosen company's last sync and whether it worked, with the error if it failed. **Sync log...** lists its last 10 syncs, newest first: when each ended, whether it was full or incremental and why, the new snapshots it wrote, and its notes or error. Notes report data that was skipped or that differs, such as a Xero ledger that was not pulled.
 - **The tray icon:** yellow while a sync runs, red when the last sync of any company failed.
-- **The command line:**
+- **The command line** (source install):
   - `yoraito-sync sync status` lists every connected company, whether it is syncing, and its last result;
   - `yoraito-sync sync log --tenant ID` lists that company's past syncs, newest first, with their notes and errors. Notes report data that was skipped or that differs, such as a Xero ledger that was not pulled or TallyPrime closing balances that differ from the computed ones.
 - **The log file:** `%USERPROFILE%\.yoraito\sync\sync_log.jsonl`, one line per sync.
@@ -562,7 +598,7 @@ What each template needs:
 - One sheet per template. Cell A1 holds the title, A2 a one-line description ending "Data > Refresh All updates it from yoraito-sync.", and the table starts at row 4. Money is formatted with negatives in brackets; totals and headings are bold.
 - Reports keep the accounting system's layout: section headings, indented lines, totals at their section's level, and one column per month or aging bucket.
 - Hidden helper columns: `Source` on the trial balance, `Section` and `Kind` on every other sheet.
-- A last sheet, **About**, gives the company id, the address the data comes from (`http://127.0.0.1:8765`) and when the workbook was built, and says to look values up by the Key column (the source system's id).
+- A last sheet, **About**, gives the company id, the address the data comes from (`http://127.0.0.1:8765`) and when the workbook was built, and says to look values up by the Key column (the source system's id) and, if a refresh says the credentials are invalid, to paste the install key into the `YoraitoKey` query.
 - The queries: `YoraitoKey` holds the install key, `YoraitoTenant` the company id, and there is one query per sheet.
 - The tables computed from the ledger run through the last complete month. On 11 November they run through 31 October, so a few days of November are never compared with a whole month.
 
@@ -606,23 +642,23 @@ Each workbook holds this computer's install key in its `YoraitoKey` query, where
 When you send a workbook to someone:
 
 - they see the figures as of its last refresh, and they can read your key;
-- to refresh it on their own computer, they need Yoraito Sync there with the same company, and either replace the `YoraitoKey` value with their own key (`yoraito-sync key show` on their computer) or build their own workbook.
+- to refresh it on their own computer, they need Yoraito Sync there with the same company, and either replace the `YoraitoKey` value with their own key (**Install key...**, then **Copy**, on their computer) or build their own workbook.
 
-To make your old key useless, run `yoraito-sync key rotate`. It replaces the key at once. Every workbook built with the old key then fails to refresh with "yoraito-sync answered 401: install_key_required". Build those workbooks again, or paste the new key from `yoraito-sync key show` into their `YoraitoKey` query.
+To make your old key useless, click **Install key...**, then **Replace key...**, and confirm. It replaces the key at once. Every workbook built with the old key then fails to refresh with "yoraito-sync answered 401: install_key_required". Build those workbooks again, or paste the new key from **Install key...** into their `YoraitoKey` query. Browser pages need **Open dashboard** again, and an AI client set up on this computer needs restarting. On the command line: `yoraito-sync key rotate`.
 
 ### Excel for the web
 
-Excel for the web cannot refresh from your computer, so Yoraito Sync writes the numbers into a workbook in your OneDrive through Microsoft Graph instead. This needs the command line, and only runs when you ask for it; there is no schedule.
+Excel for the web cannot refresh from your computer, so Yoraito Sync writes the numbers into a workbook in your OneDrive through Microsoft Graph instead. It needs a work or school Microsoft account, and only runs when you ask for it; there is no schedule.
 
-**The administrator, once:** registers an app in Microsoft Entra and puts its client id in `ms_client_id` (and, for one organisation, its tenant id in `ms_tenant`). The steps are in the [setup guide](SETUP-GUIDE.md#microsoft-an-app-registration-for-excel-for-the-web).
+**The administrator, once:** registers an app in Microsoft Entra and enters its client ID (and, for one organisation, its tenant ID) in **Settings**, on the Microsoft tab (`ms_client_id` and `ms_tenant`). The steps are in the [setup guide](SETUP-GUIDE.md#microsoft-an-app-registration-for-excel-for-the-web).
 
 **You:**
 
-1. Run `yoraito-sync microsoft connect` and sign in with your **work or school** Microsoft account. Accept the permissions: your own files and your profile. Personal accounts (Outlook.com, Hotmail) are refused, because Microsoft's Excel API only works on OneDrive for Business and SharePoint.
-2. Run `yoraito-sync excel-online push --tenant <company id>` to write the latest trial balance. To add template tables, each on its own sheet, add `--tables` with template ids, for example `--tables pnl-monthly ar-aging ap-aging`, or `--tables all`.
-3. It prints each sheet with its row count, then the workbook's name and link. The workbook is `Yoraito\<company name> (<company id>).xlsx` in your OneDrive.
+1. Click **Connect Microsoft** and sign in with your **work or school** Microsoft account. Accept the permissions: your own files and your profile. Personal accounts (Outlook.com, Hotmail) are refused, because Microsoft's Excel API only works on OneDrive for Business and SharePoint.
+2. Choose the company, and in the Excel box **All templates** or one template, then click **Push to Excel for the web**. The trial balance always goes first, then each template's table on its own sheet. With **All templates**, the templates the company has no data for are left out.
+3. The Excel for the web box says **Pushing to Excel for the web...** until the push ends. Then Yoraito Sync lists each sheet with its row count, and any templates it left out, and asks "Open it in Excel for the web?". The workbook is `Yoraito\<company name> (<company id>).xlsx` in your OneDrive.
 
-`yoraito-sync excel-online status --tenant <company id>` shows whether a push is running and how the last one went.
+The Excel for the web box shows who is signed in to Microsoft and how the chosen company's last push went. On the command line: `yoraito-sync excel-online push --tenant <company id>`, with `--tables` and template ids (or `--tables all`) to add template tables, and `yoraito-sync excel-online status --tenant <company id>`.
 
 Each sheet has a title, a line with the date and time of the push (UTC), a bold header row and a **Key** column. The values are plain numbers and text, never formulas, in plain ranges rather than Excel tables, so look values up by column:
 
@@ -630,14 +666,14 @@ Each sheet has a title, a line with the date and time of the push (UTC), a bold 
 =XLOOKUP("35", 'Trial Balance'!G:G, 'Trial Balance'!D:D)
 ```
 
-A push clears and rewrites only its own sheets; formulas and notes on your other sheets stay. Moving or renaming the workbook in OneDrive is fine, because the next push finds it again. A Microsoft login lasts 90 days and is renewed with each push; a password change or a revoked session ends it earlier, and then you run `yoraito-sync microsoft connect` again.
+A push clears and rewrites only its own sheets; formulas and notes on your other sheets stay. Moving or renaming the workbook in OneDrive is fine, because the next push finds it again. A Microsoft login lasts 90 days and is renewed with each push; a password change or a revoked session ends it earlier, and then you click **Connect Microsoft** again.
 
 ## 8. Google Sheets
 
 ### One-time setup by the administrator
 
-- In Google Cloud, create an OAuth client of type **Desktop app**, turn on the Google Sheets API, and put the client's id and secret into settings.json as `google_client_id` and `google_client_secret`.
-- To let people choose an existing spreadsheet, also turn on the Google Picker API and fill in `google_api_key` and `google_app_id`. The steps are in the [setup guide](SETUP-GUIDE.md#google-the-picker-to-choose-an-existing-sheet).
+- In Google Cloud, create an OAuth client of type **Desktop app**, turn on the Google Sheets API, and enter the client's ID and secret in **Settings**, on the Google tab (`google_client_id` and `google_client_secret`).
+- To let people choose an existing spreadsheet, also turn on the Google Picker API and enter the **API key** and **App ID** on the same tab (`google_api_key` and `google_app_id`). The steps are in the [setup guide](SETUP-GUIDE.md#google-the-picker-to-choose-an-existing-sheet).
 
 ### Connect Google
 
@@ -678,17 +714,17 @@ The first four rows are frozen. Each push clears and rewrites the Trial Balance 
 
 ### Choose an existing spreadsheet
 
-To have the trial balance go into a spreadsheet you already have, such as a board pack, choose it once with Google's file picker. This needs the command line today.
+To have the trial balance go into a spreadsheet you already have, such as a board pack, choose it once with Google's file picker.
 
-1. With Yoraito Sync running, run `yoraito-sync sheets pick --tenant <company id>`.
+1. Choose the company and click **Choose spreadsheet...**. The Google Sheets box says "Choose the spreadsheet in your browser. It shows here once chosen."
 2. Your browser opens a Yoraito Sync page, **Choose a Google Sheet**, and then Google's file picker, which lists only Google Sheets files. Choose the spreadsheet.
-3. The page says: "Done. Pushes for this company now write into “<title>”. You can close this tab."
+3. The page says: "Done. Pushes for this company now write into “<title>”. You can close this tab." The Google Sheets box in the window then says **Pushes write to “<title>”.**
 
-From then on, **Push to Google Sheets** with an empty box writes into that spreadsheet. It adds a tab called **Trial Balance**, or rewrites it if it is there, and leaves the other tabs alone. Choosing the spreadsheet is what gives Yoraito Sync access to it, and only to it. To switch to another spreadsheet, run `sheets pick` again.
+From then on, **Push to Google Sheets** with an empty box writes into that spreadsheet. It adds a tab called **Trial Balance**, or rewrites it if it is there, and leaves the other tabs alone. Choosing the spreadsheet is what gives Yoraito Sync access to it, and only to it. To switch to another spreadsheet, click **Choose spreadsheet...** again. On the command line: `yoraito-sync sheets pick --tenant <company id>`.
 
-If the chosen spreadsheet can no longer be opened, for example because it was deleted, a push fails with Google's reason and "This is the spreadsheet chosen for the company; choose another with `yoraito-sync sheets pick`."
+If the chosen spreadsheet can no longer be opened, for example because it was deleted, a push fails with Google's reason and "This is the spreadsheet chosen for the company; choose another with Choose spreadsheet... in the Yoraito Sync window (from a source install: `yoraito-sync sheets pick`)."
 
-If the page says **Google Picker is not ready**, it names what is missing: Google's settings, the Picker's settings, or connecting Google first.
+If the page says **Google Picker is not ready**, it names what is missing: the Google client ID and secret, or the API key and app ID, which an administrator enters in Settings, on the Google tab; or connecting Google first with **Connect Google**.
 
 ### The "open" links
 
@@ -704,7 +740,7 @@ The links point at `http://127.0.0.1:8765` on your computer, so:
 
 A consolidation group turns several connected companies into one set of figures: a trial balance, a P&L by month and a balance sheet in one reporting currency, with a column for each company, one for eliminations and a total. The companies can be in different accounting systems. Each company's accounts are mapped to a standard chart of 36 accounts first; Yoraito Sync suggests the mapping and a person confirms it.
 
-The window has no consolidation screen yet. The command line covers creating a group, suggesting the mapping, checking it and consolidating. Confirming suggestions, mapping an account by hand, entering exchange rates and entering eliminations need an AI assistant with the `sync_coa_map` tool (section 10), or the local API described in [Consolidation](consolidation.md).
+The window lists consolidation groups in its Company list and builds their workbooks, but has no screen for setting a group up yet. The command line covers creating a group, suggesting the mapping, checking it and consolidating. Confirming suggestions, mapping an account by hand, entering exchange rates and entering eliminations need an AI assistant with the `sync_coa_map` tool (section 10), or the local API described in [Consolidation](consolidation.md).
 
 1. **Sync each company.** For a consolidation as of 31 October, each member needs a trial balance as of 31 October, and a general ledger or monthly P&L for each month. A normal sync pulls both.
 2. **Create the group:**
@@ -738,7 +774,7 @@ The window has no consolidation screen yet. The command line covers creating a g
    ```
 
    Use whole months: `--start` on the 1st, `--end` on a month end. It refuses to run while an account with a balance is unmapped or only suggested, a rate is missing or a member lacks data, and says which. `--include-suggested` runs it with unconfirmed suggestions as a preview.
-9. **Read the results in Excel.** Consolidation groups are not in the window's Company list, so build the workbook on the command line:
+9. **Read the results in Excel.** Choose the group in the window's Company list, where it shows as `Consolidation group: Acme Group (group-acme-group)`, and click **Generate workbook**. On the command line:
 
    ```
    yoraito-sync excel template --tenant group-acme-group --out Acme-Group.xlsx
@@ -782,7 +818,7 @@ Yoraito Sync also tells the assistant to quote only numbers that a tool returned
 
 ### Set it up
 
-Once the command line is set up and Yoraito Sync is running, setup is one step: run `yoraito-sync mcp config`, add the `"mcpServers"` entry it prints to your AI client's MCP settings, and restart the client. For Claude Desktop that is `claude_desktop_config.json`, for Cursor `.cursor/mcp.json`, and Claude Code adds it with `claude mcp add`. The client starts the server itself when it needs it.
+Click **Set up AI assistant...** in the window. It shows the `"mcpServers"` entry for your AI client's MCP settings, with a **Copy** button. The entry starts `yoraito-sync.exe` with the argument `mcp`, which runs the assistant tools instead of opening a window. Add it (Claude Desktop: Settings > Developer > Edit Config, `claude_desktop_config.json`; Cursor: `.cursor/mcp.json`) and restart the client. The client starts the tools itself when it needs them, and they read through the running Yoraito Sync, so keep it running; otherwise a tool says "Start the Yoraito Sync app (Start menu or desktop shortcut)." From a source install, `yoraito-sync mcp config` prints the entry for that Python, and Claude Code adds it with `claude mcp add`.
 
 ### What the assistant sends away
 
@@ -798,7 +834,7 @@ Every tool call is written to `%USERPROFILE%\.yoraito\sync\mcp_tool_calls.jsonl`
 
 - **Your books stay on your computer.** The copy is in `%USERPROFILE%\.yoraito`, in files that only your Windows account and administrators can open. Yoraito Sync does not encrypt them itself; use your firm's disk encryption on laptops.
 - **Logins are in Windows Credential Manager.** Refresh tokens, the app secrets your administrator saved, and the install key are kept there. Short-lived access tokens are only kept in memory. `settings.json` and the logs hold no passwords or tokens. `settings.json` does hold two Google values: `google_client_secret`, which belongs to a desktop app and which Google does not treat as confidential, and `google_api_key`, a browser key restricted to the Google Picker API.
-- **The install key.** Each installation gets its own random key. Excel, the window, the command line and an AI assistant send it with every request, and Yoraito Sync refuses requests without it. Browser pages use a sign-in made from it. Other people who use the same computer under their own Windows accounts can reach Yoraito Sync but cannot read your key from your Credential Manager. `yoraito-sync key rotate` replaces the key.
+- **The install key.** Each installation gets its own random key. Excel, the window, the command line and an AI assistant send it with every request, and Yoraito Sync refuses requests without it. Browser pages use a sign-in made from it. Other people who use the same computer under their own Windows accounts can reach Yoraito Sync but cannot read your key from your Credential Manager. **Replace key...** under **Install key...** (or `yoraito-sync key rotate`) replaces the key.
 - **Only your computer can reach Yoraito Sync.** It listens on `127.0.0.1`, so other machines on the network cannot connect, and it refuses requests from websites you visit.
 - **Read-only.** Yoraito Sync never writes to your accounting systems.
 - **What leaves your computer:**
@@ -814,7 +850,7 @@ Every tool call is written to `%USERPROFILE%\.yoraito\sync\mcp_tool_calls.jsonl`
 
 ### Messages in the window
 
-An error message starts with what failed, such as "Could not start the sync:" or "Could not push to Google Sheets:", then gives the reason. The command line shows the code from the first column instead, for example `409: {"detail":"xero_client_not_configured"}`. Several of these only come up on the command line today, because the window has no button for that feature.
+An error message starts with what failed, such as "Could not start the sync:" or "Could not push to Google Sheets:", then gives the reason. The command line shows the code from the first column instead, for example `409: {"detail":"xero_client_not_configured"}`.
 
 | Code | Reason shown | What to do |
 |---|---|---|
@@ -822,26 +858,27 @@ An error message starts with what failed, such as "Could not start the sync:" or
 | `not_connected` | that company is not connected to an accounting system, so there is nothing to sync. | Expected for the demo company. For your own company, connect it (section 5). |
 | `sync_already_running` | a sync for that company is already running. | Wait for it; the Sync box shows the result. |
 | `no_trial_balance` | that company has no trial balance yet. Sync it first. | Click **Sync now** and wait for **done**. |
-| `hosted_exchange_not_configured` | the hosted QuickBooks login is not set up. Fill in qbo_hosted_exchange_url and qbo_hosted_client_id in settings.json, or use your own Intuit app (qbo_mode "byo"). | Ask your administrator to add the two values from Yoraito, or to set up the firm's own Intuit app. |
-| `byo_app_not_configured` | no Intuit app is set up. Save its keys with `yoraito-sync qbo set-app` and set qbo_byo_redirect_uri in settings.json. | Administrator: run `qbo set-app` and set the redirect URI. |
-| `bad_mode` | qbo_mode in settings.json must be "hosted" or "byo". | Fix `qbo_mode`, or leave it empty. |
-| `bad_environment` | qbo_environment in settings.json must be "production" or "sandbox". | Fix `qbo_environment`. |
-| `xero_client_not_configured` | Xero is not set up. Fill in xero_client_id in settings.json. | Administrator: add `xero_client_id`, then restart. |
-| `zoho_app_not_configured` | no Zoho app is set up. Save its client id and secret with `yoraito-sync zoho set-app`. | Administrator: run `zoho set-app`. |
-| `netsuite_app_not_configured` | no NetSuite integration record is set up. Save its client id with `yoraito-sync netsuite set-app`. | Administrator: run `netsuite set-app`. |
-| `netsuite_redirect_not_configured` | NetSuite needs the https address of the relay page in netsuite_redirect_uri (settings.json); `yoraito-sync netsuite set-app` asks for it. | Administrator: run `netsuite set-app` again and enter the relay page's address. |
-| `bad_netsuite_redirect_uri` | netsuite_redirect_uri in settings.json must be an https:// address; NetSuite refuses http:// redirects. | Administrator: host the relay page on https and enter that address. |
+| `hosted_exchange_not_configured` | the hosted QuickBooks login is not set up. An administrator has to enter the hosted exchange URL and client ID from Yoraito, or the firm's own Intuit app, in Settings, on the QuickBooks tab. | Ask your administrator to enter the two values from Yoraito, or the firm's own Intuit app, on the QuickBooks tab. |
+| `byo_app_not_configured` | no Intuit app is set up. An administrator has to enter the app's client ID, client secret and redirect URI in Settings, on the QuickBooks tab. | Administrator: enter them on the QuickBooks tab of Settings. |
+| `bad_mode` | the QuickBooks login method (qbo_mode in settings.json) must be "hosted" or "byo". An administrator can choose it in Settings, on the QuickBooks tab. | Choose the **Login method** on the QuickBooks tab. |
+| `bad_environment` | the QuickBooks company type (qbo_environment in settings.json) must be "production" or "sandbox". An administrator can choose it in Settings, on the QuickBooks tab. | Choose the **Company type** on the QuickBooks tab. |
+| `xero_client_not_configured` | Xero is not set up. An administrator has to enter the Xero app's client ID in Settings, on the Xero tab. | Administrator: enter it on the Xero tab of Settings. |
+| `zoho_app_not_configured` | no Zoho app is set up. An administrator has to enter the Zoho app's client ID and client secret in Settings, on the Zoho Books tab. | Administrator: enter them on the Zoho Books tab. |
+| `netsuite_app_not_configured` | no NetSuite integration record is set up. An administrator has to enter its client ID in Settings, on the NetSuite tab. | Administrator: enter it on the NetSuite tab. |
+| `netsuite_redirect_not_configured` | NetSuite needs the https address of the relay page. An administrator has to enter it in Settings, on the NetSuite tab. | Administrator: enter the relay page's address on the NetSuite tab. |
+| `bad_netsuite_redirect_uri` | the NetSuite relay page address must start with https://, because NetSuite refuses http:// addresses. An administrator can correct it in Settings, on the NetSuite tab. | Administrator: host the relay page on https and enter that address on the NetSuite tab. |
 | `bad_netsuite_account` | that is not a NetSuite account id. It looks like 1234567, or 1234567_SB1 for a sandbox. | Copy the id from Setup > Company > Company Information. |
-| `sage_app_not_configured` | no Sage app is set up. Save its client id and secret with `yoraito-sync sage set-app`. | Administrator: run `sage set-app`. |
-| `tally_host_not_allowed` | yoraito-sync only connects to a TallyPrime on this computer or the local network. To allow another address, add it to tally_allowed_hosts in settings.json. | See [TallyPrime address refused](#tallyprime-address-refused). |
-| `google_client_not_configured` | Google is not set up. Fill in google_client_id and google_client_secret in settings.json. | Administrator: add both values, then restart. |
-| `google_picker_not_configured` | choosing an existing sheet needs google_api_key and google_app_id in settings.json. | Administrator: add both values, then restart. |
+| `sage_app_not_configured` | no Sage app is set up. An administrator has to enter the Sage app's client ID and client secret in Settings, on the Sage tab. | Administrator: enter them on the Sage tab. |
+| `tally_host_not_allowed` | Yoraito Sync only connects to a TallyPrime on this computer or the office network. To allow another address, an administrator adds it to TallyPrime allowed hosts in Settings, on the Sync and TallyPrime tab (tally_allowed_hosts in settings.json). | See [TallyPrime address refused](#tallyprime-address-refused). |
+| `google_client_not_configured` | Google is not set up. An administrator has to enter the Google client ID and client secret in Settings, on the Google tab. | Administrator: enter both on the Google tab. |
+| `google_picker_not_configured` | choosing an existing spreadsheet needs the Google API key and app ID. An administrator has to enter them in Settings, on the Google tab. | Administrator: enter both on the Google tab. |
 | `google_not_connected` | Google is not connected yet. Click Connect Google first. | Click **Connect Google**. |
 | `bad_spreadsheet_id` | that is not a Google Sheets link or ID. | Paste the spreadsheet's whole link from the browser's address bar. |
-| `microsoft_client_not_configured` | Microsoft is not set up. Fill in ms_client_id in settings.json. | Administrator: add `ms_client_id`, then restart. |
-| `bad_ms_tenant` | ms_tenant in settings.json must be common, organizations, consumers, a tenant id or a domain. | Fix `ms_tenant`. |
-| `microsoft_not_connected` | Microsoft is not connected yet. Run `yoraito-sync microsoft connect`. | Run that command. |
-| `push_already_running` | a push for that company is already running. | Wait, then check with `yoraito-sync excel-online status --tenant ID`. |
+| `microsoft_client_not_configured` | Microsoft is not set up. An administrator has to enter the Microsoft app's client ID in Settings, on the Microsoft tab. | Administrator: enter it on the Microsoft tab. |
+| `bad_ms_tenant` | the Microsoft tenant must be common, organizations, consumers, a tenant ID or a domain. An administrator can correct it in Settings, on the Microsoft tab. | Correct **Tenant** on the Microsoft tab. |
+| `microsoft_not_connected` | Microsoft is not connected yet. Click Connect Microsoft first. | Click **Connect Microsoft**. |
+| `push_already_running` | a push for that company is already running. | Wait; the Excel for the web box shows when it has ended. |
+| `groups_are_not_synced` | a consolidation group is not synced; its figures come from consolidating its companies. | Sync its member companies, then consolidate the group again (section 9). |
 
 Other messages in the window:
 
@@ -850,13 +887,16 @@ Other messages in the window:
 | yoraito-sync is not running on port 8765. | The background service stopped. Quit Yoraito Sync from the tray and start it again. |
 | no answer from yoraito-sync (...). | The service did not answer in time. Try again in a minute. |
 | could not read the install key from the keychain (...) | Windows Credential Manager did not answer. Sign out of Windows and in again; if it persists, ask your administrator. |
-| There is no company yet. Connect QuickBooks, or load the demo company. | Choose or add a company first. |
+| There is no company yet. Click Connect..., or load the demo company. | Choose or add a company first. |
 | That file already exists. Choose a new name; the builder never writes over a file. | Choose a new file name. |
 | Could not build the workbook: <template> has no data for <company id>: <reason>. | The template does not apply to the company's system, or its data is not synced yet. See [When a template has no data for a company](#when-a-template-has-no-data-for-a-company). Choose another template, or **All templates**. |
 | Could not build the workbook: No template has data for <company id> yet: <reason>. | Sync the company first, or wait for its first sync to finish. |
 | Yoraito Sync cannot start: settings.json is not valid JSON at line N (<what is wrong>); fix or delete it. It is <path> | settings.json was edited by hand and has a typing error at that line, often a missing comma or quote. Fix it in Notepad, or delete the file to go back to the default settings, then start Yoraito Sync again. The command line stops with the same message. |
+| Yoraito Sync is already running. Click its icon in the notification area by the clock. | A second start could not bring the running window forward. Click the round "Y" icon by the clock. |
+| Could not save the settings: <field> must ... | An entry in the Settings dialog is wrong; nothing was saved. Correct the entry the message names and click **Save** again. |
+| Saved. The running Yoraito Sync could not read them again (...), so quit it from the tray and start it again. | The settings are saved in settings.json, but the background service did not answer. Quit Yoraito Sync from the tray and start it again. |
 | Could not build the workbook: Excel could not build the workbook: ... (other text) | Check that Excel for Windows is installed and activated, close any Excel window that is asking a question, and try again. |
-| QuickBooks company ... is not connected | Connect the company again with **Connect QuickBooks**. |
+| QuickBooks company ... is not connected | Connect the company again with **Connect...** > QuickBooks Online. |
 
 ### Messages in the browser after a login
 
@@ -864,18 +904,18 @@ Other messages in the window:
 |---|---|
 | **Login link expired**: "Start the connection again from yoraito-sync." | The link was used already, is older than 10 minutes, or Yoraito Sync was restarted. Start the connection again. |
 | **QuickBooks login cancelled** (or Xero, Zoho, NetSuite, Sage, Google, Microsoft): "Nothing was connected." | You cancelled or declined. Start again if you meant to connect. |
-| **... login failed** with a reason | The accounting system refused the login. For QuickBooks with your own app it says "Intuit refused the login. Check the app's keys and redirect URI." Pass the reason to your administrator. |
+| **... login failed** with a reason | The accounting system refused the login. For QuickBooks with your own app it says "Intuit refused the login. Check the app's keys and redirect URI." Pass the reason to your administrator. If it says no app keys are saved, the administrator enters them in Settings, on the tab it names. |
 | **No organisation chosen** (Xero) | Connect again and tick at least one organisation. |
 | **No organisation found** (Zoho Books) | That login has no Zoho Books organisation. Sign in with another login. |
 | **No business found** (Sage) | That login reaches no active business. Sign in with another login. |
-| **Link expired**: "This link works once and for two minutes. To get a new one, choose Open dashboard in the menu of the Yoraito Sync tray icon (from a source install: yoraito-sync open)." | Choose **Open dashboard** in the tray menu again. |
+| **Link expired**: "This link works once and for two minutes. To get a new one, choose Open dashboard in the menu of the Yoraito Sync tray icon, or click Choose spreadsheet... in the window again (from a source install: yoraito-sync open)." | Choose **Open dashboard** in the tray menu again, or for the file picker click **Choose spreadsheet...** again. |
 
 ### "Could not start on port 8765" or "Not reachable"
 
 **Could not start on port 8765** comes with the message "yoraito-sync could not start on port 8765. Another program may be using it; set another port in settings.json and start again." **Not reachable** means the window lost contact with the background service.
 
 1. Quit Yoraito Sync from the tray and start it again. That fixes **Not reachable** when the service had stopped.
-2. If the port is still taken, click **Settings**, open the folder, and set `port` to a free number, for example 8766. Quit and start again.
+2. If the port is still taken, click **Settings**, then **Open settings folder**, and set `port` in settings.json to a free number, for example 8766. Quit and start again.
 
 After a port change:
 
@@ -893,13 +933,13 @@ If another type was chosen earlier, the refresh keeps failing. Open **Data > Get
 
 | Error | What to do |
 |---|---|
-| yoraito-sync answered 401: install_key_required | The workbook holds a key that is not this computer's current key: it was built on another computer, or the key was rotated. Build it again, or paste the output of `yoraito-sync key show` into the `YoraitoKey` query. |
+| yoraito-sync answered 401: install_key_required | The workbook holds a key that is not this computer's current key: it was built on another computer, or the key was rotated. Build it again, or paste the key from **Install key...** (**Copy**) into the `YoraitoKey` query. |
 | yoraito-sync answered 404: no_trial_balance, no_report or no_data | The company has no data for that sheet. Sync it first; if it still fails, the template does not apply to that system (section 7). |
 | Excel cannot connect to `127.0.0.1` | Yoraito Sync is not running, or runs on another port than the workbook was built for. Start it; after a port change, build the workbook again. |
 
 ### A sync failed
 
-The Sync box says **Last sync <time>: failed.** with the error, and the tray icon turns red. `yoraito-sync sync log --tenant ID` shows the whole error and the notes. The schedule tries again after the company's usual interval, and **Sync now** tries straight away. Common causes:
+The Sync box says **Last sync <time>: failed.** with the error, and the tray icon turns red. **Sync log...** shows the whole error and the notes. The schedule tries again after the company's usual interval, and **Sync now** tries straight away. Common causes:
 
 - **The login ended.** NetSuite logins last about a week, Sage logins 31 days without a sync, and any login ends if someone revokes it. Connect the company again (section 5); its history stays.
 - **TallyPrime:**
@@ -910,7 +950,7 @@ The Sync box says **Last sync <time>: failed.** with the error, and the tray ico
 
 ### Xero: the general ledger was skipped
 
-The sync log note says "Xero did not allow the Journals endpoint (Advanced tier and above); the general ledger was not pulled". Xero only lets apps on its Advanced tier and above read journals. The trial balance, reports, aging and budgets still sync, but the templates built from the ledger have no data for that company (section 7). To get the ledger, the firm's Xero app has to move to Xero's Advanced tier; then run `yoraito-sync sync now --tenant ID --full`.
+The sync log note says "Xero did not allow the Journals endpoint (Advanced tier and above); the general ledger was not pulled". Xero only lets apps on its Advanced tier and above read journals. The trial balance, reports, aging and budgets still sync, but the templates built from the ledger have no data for that company (section 7). To get the ledger, the firm's Xero app has to move to Xero's Advanced tier; then click **Full sync**.
 
 ### Zoho Books: the daily limit
 
@@ -922,22 +962,22 @@ When an organisation's daily allowance of API calls is used up, Zoho refuses fur
 
 ### TallyPrime address refused
 
-The message reads "'<address>' is not on this computer or the local network, so yoraito-sync will not send Tally requests to it. If TallyPrime really runs there, add the host to tally_allowed_hosts in yoraito-sync's settings.json."
+The window says "Yoraito Sync only connects to a TallyPrime on this computer or the office network. To allow another address, an administrator adds it to TallyPrime allowed hosts in Settings, on the Sync and TallyPrime tab (tally_allowed_hosts in settings.json)." The command line reads "'<address>' is not on this computer or the local network, so yoraito-sync will not send Tally requests to it. If TallyPrime really runs there, add the host to tally_allowed_hosts in yoraito-sync's settings.json."
 
 - Use the TallyPrime PC's name or address on the office network.
-- If TallyPrime does run on that address, for example over a VPN, add the address to `tally_allowed_hosts` in settings.json, restart Yoraito Sync and connect again.
+- If TallyPrime does run on that address, for example over a VPN, an administrator adds it under **TallyPrime allowed hosts** in Settings, on the Sync and TallyPrime tab, and clicks **Save**; then connect again. No restart is needed.
 - "could not find '<name>' on the network" means the PC's name did not resolve. Check the name, or use its IP address.
 
 ### Microsoft and Excel for the web
 
-- **"This Microsoft account has a personal OneDrive"**: Microsoft's Excel API only works on OneDrive for Business and SharePoint. Run `yoraito-sync microsoft connect` again and sign in with a work or school account.
+- **"This Microsoft account has a personal OneDrive"**: Microsoft's Excel API only works on OneDrive for Business and SharePoint. Click **Connect Microsoft** again and sign in with a work or school account.
 - **The sign-in says the reply URL does not match (AADSTS50011)**, or **the token endpoint wants a client secret (AADSTS7000218)**: the app registration's redirect URI is wrong. The administrator fixes it as described in the [setup guide's troubleshooting](SETUP-GUIDE.md#troubleshooting).
 
 ### Google
 
 - **The file picker says the API developer key is invalid:** the administrator checks the Picker API and the key's restrictions ([setup guide](SETUP-GUIDE.md#troubleshooting)).
-- **"yoraito-sync cannot open that spreadsheet" after choosing one:** `google_app_id` must be the project number of the Google Cloud project that holds `google_client_id`. The administrator fixes it; restart Yoraito Sync and choose the sheet again.
-- **A push to a pasted link fails with a Sheets API error:** Yoraito Sync did not create that spreadsheet and it was not chosen with the file picker. Choose it with `yoraito-sync sheets pick`.
+- **"yoraito-sync cannot open that spreadsheet" after choosing one:** `google_app_id` must be the project number of the Google Cloud project that holds `google_client_id`. The administrator corrects **App ID** in Settings, on the Google tab; then click **Choose spreadsheet...** again.
+- **A push to a pasted link fails with a Sheets API error:** Yoraito Sync did not create that spreadsheet and it was not chosen with the file picker. Choose it with **Choose spreadsheet...**.
 - **An "open" link shows `{"error":"install_key_required"}`:** choose **Open dashboard** in the tray menu, then click the link again in the same browser.
 
 ### Yoraito Sync on a Mac

@@ -3,8 +3,9 @@ Yoraito Sync
 
 What it does
 ------------
-Yoraito Sync copies your QuickBooks Online books to this computer and keeps
-them up to date. Excel reads them through Power Query: Yoraito Sync builds
+Yoraito Sync copies your books from QuickBooks Online, Xero, Zoho Books,
+TallyPrime, NetSuite or Sage Accounting to this computer and keeps them up to
+date. Excel reads them through Power Query: Yoraito Sync builds
 template workbooks (trial balance, P&L, balance sheet, aging and more) whose
 queries refresh from the copy on this computer. It can also write the latest
 trial balance to a Google Sheets spreadsheet, and the trial balance and template
