@@ -26,12 +26,17 @@ Click **Load demo company**. A company called `demo` appears in the Company list
 
 The login uses the method in `settings.json` (see Settings below). With the hosted login, which Yoraito sets up, you only need your QuickBooks sign-in. Without it you need your own Intuit developer app, which is set up from the command line (`yoraito-sync qbo set-app`); ask whoever installed Yoraito Sync for you.
 
-### Connect Xero or Zoho Books
+### Connect Xero, Zoho Books, TallyPrime, NetSuite or Sage Accounting
 
 The window has no buttons for these yet; connect them from a command prompt while Yoraito Sync is running:
 
 - Xero: set `xero_client_id` in `settings.json`, then run `yoraito-sync xero connect` and tick the organisations to connect.
 - Zoho Books: run `yoraito-sync zoho set-app` once to save the Zoho app's client id and secret in the keychain, then `yoraito-sync zoho connect`. Every Zoho Books organisation of that login is connected.
+- TallyPrime: with TallyPrime running and the company open, run `yoraito-sync tally connect --company "Company Name"` (add `--host` for a TallyPrime on another PC in the office).
+- NetSuite: host the relay page and run `yoraito-sync netsuite set-app` once, then `yoraito-sync netsuite connect --account ID`. Each subsidiary is connected as its own company.
+- Sage Accounting: run `yoraito-sync sage set-app` once, then `yoraito-sync sage connect`. Every business of that login is connected.
+
+[Connecting accounting systems](connect.md) has the one-time setup for each.
 
 Connected organisations appear in the Company list like QuickBooks companies.
 

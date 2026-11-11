@@ -21,13 +21,26 @@ from decimal import Decimal
 import httpx
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from yoraito_core import installkey
 from yoraito_core.connectors.quickbooks import auth as qbo_auth
 from yoraito_core.connectors.base import Connector
+from yoraito_core.connectors.netsuite import auth as netsuite_auth
+from yoraito_core.connectors.netsuite.client import NetSuiteClient, NetSuiteError
+from yoraito_core.connectors.netsuite.connector import NetSuiteConnector
+from yoraito_core.connectors.netsuite.connector import connections as netsuite_connections
 from yoraito_core.connectors.quickbooks.client import QboClient
 from yoraito_core.connectors.quickbooks.connector import QuickBooksConnector
+from yoraito_core.connectors.sage import auth as sage_auth
+from yoraito_core.connectors.sage.client import SageClient, SageError
+from yoraito_core.connectors.sage.client import businesses as sage_businesses
+from yoraito_core.connectors.sage.connector import SageConnector
+from yoraito_core.connectors.sage.connector import tenant_id_for as sage_tenant_id_for
+from yoraito_core.connectors.tally.client import TallyClient, TallyCompanyNotOpen, TallyError, TallyUnavailable
+from yoraito_core.connectors.tally.connector import TallyConnector
+from yoraito_core.connectors.tally.connector import tenant_id_for as tally_tenant_id_for
+from yoraito_core.connectors.tally.masters import company_key, name_of, parse_date, text
 from yoraito_core.connectors.xero import auth as xero_auth
 from yoraito_core.connectors.xero.client import XeroClient
 from yoraito_core.connectors.xero.connector import XeroConnector
@@ -44,13 +57,16 @@ from yoraito_core.secretstore import SecretStore
 from yoraito_core.storage import SnapshotStore
 
 from . import (APP, __version__, ai_api, analysis_tables, consolidation_api, excel, graph, report_tables, sheets,
-               templates)
+               tally_host, templates)
 from .consolidation_api import is_group
 from .settings import Settings
 from .sync_loop import ConnectionRegistry, SyncLog, SyncRunner, SyncStateStore, TenantRecords
 
 BYO_APP_ENTRY = "qbo:byo-app"
 ZOHO_APP_ENTRY = "zoho:app"  # {"client_id", "client_secret"}, set by `yoraito-sync zoho set-app`
+# {"client_id", "client_secret" (empty for a public client)}, set by `yoraito-sync netsuite set-app`
+NETSUITE_APP_ENTRY = "netsuite:app"
+SAGE_APP_ENTRY = sage_auth.APP_ENTRY  # {"client_id", "client_secret"}, set by `yoraito-sync sage set-app`
 SESSION_PATH = "/session"
 SESSION_CODE_SECONDS = 120
 # Where a session link may send the browser: a path on this daemon, never another site.
@@ -93,9 +109,23 @@ class Services:
     xero_limiter: RateLimiter = field(default_factory=lambda: RateLimiter(per_minute=55, per_second=5))
     # Zoho allows 100 calls a minute per organisation.
     zoho_limiter: RateLimiter = field(default_factory=lambda: RateLimiter(per_minute=90, per_second=5))
+    # NetSuite documents no per-minute limit, only an account-wide concurrency pool shared with the
+    # customer's other integrations; the client also keeps at most two requests in flight per account.
+    # Keyed by account, so every subsidiary of an account shares it.
+    netsuite_limiter: RateLimiter = field(default_factory=lambda: RateLimiter(per_minute=300, per_second=5))
+    # Sage: 1,296,000 calls a day per app and user (900 a minute on average). Keyed by login, so the
+    # businesses one Sage user reaches share it.
+    sage_limiter: RateLimiter = field(default_factory=lambda: RateLimiter(per_minute=600, per_second=10))
+    # TallyPrime on this computer or the office network: a proxy set in the environment must not
+    # carry those requests, so Tally gets its own HTTP client.
+    tally_http: httpx.Client = field(default_factory=lambda: httpx.Client(trust_env=False))
     _vault: qbo_auth.TokenVault | None = None
     _xero: xero_auth.XeroAuth | None = None
     _zoho: zoho_auth.ZohoAuth | None = None
+    _netsuite: netsuite_auth.NetSuiteAuth | None = None
+    _netsuite_app: tuple[str, str | None] | None = None
+    _sage: sage_auth.SageAuth | None = None
+    _sage_app: tuple[str, str] | None = None
     _google: sheets.GoogleAuth | None = None
     _microsoft: graph.MicrosoftAuth | None = None
 
@@ -109,7 +139,10 @@ class Services:
         self.runner = self.runner or SyncRunner(self.connector, self.store, self.states, self.sync_log,
                                                 self.registry, self.settings.sync_interval_minutes,
                                                 {"xero": self.settings.xero_sync_interval_minutes,
-                                                 "zoho": self.settings.zoho_sync_interval_minutes})
+                                                 "zoho": self.settings.zoho_sync_interval_minutes,
+                                                 "tally": self.settings.tally_sync_interval_minutes,
+                                                 "netsuite": self.settings.netsuite_sync_interval_minutes,
+                                                 "sage": self.settings.sage_sync_interval_minutes})
 
     def install_key(self) -> str:
         return installkey.load_or_create(self.secrets, APP)
@@ -159,7 +192,24 @@ class Services:
             client = ZohoClient(entry["account_id"], entry["auth_id"], self.zoho(), self.http,
                                 entry.get("api_domain") or zoho_auth.DEFAULT_API_DOMAIN, limiter=self.zoho_limiter)
             return ZohoConnector(client)
+        if entry["provider"] == "tally":
+            client = self.tally_client(entry["company_name"], entry.get("host") or "localhost",
+                                       int(entry.get("port") or 9000))
+            return TallyConnector(client, company_id=entry["account_id"])
+        if entry["provider"] == "netsuite":
+            client = NetSuiteClient(entry["account_id"], self.netsuite(), self.http, limiter=self.netsuite_limiter)
+            return NetSuiteConnector(client, subsidiary_id=entry.get("subsidiary_id"))
+        if entry["provider"] == "sage":
+            client = SageClient(entry["account_id"], entry["auth_id"], self.sage(), self.http,
+                                limiter=self.sage_limiter)
+            return SageConnector(client, business_name=entry.get("company_name") or None)
         raise KeyError(f"no connector for {entry['provider']}")
+
+    def tally_client(self, company: str, host: str, port: int) -> TallyClient:
+        """A client for one TallyPrime company, at an address the host rule allows (see
+        :mod:`.tally_host`). Built for every sync, so the rule is checked again each time."""
+        return TallyClient(company, host=tally_host.address(host, self.settings.tally_allowed_hosts), port=port,
+                           http=self.tally_http)
 
     def xero(self) -> xero_auth.XeroAuth:
         """One Xero token store for the daemon's life, like the QuickBooks vault."""
@@ -183,6 +233,36 @@ class Services:
             if self._zoho is None or self._zoho.client_id != app["client_id"]:
                 self._zoho = zoho_auth.ZohoAuth(app["client_id"], app["client_secret"], self.secrets, self.http)
             return self._zoho
+
+    def netsuite_app(self) -> dict | None:
+        raw = self.secrets.get(NETSUITE_APP_ENTRY)
+        return json.loads(raw) if raw else None
+
+    def netsuite(self) -> netsuite_auth.NetSuiteAuth:
+        """One NetSuite token store for the daemon's life: a public client's refresh token rotates on
+        every refresh, so two refreshes of one account must never run at once."""
+        app = self.netsuite_app()
+        if not app or not app.get("client_id"):
+            raise HTTPException(409, "netsuite_app_not_configured")
+        key = (app["client_id"], app.get("client_secret") or None)
+        with self.lock:
+            if self._netsuite is None or self._netsuite_app != key:
+                self._netsuite = netsuite_auth.NetSuiteAuth(key[0], self.secrets, self.http, client_secret=key[1])
+                self._netsuite_app = key
+            return self._netsuite
+
+    def sage(self) -> sage_auth.SageAuth:
+        """One Sage token store for the daemon's life (Sage rotates the refresh token on every
+        refresh). The client secret stays in the keychain."""
+        app = sage_auth.load_app(self.secrets)
+        if app is None:
+            raise HTTPException(409, "sage_app_not_configured")
+        with self.lock:
+            if self._sage is None or self._sage_app != app:
+                self._sage = sage_auth.SageAuth(sage_auth.DirectExchanger(app[0], app[1], self.http), self.secrets,
+                                                self.http)
+                self._sage_app = app
+            return self._sage
 
     def google(self) -> sheets.GoogleAuth:
         """One Google token store for the daemon's life, so an access token is reused for its hour."""
@@ -226,6 +306,12 @@ def _page(title: str, body: str, status: int = 200) -> HTMLResponse:
     )
 
 
+def _problem(status: int, code: str, message: str) -> JSONResponse:
+    """An error with a code for programs and a sentence for people: the window and the command line
+    read ``detail``, MCP clients ``message``."""
+    return JSONResponse({"error": code, "detail": message, "message": message}, status_code=status)
+
+
 def _last_complete_month() -> date:
     """Tables default to the end of the last complete month: comparing a few days of this month
     with all of the same month last year (or a full month of budget) misleads."""
@@ -251,6 +337,16 @@ def _json_rows(table) -> list[dict]:
 class ConnectQbo(BaseModel):
     mode: str = "hosted"
     environment: str = "production"
+
+
+class ConnectTally(BaseModel):
+    company: str = Field(min_length=1, max_length=200)  # its name as TallyPrime shows it
+    host: str = Field(default="localhost", max_length=255)
+    port: int = Field(default=9000, ge=1, le=65535)
+
+
+class ConnectNetSuite(BaseModel):
+    account_id: str = Field(min_length=1, max_length=64)  # e.g. 1234567, or 1234567_SB1 for a sandbox
 
 
 class PullBody(BaseModel):
@@ -635,6 +731,173 @@ def create_app(services: Services) -> LocalGuard:
             s.zoho().revoke(earlier)
         listed = "".join(f"<li>{n}</li>" for n in names)
         return _page("Zoho Books connected", f"<p>Connected to yoraito-sync:</p><ul>{listed}</ul>"
+                     "<p>The first sync has started; you can close this tab.</p>")
+
+    # -- TallyPrime ---------------------------------------------------------------
+
+    # No login: TallyPrime answers XML over HTTP on the PC it runs on. The host must pass the
+    # rule in tally_host.py (this computer or the private network, or tally_allowed_hosts).
+
+    def _tally_failure(exc: Exception) -> JSONResponse:
+        if isinstance(exc, tally_host.TallyHostError):
+            return _problem(exc.status, exc.code, str(exc))
+        if isinstance(exc, TallyCompanyNotOpen):
+            return _problem(409, "tally_company_not_open", str(exc))
+        if isinstance(exc, TallyUnavailable):
+            return _problem(502, "tally_unavailable", str(exc))
+        if isinstance(exc, TallyError):
+            return _problem(502, "tally_bad_response", str(exc))
+        return _problem(400, "bad_tally_settings", str(exc))  # TallyClient's checks on name, host and port
+
+    @api.get("/api/v1/tally/companies")
+    def tally_companies(host: str = "localhost", port: int = Query(9000, ge=1, le=65535)):
+        """The companies open in TallyPrime at ``host``:``port``, and which are connected already."""
+        try:
+            # Listing companies names none, but the client wants one; this is never sent.
+            found = s.tally_client("(list)", host, port).companies()
+        except (tally_host.TallyHostError, TallyError, ValueError) as exc:
+            return _tally_failure(exc)
+        companies = []
+        for company in found:
+            name, guid = name_of(company), text(company, "GUID") or None
+            if not name:
+                continue
+            tenant_id = tally_tenant_id_for(company_key(name, guid))
+            books_from = parse_date(text(company, "BOOKSFROM"))
+            companies.append({"name": name, "tenant_id": tenant_id, "connected": s.registry.get(tenant_id) is not None,
+                              "books_from": books_from.isoformat() if books_from else None})
+        return {"host": host, "port": port, "companies": companies}
+
+    @api.post("/api/v1/tally/connect")
+    def tally_connect(body: ConnectTally):
+        try:
+            connector = TallyConnector(s.tally_client(body.company, body.host, body.port))
+            company = connector.company()  # stops here unless TallyPrime answers with the company open
+            tenant_id = connector.tenant_id
+        except (tally_host.TallyHostError, TallyError, ValueError) as exc:
+            return _tally_failure(exc)
+        s.registry.add(tenant_id, "tally", connector.account_id, company["name"], host=body.host.strip(),
+                       port=body.port)
+        started = bool(s.settings.sync_on_connect and s.runner.run_now(tenant_id, "full"))
+        return {"tenant_id": tenant_id, "company_name": company["name"], "sync_started": started,
+                "notes": list(connector.notes)}
+
+    # -- NetSuite ----------------------------------------------------------------
+
+    # NetSuite refuses http:// redirect URIs, so the login comes back through an https relay page
+    # (spike/relay/netsuite.html, at netsuite_redirect_uri) that forwards it here. PKCE keeps a
+    # forwarded code useless without the verifier, which never leaves this daemon.
+
+    @api.post("/api/v1/netsuite/connect")
+    def netsuite_connect(body: ConnectNetSuite):
+        auth = s.netsuite()
+        redirect = s.settings.netsuite_redirect_uri
+        if not redirect:
+            raise HTTPException(409, "netsuite_redirect_not_configured")
+        try:
+            netsuite_auth.check_redirect_uri(redirect)
+        except netsuite_auth.NetSuiteAuthError:
+            raise HTTPException(409, "bad_netsuite_redirect_uri") from None
+        try:
+            account = netsuite_auth.normalize_account_id(body.account_id)
+        except netsuite_auth.NetSuiteAuthError:
+            raise HTTPException(400, "bad_netsuite_account") from None
+        verifier, challenge = pkce_pair()
+        nonce = s.pending.start("netsuite", verifier=verifier, account_id=account, redirect_uri=redirect)
+        return {"authorize_url": netsuite_auth.authorize_url(account, auth.client_id, redirect,
+                                                             make_state(nonce, port), challenge)}
+
+    @api.get("/oauth/netsuite/callback")
+    def netsuite_callback(state: str = "", code: str = "", company: str = "", error: str = ""):
+        try:
+            pending = s.pending.finish(parse_state(state).nonce, "netsuite")
+        except (KeyError, ValueError):
+            return _page("Login link expired", "<p>Start the connection again from yoraito-sync.</p>", 400)
+        if error or not code:
+            return _page("NetSuite login cancelled", "<p>Nothing was connected.</p>", 400)
+        account = pending.data["account_id"]
+        try:
+            auth = s.netsuite()
+        except HTTPException:  # the integration record's keys were removed after the login started
+            return _page("NetSuite login failed", "<p>No NetSuite integration record is saved. Run "
+                         "<code>yoraito-sync netsuite set-app</code> and connect again.</p>", 409)
+        try:
+            auth.exchange_code(account, code, pending.data["verifier"], pending.data["redirect_uri"],
+                               company=company or None)
+            # One tenant per active subsidiary with OneWorld, else one for the whole account.
+            tenants = netsuite_connections(NetSuiteClient(account, auth, s.http, limiter=s.netsuite_limiter))
+        except (netsuite_auth.NetSuiteAuthError, NetSuiteError) as exc:
+            return _page("NetSuite login failed", f"<p>{html.escape(str(exc))}</p>", 502)
+        names = []
+        for tenant in tenants:
+            label = tenant.get("name") or f"NetSuite {account}"
+            extra = {"subsidiary_id": tenant["subsidiary_id"]} if tenant.get("subsidiary_id") else {}
+            # Tokens are kept per account, so the account is the login every subsidiary uses.
+            s.registry.add(tenant["tenant_id"], "netsuite", account, label, auth_id=account, **extra)
+            names.append(html.escape(label))
+            if s.settings.sync_on_connect:
+                s.runner.run_now(tenant["tenant_id"], "full")
+        listed = "".join(f"<li>{n}</li>" for n in names)
+        return _page("NetSuite connected", f"<p>Connected to yoraito-sync:</p><ul>{listed}</ul>"
+                     "<p>The first sync has started; you can close this tab.</p>")
+
+    # -- Sage Accounting ------------------------------------------------------------
+
+    # Sage's own sample apps register http://localhost callbacks in Sage Developer Self Service,
+    # so the login comes straight back here, like Xero's and Zoho's.
+    sage_redirect = f"http://localhost:{port}/oauth/sage/callback"
+
+    @api.post("/api/v1/sage/connect")
+    def sage_connect():
+        auth = s.sage()
+        verifier, challenge = pkce_pair()  # extra protection; Sage still wants the client secret
+        nonce = s.pending.start("sage", verifier=verifier)
+        return {"authorize_url": sage_auth.authorize_url(auth.client_id, sage_redirect, make_state(nonce, port),
+                                                         code_challenge=challenge)}
+
+    @api.get("/oauth/sage/callback")
+    def sage_callback(state: str = "", code: str = "", country: str = "", error: str = ""):
+        try:
+            pending = s.pending.finish(parse_state(state).nonce, "sage")
+        except (KeyError, ValueError):
+            return _page("Login link expired", "<p>Start the connection again from yoraito-sync.</p>", 400)
+        if error or not code:
+            return _page("Sage login cancelled", "<p>Nothing was connected.</p>", 400)
+        try:
+            auth = s.sage()
+        except HTTPException:
+            return _page("Sage login failed", "<p>No Sage app is saved. Run <code>yoraito-sync sage set-app</code> "
+                         "and connect again.</p>", 409)
+        try:
+            # Sage's code is good for 60 seconds: swap it first.
+            login = auth.exchange_code(code, sage_redirect, verifier=pending.data["verifier"], country=country or None)
+            found = sage_businesses(auth, login.auth_id, s.http, limiter=s.sage_limiter)
+        except (sage_auth.SageAuthError, SageError) as exc:
+            return _page("Sage login failed", f"<p>{html.escape(str(exc))}</p>", 502)
+        found = [b for b in found if b.get("id")]
+        in_use = {e.get("auth_id") for e in s.registry.all().values() if e.get("provider") == "sage"}
+        if not found:
+            # The login is kept per Sage user: revoke it only if no business connected earlier uses it.
+            if login.auth_id not in in_use:
+                auth.revoke(login.auth_id)
+            return _page("No business found", "<p>This Sage login reaches no active business.</p>", 400)
+        replaced, names = set(), []
+        for business in found:
+            business_id = str(business["id"])
+            tenant_id = sage_tenant_id_for(business_id)
+            earlier = (s.registry.get(tenant_id) or {}).get("auth_id")
+            if earlier and earlier != login.auth_id:
+                replaced.add(earlier)
+            s.registry.add(tenant_id, "sage", business_id, business.get("displayed_as") or "", auth_id=login.auth_id)
+            names.append(html.escape(business.get("displayed_as") or business_id))
+            if s.settings.sync_on_connect:
+                s.runner.run_now(tenant_id, "full")
+        # Revoke logins no business uses any more.
+        in_use = {e.get("auth_id") for e in s.registry.all().values() if e.get("provider") == "sage"}
+        for earlier in replaced - in_use:
+            auth.revoke(earlier)
+        listed = "".join(f"<li>{n}</li>" for n in names)
+        return _page("Sage Accounting connected", f"<p>Connected to yoraito-sync:</p><ul>{listed}</ul>"
                      "<p>The first sync has started; you can close this tab.</p>")
 
     # -- Google Sheets ------------------------------------------------------------

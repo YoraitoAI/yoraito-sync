@@ -1,6 +1,6 @@
 # yoraito-sync
 
-yoraito-sync keeps a copy of a company's books on your own computer and puts it into Excel and Google Sheets. It connects to QuickBooks Online, Xero and Zoho Books, syncs on a schedule, and keeps every sync as a dated snapshot, so you can see what changed and trace any figure to its source. Nothing passes through a Yoraito server, except the QuickBooks login in hosted mode (see [How it works](docs/how-it-works.md)).
+yoraito-sync keeps a copy of a company's books on your own computer and puts it into Excel and Google Sheets. It connects to QuickBooks Online, Xero, Zoho Books, TallyPrime, NetSuite and Sage Accounting, syncs on a schedule, and keeps every sync as a dated snapshot, so you can see what changed and trace any figure to its source. Nothing passes through a Yoraito server, except the QuickBooks login in hosted mode (see [How it works](docs/how-it-works.md)). A NetSuite login comes back through a static relay page you host, which only forwards the browser to this computer.
 
 The product requirements are in [docs/PRD.md](docs/PRD.md). This page describes what is built.
 
@@ -8,20 +8,18 @@ The product requirements are in [docs/PRD.md](docs/PRD.md). This page describes 
 
 | Area | Built |
 |---|---|
-| Accounting systems | **QuickBooks Online**: hosted login or your own Intuit app; change data capture for incremental syncs. **Xero**: PKCE login. **Zoho Books**: any data centre. |
+| Accounting systems | **QuickBooks Online**: hosted login or your own Intuit app; change data capture for incremental syncs. **Xero**: PKCE login. **Zoho Books**: any data centre. **TallyPrime**: no login, on this PC or the office network. **NetSuite**: PKCE login through an https relay page; each OneWorld subsidiary is its own company. **Sage Accounting**: your own Sage app; every business of the login. |
 | What is pulled | Chart of accounts and other name lists, the general ledger by month, trial balance, P&L and balance sheet by month, cash flow (QuickBooks), AR/AP aging, budgets (QuickBooks, Xero) |
 | Excel | 22 report templates built with Power Query. Refresh All in Excel reads the latest sync from the daemon on this computer ([templates](docs/templates.md)). |
 | Google Sheets | Push the trial balance to a sheet the app creates. Each line has an "open" link to where the figure came from: the snapshot, when it was pulled and its source reference. |
 | History | Every sync is a snapshot. Trial balance differences between any two syncs; lineage from a figure to its ledger lines. |
-| Schedule | Every company syncs every 60 minutes by default; Xero every 4 hours and Zoho every 6, because of their daily call limits. |
+| Schedule | Every company syncs every 60 minutes by default; Xero every 4 hours and Zoho every 6, because of their daily call limits; TallyPrime and NetSuite every 2 hours, to stay out of the way of a busy TallyPrime and of NetSuite's shared concurrency pool. |
 | Consolidation | Groups of companies from any of these systems: each company's accounts mapped to one standard chart (suggested, then confirmed by a person), exchange rates, eliminations, and a consolidated trial balance, P&L by month and balance sheet with drill-down to every member account ([consolidation](docs/consolidation.md)) |
 | AI clients | An MCP server with 11 tools for Claude, Cursor and others ([MCP](docs/mcp.md)). The AI reads and explains; every number comes from yoraito-sync. |
 | Windows app | A window, a tray icon and an installer script ([setup guide](docs/SETUP-GUIDE.md), [packaging](docs/PACKAGING-GUIDE.md)) |
 
 Not built yet, from the PRD:
-- NetSuite;
 - a screen for editing the chart-of-accounts mapping (today it is the API, the command line or an AI client);
-- Excel on the web;
 - sidebars inside Excel and Google Sheets.
 
 ## Try it with the demo company
@@ -55,6 +53,9 @@ Each system has its own setup, covered in [Connecting accounting systems](docs/c
 | QuickBooks Online | Nothing in hosted mode. Your own app: `yoraito-sync qbo set-app`. | `yoraito-sync qbo connect` |
 | Xero | `xero_client_id` in settings | `yoraito-sync xero connect` |
 | Zoho Books | `yoraito-sync zoho set-app` | `yoraito-sync zoho connect` |
+| TallyPrime | Turn on TallyPrime's HTTP server and open the company | `yoraito-sync tally connect --company NAME` |
+| NetSuite | Host the relay page, create an integration record, then `yoraito-sync netsuite set-app` | `yoraito-sync netsuite connect --account ID` |
+| Sage Accounting | `yoraito-sync sage set-app` | `yoraito-sync sage connect` |
 | Google Sheets | `google_client_id` and `google_client_secret` in settings | `yoraito-sync google connect` |
 
 The first sync starts as soon as a company is connected.
@@ -68,6 +69,9 @@ yoraito-sync demo load [--variant 2]    a demo company, no accounting login need
 yoraito-sync qbo set-app | connect | sync --realm ID [--full]
 yoraito-sync xero connect
 yoraito-sync zoho set-app | connect
+yoraito-sync tally companies | connect --company NAME [--host H --port P]
+yoraito-sync netsuite set-app | connect --account ID
+yoraito-sync sage set-app | connect
 yoraito-sync sync now --tenant ID [--full]
 yoraito-sync sync status | log [--tenant ID]
 yoraito-sync excel templates            list the templates

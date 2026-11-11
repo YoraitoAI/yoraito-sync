@@ -48,12 +48,15 @@ Everything is under `~/.yoraito`. Set `YORAITO_HOME` to move it.
 
 ## Sync schedule
 
-- **Frequency:** every connected company syncs every `sync_interval_minutes` (60). Xero companies use `xero_sync_interval_minutes` (240) and Zoho companies `zoho_sync_interval_minutes` (360). Set the interval to 0 to turn the schedule off.
+- **Frequency:** every connected company syncs every `sync_interval_minutes` (60). Xero companies use `xero_sync_interval_minutes` (240), Zoho `zoho_sync_interval_minutes` (360), TallyPrime `tally_sync_interval_minutes` (120), NetSuite `netsuite_sync_interval_minutes` (120) and Sage `sage_sync_interval_minutes` (60). Set the interval to 0 to turn the schedule off.
 - **After connecting:** a company gets a full sync straight away (`sync_on_connect`).
 - **Incremental syncs:** each pulls again the ledger months that changed, plus the current and previous month.
   - QuickBooks: from change data capture, which covers 30 days.
   - Xero: from journal numbers.
   - Zoho: the last three months, since its API cannot list changes.
+  - TallyPrime: the last three months, since Tally keeps no record of changes.
+  - NetSuite: transactions modified since the last sync, plus any month whose line count or total differs from the stored ledger (that catches deletions).
+  - Sage: transactions and ledger entries created or changed since the last sync.
 - **Full syncs:** run on the first sync, once a week as a backstop, when an incremental sync isn't possible (for example a QuickBooks sync older than 30 days), or on demand with `--full`.
 
 ## AI clients

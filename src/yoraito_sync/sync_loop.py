@@ -1,8 +1,8 @@
 """The sync loop: keep each connected company's local copy current.
 
 It works with any :class:`yoraito_core.connectors.base.Connector` (QuickBooks
-today; Xero, Zoho Books, Tally, NetSuite, Sage Intacct next) and never calls a
-provider directly.
+Online, Xero, Zoho Books, TallyPrime, NetSuite and Sage Accounting today) and
+never calls a provider directly.
 
 A **full** sync pulls everything from ``history_start`` (default: the start of
 the previous fiscal year) to the end of the current month. An **incremental**
@@ -248,7 +248,11 @@ def run_sync(connector: Connector, store: SnapshotStore, states: SyncStateStore,
         state = states.load(tenant)
         if state is None:
             start = history_start or default_history_start(today, settings.fiscal_year_start_month)
-            state = SyncState(tenant_id=tenant, provider=connector.provider, history_start=start.isoformat())
+            # A connector whose company keeps its books on one basis says which (Sage: accrual or
+            # cash, its own setting); asking it for the other basis would fail every sync.
+            own_basis = getattr(connector, "basis", None)
+            state = SyncState(tenant_id=tenant, provider=connector.provider, history_start=start.isoformat(),
+                              basis=own_basis() if callable(own_basis) else "Accrual")
         end = month_end(today)
         history = date.fromisoformat(state.history_start)
 

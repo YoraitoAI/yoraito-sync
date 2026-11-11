@@ -15,6 +15,13 @@
     yoraito-sync xero connect               open the Xero login (any organisations you tick)
     yoraito-sync zoho set-app               save your Zoho app's client id and secret (keychain)
     yoraito-sync zoho connect               open the Zoho Books login (every organisation of that user)
+    yoraito-sync tally companies [--host H --port P]   the companies open in TallyPrime
+    yoraito-sync tally connect --company NAME [--host H --port P]
+                                            connect a TallyPrime company (no login; default localhost:9000)
+    yoraito-sync netsuite set-app           save your NetSuite integration record's client id (keychain) and relay URL
+    yoraito-sync netsuite connect --account ID   open the NetSuite login (every subsidiary of the account)
+    yoraito-sync sage set-app               save your Sage app's client id and secret (keychain)
+    yoraito-sync sage connect               open the Sage Accounting login (every business of that user)
     yoraito-sync google connect             open the Google login (Sheets)
     yoraito-sync sheets push --tenant demo  write the latest trial balance to a sheet
     yoraito-sync sheets pick --tenant demo  choose an existing sheet for that company (Google Picker)
@@ -55,6 +62,8 @@ from yoraito_core.storage import SnapshotStore
 
 from . import APP
 from .settings import Settings
+
+NETSUITE_APP_ENTRY = "netsuite:app"  # the daemon's NETSUITE_APP_ENTRY
 
 
 def _secrets(args) -> SecretStore:
@@ -199,6 +208,16 @@ def main(argv: list[str] | None = None) -> None:
     xr.add_argument("action", choices=["connect"])
     zo = sub.add_parser("zoho")
     zo.add_argument("action", choices=["set-app", "connect"])
+    tl = sub.add_parser("tally")
+    tl.add_argument("action", choices=["connect", "companies"])
+    tl.add_argument("--company", help="connect: the company's name as TallyPrime shows it")
+    tl.add_argument("--host", default="localhost", help="the PC TallyPrime runs on (default: this one)")
+    tl.add_argument("--port", type=int, default=9000, help="TallyPrime's port (default 9000)")
+    ns = sub.add_parser("netsuite")
+    ns.add_argument("action", choices=["set-app", "connect"])
+    ns.add_argument("--account", help="connect: the NetSuite account id, e.g. 1234567 or 1234567_SB1")
+    sg = sub.add_parser("sage")
+    sg.add_argument("action", choices=["set-app", "connect"])
     g = sub.add_parser("google")
     g.add_argument("action", choices=["connect"])
     sh = sub.add_parser("sheets")
@@ -321,6 +340,58 @@ def main(argv: list[str] | None = None) -> None:
               f"http://localhost:{settings.port}/oauth/zoho/callback and turn on Multi DC.")
     elif args.cmd == "zoho" and args.action == "connect":
         reply = _call(_api(settings, store), "POST", "/api/v1/zoho/connect")
+        webbrowser.open(reply["authorize_url"])
+        print("Finish the login in your browser.")
+    elif args.cmd == "tally" and args.action == "companies":
+        reply = _call(_api(settings, store), "GET", "/api/v1/tally/companies",
+                      params={"host": args.host, "port": args.port})
+        if not reply["companies"]:
+            print("No company is open in TallyPrime. Open one with Company > Select.")
+        for company in reply["companies"]:
+            print(f"{company['name']}  ({company['tenant_id']}{', connected' if company['connected'] else ''})")
+    elif args.cmd == "tally":
+        if not args.company:
+            sys.exit("--company is required: the company's name as TallyPrime shows it "
+                     "(see `yoraito-sync tally companies`)")
+        reply = _call(_api(settings, store), "POST", "/api/v1/tally/connect",
+                      json={"company": args.company, "host": args.host, "port": args.port})
+        print(f"Connected {reply['company_name']} as {reply['tenant_id']}."
+              + (" The first sync has started." if reply["sync_started"] else ""))
+    elif args.cmd == "netsuite" and args.action == "set-app":
+        client_id = input("NetSuite integration record's client ID: ").strip()
+        client_secret = getpass.getpass("Client secret (not shown; leave empty for a public client): ").strip()
+        redirect = input("The relay page's https address, registered as the record's redirect URI "
+                         f"[{settings.netsuite_redirect_uri or 'none'}]: ").strip()
+        if redirect and not redirect.lower().startswith("https://"):
+            sys.exit("The redirect URI must be https:// (NetSuite refuses http://). Host spike/relay/netsuite.html "
+                     "on an https address and enter that.")
+        if not client_id:
+            sys.exit("The client ID is required.")
+        store.set(NETSUITE_APP_ENTRY, json.dumps({"client_id": client_id, "client_secret": client_secret}))
+        if redirect:
+            settings.netsuite_redirect_uri = redirect
+            settings.save()
+        print("Saved to the keychain." + ("" if settings.netsuite_redirect_uri else
+                                          " Set netsuite_redirect_uri before connecting."))
+    elif args.cmd == "netsuite":
+        if not args.account:
+            sys.exit("--account is required (Setup > Company > Company Information > Account ID)")
+        reply = _call(_api(settings, store), "POST", "/api/v1/netsuite/connect", json={"account_id": args.account})
+        webbrowser.open(reply["authorize_url"])
+        print("Finish the login in your browser.")
+    elif args.cmd == "sage" and args.action == "set-app":
+        from yoraito_core.connectors.sage.auth import save_app
+
+        client_id = input("Sage client ID: ").strip()
+        client_secret = getpass.getpass("Sage client secret (not shown): ").strip()
+        try:
+            save_app(store, client_id, client_secret)
+        except ValueError as exc:
+            sys.exit(str(exc))
+        print("Saved to the keychain. In Sage Developer Self Service, add the callback URL "
+              f"http://localhost:{settings.port}/oauth/sage/callback to the app.")
+    elif args.cmd == "sage":
+        reply = _call(_api(settings, store), "POST", "/api/v1/sage/connect")
         webbrowser.open(reply["authorize_url"])
         print("Finish the login in your browser.")
     elif args.cmd == "google":

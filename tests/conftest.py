@@ -17,6 +17,26 @@ PORT = 8765
 REALM = "9341453045571234"
 
 
+def call_tools(services, tmp_path, *calls):
+    """Call MCP tools in-process: an MCP client, yoraito-sync's server, the daemon app on ``services``."""
+    import asyncio
+
+    from mcp import Client
+    from yoraito_core.mcp import DaemonClient, ToolAudit
+    from yoraito_sync.mcp_server import build_server
+
+    key = installkey.load_or_create(services.secrets, APP)
+    app = TestClient(create_app(services), base_url=f"http://127.0.0.1:{PORT}")
+    server = build_server(DaemonClient(f"http://127.0.0.1:{PORT}", key, http=app),
+                          ToolAudit(tmp_path / "mcp_tool_calls.jsonl"), tmp_path / "exports", key, PORT)
+
+    async def main():
+        async with Client(server) as client:
+            return [await client.call_tool(name, args) for name, args in calls]
+
+    return asyncio.run(main())
+
+
 def demo_json(name):
     return json.loads(resources.files("yoraito_sync.demo_data").joinpath(name).read_text(encoding="utf-8"))
 
