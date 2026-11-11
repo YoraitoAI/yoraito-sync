@@ -376,8 +376,9 @@ class YoraitoSyncGUI:
             return
         target = simpledialog.askstring(
             "Push to Google Sheets",
-            "Leave this empty to create a new spreadsheet, or paste the link\n"
-            "of one Yoraito Sync created before to update it.",
+            "Leave this empty to update the spreadsheet chosen with\n"
+            "`yoraito-sync sheets pick` (or create a new one if none was chosen),\n"
+            "or paste the link of one Yoraito Sync created before to update it.",
             parent=self.root)
         if target is None:
             return

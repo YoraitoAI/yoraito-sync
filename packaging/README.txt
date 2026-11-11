@@ -7,7 +7,9 @@ Yoraito Sync copies your QuickBooks Online books to this computer and keeps
 them up to date. Excel reads them through Power Query: Yoraito Sync builds
 template workbooks (trial balance, P&L, balance sheet, aging and more) whose
 queries refresh from the copy on this computer. It can also write the latest
-trial balance to a Google Sheets spreadsheet.
+trial balance to a Google Sheets spreadsheet, and the trial balance and template
+tables to a workbook in OneDrive for Excel for the web (from a command prompt:
+yoraito-sync microsoft connect, then yoraito-sync excel-online push).
 
 Starting it
 -----------
@@ -36,7 +38,8 @@ Where your data lives
 
 Your books are not sent to Yoraito. With the hosted QuickBooks login, the login
 and its token refreshes pass through Yoraito's exchange; the accounting data
-does not. Data leaves this computer only when you push it to Google Sheets.
+does not. Data leaves this computer only when you push it to Google Sheets
+or to your OneDrive.
 
 Uninstalling keeps these folders; delete %USERPROFILE%\.yoraito yourself to
 remove the data.
@@ -52,3 +55,7 @@ Yoraito Sync after editing it. Common settings:
   qbo_environment         "production", or "sandbox" for an Intuit test company
   google_client_id        needed for Google Sheets
   google_client_secret
+  google_api_key          needed to choose an existing Google Sheet
+  google_app_id           (Google Picker; see the setup guide)
+  ms_client_id            needed for Excel for the web
+  ms_tenant               "common", "organizations" or your tenant id

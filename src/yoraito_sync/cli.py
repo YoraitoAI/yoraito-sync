@@ -17,6 +17,12 @@
     yoraito-sync zoho connect               open the Zoho Books login (every organisation of that user)
     yoraito-sync google connect             open the Google login (Sheets)
     yoraito-sync sheets push --tenant demo  write the latest trial balance to a sheet
+    yoraito-sync sheets pick --tenant demo  choose an existing sheet for that company (Google Picker)
+    yoraito-sync microsoft connect          open the Microsoft login (Excel for the web)
+    yoraito-sync excel-online push --tenant demo [--tables pnl-monthly ar-aging | all]
+                                            write the trial balance (and those templates' tables)
+                                            to the company's workbook in OneDrive
+    yoraito-sync excel-online status --tenant demo
     yoraito-sync open                       open the daemon's pages in the browser
     yoraito-sync gui                        the window and tray icon (starts the daemon if it is not running)
     yoraito-sync mcp                        the MCP server for AI clients (stdio; the client starts it)
@@ -30,8 +36,10 @@ import argparse
 import getpass
 import json
 import sys
+import time
 import webbrowser
 from pathlib import Path
+from urllib.parse import quote, urlencode
 
 import httpx
 
@@ -89,6 +97,30 @@ def _mcp(action: str, settings: Settings, store: SecretStore) -> None:
     run_stdio(daemon, audit, app_dir(APP) / "exports", key, settings.port)
 
 
+def _excel_online(args, client: httpx.Client, poll_seconds: float = 2.0, timeout_seconds: float = 3600.0) -> None:
+    """Start a push, then follow it on the status route until it ends; print where it went."""
+    base = f"/api/v1/tenants/{quote(args.tenant, safe='')}/excel-online"
+    if args.action == "status":
+        print(json.dumps(_call(client, "GET", f"{base}/status"), indent=2))
+        return
+    started = _call(client, "POST", f"{base}/push", json={"tables": args.tables})
+    print(f"Pushing {', '.join(started['tables'])} ...")
+    deadline = time.monotonic() + timeout_seconds
+    status = _call(client, "GET", f"{base}/status")
+    while status["running"] and time.monotonic() < deadline:
+        time.sleep(poll_seconds)
+        status = _call(client, "GET", f"{base}/status")
+    if status["running"]:
+        sys.exit("The push is still running; check later with: yoraito-sync excel-online status --tenant "
+                 + args.tenant)
+    last = status.get("last_push") or {}
+    if not last.get("ok"):
+        sys.exit(f"The push failed: {last.get('error') or 'no result'}")
+    for sheet in last.get("sheets", []):
+        print(f"{sheet['sheet']}: {sheet['rows']} rows")
+    print(f"Workbook: {last.get('name')}\n{last.get('url')}")
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="yoraito-sync")
     parser.add_argument("--no-keychain", action="store_true", help="keep secrets in memory only (testing)")
@@ -123,9 +155,16 @@ def main(argv: list[str] | None = None) -> None:
     g = sub.add_parser("google")
     g.add_argument("action", choices=["connect"])
     sh = sub.add_parser("sheets")
-    sh.add_argument("action", choices=["push"])
+    sh.add_argument("action", choices=["push", "pick"])
     sh.add_argument("--tenant", required=True)
-    sh.add_argument("--spreadsheet-id")
+    sh.add_argument("--spreadsheet-id", help="push: write into this sheet instead of the chosen one")
+    ms = sub.add_parser("microsoft")
+    ms.add_argument("action", choices=["connect"])
+    eo = sub.add_parser("excel-online")
+    eo.add_argument("action", choices=["push", "status"])
+    eo.add_argument("--tenant", required=True)
+    eo.add_argument("--tables", nargs="+", default=[], metavar="TEMPLATE",
+                    help="template ids besides the trial balance (see `excel templates`), or all")
     sub.add_parser("open")
     sub.add_parser("gui", help="open the graphical interface")
     mc = sub.add_parser("mcp")
@@ -227,9 +266,19 @@ def main(argv: list[str] | None = None) -> None:
         reply = _call(_api(settings, store), "POST", "/api/v1/google/connect")
         webbrowser.open(reply["authorize_url"])
         print("Finish the login in your browser.")
+    elif args.cmd == "sheets" and args.action == "pick":
+        page = f"/sheets/pick?{urlencode({'tenant': args.tenant})}"
+        webbrowser.open(_call(_api(settings, store), "POST", "/api/v1/session-code", json={"next": page})["url"])
+        print("Choose the spreadsheet in your browser.")
     elif args.cmd == "sheets":
-        print(json.dumps(_call(_api(settings, store), "POST", f"/api/v1/tenants/{args.tenant}/sheets/push",
+        print(json.dumps(_call(_api(settings, store), "POST", f"/api/v1/tenants/{quote(args.tenant, safe='')}/sheets/push",
                                json={"spreadsheet_id": args.spreadsheet_id}), indent=2))
+    elif args.cmd == "microsoft":
+        reply = _call(_api(settings, store), "POST", "/api/v1/microsoft/connect")
+        webbrowser.open(reply["authorize_url"])
+        print("Finish the login in your browser.")
+    elif args.cmd == "excel-online":
+        _excel_online(args, _api(settings, store))
     elif args.cmd == "open":
         webbrowser.open(_call(_api(settings, store), "POST", "/api/v1/session-code")["url"])
     elif args.cmd == "gui":

@@ -9,16 +9,17 @@ from __future__ import annotations
 
 import html
 import json
+import re
 import secrets
 import threading
 import time
 from dataclasses import dataclass, field
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 
 import httpx
 from fastapi import FastAPI, HTTPException, Query, Request
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from pydantic import BaseModel
 
 from yoraito_core import installkey
@@ -41,13 +42,17 @@ from yoraito_core.ratelimit import RateLimiter
 from yoraito_core.secretstore import SecretStore
 from yoraito_core.storage import SnapshotStore
 
-from . import APP, __version__, ai_api, analysis_tables, excel, report_tables, sheets, templates
+from . import APP, __version__, ai_api, analysis_tables, excel, graph, report_tables, sheets, templates
 from .settings import Settings
-from .sync_loop import ConnectionRegistry, SyncLog, SyncRunner, SyncStateStore
+from .sync_loop import ConnectionRegistry, SyncLog, SyncRunner, SyncStateStore, TenantRecords
 
 BYO_APP_ENTRY = "qbo:byo-app"
 ZOHO_APP_ENTRY = "zoho:app"  # {"client_id", "client_secret"}, set by `yoraito-sync zoho set-app`
 SESSION_PATH = "/session"
+SESSION_CODE_SECONDS = 120
+# Where a session link may send the browser: a path on this daemon, never another site.
+_NEXT_PATH = re.compile(r"^/(?![/\\])[A-Za-z0-9/_.?=&%-]{0,500}$")
+_TENANT = re.compile(r"^[A-Za-z0-9_.-]{1,128}$")
 
 
 @dataclass
@@ -57,12 +62,17 @@ class Services:
     store: SnapshotStore
     http: httpx.Client
     pending: PendingLogins = field(default_factory=PendingLogins)
-    session_codes: dict[str, float] = field(default_factory=dict)
+    session_codes: dict[str, tuple[float, str]] = field(default_factory=dict)  # code: (issued, where to go)
     lock: threading.Lock = field(default_factory=threading.Lock)
     registry: ConnectionRegistry | None = None
     states: SyncStateStore | None = None
     sync_log: SyncLog | None = None
     runner: SyncRunner | None = None
+    # Excel for the web: each company's workbook and last push, and the pushes running now.
+    excel_online: TenantRecords | None = None
+    excel_pushes: graph.PushRunner = field(default_factory=graph.PushRunner)
+    # The Google Sheet chosen for each company with Google Picker.
+    sheet_targets: TenantRecords | None = None
     # One limiter for every QuickBooks call the daemon makes, so a background
     # sync and an API request together stay under Intuit's per-company limits.
     limiter: RateLimiter = field(default_factory=RateLimiter)
@@ -73,12 +83,16 @@ class Services:
     _vault: qbo_auth.TokenVault | None = None
     _xero: xero_auth.XeroAuth | None = None
     _zoho: zoho_auth.ZohoAuth | None = None
+    _google: sheets.GoogleAuth | None = None
+    _microsoft: graph.MicrosoftAuth | None = None
 
     def __post_init__(self) -> None:
         home = app_dir(APP)
         self.registry = self.registry or ConnectionRegistry(home / "connections.json")
         self.states = self.states or SyncStateStore(home)
         self.sync_log = self.sync_log or SyncLog(home / "sync_log.jsonl")
+        self.excel_online = self.excel_online or TenantRecords(home / "excel_online.json")
+        self.sheet_targets = self.sheet_targets or TenantRecords(home / "sheet_targets.json")
         self.runner = self.runner or SyncRunner(self.connector, self.store, self.states, self.sync_log,
                                                 self.registry, self.settings.sync_interval_minutes,
                                                 {"xero": self.settings.xero_sync_interval_minutes,
@@ -158,10 +172,36 @@ class Services:
             return self._zoho
 
     def google(self) -> sheets.GoogleAuth:
+        """One Google token store for the daemon's life, so an access token is reused for its hour."""
         if not self.settings.google_client_id:
             raise HTTPException(409, "google_client_not_configured")
-        return sheets.GoogleAuth(self.settings.google_client_id, self.settings.google_client_secret,
-                                 self.secrets, self.http)
+        with self.lock:
+            client = (self.settings.google_client_id, self.settings.google_client_secret)
+            if self._google is None or (self._google.client_id, self._google.client_secret) != client:
+                self._google = sheets.GoogleAuth(*client, self.secrets, self.http)
+            return self._google
+
+    def microsoft(self) -> graph.MicrosoftAuth:
+        """One Microsoft token store for the daemon's life, like the Google one."""
+        if not self.settings.ms_client_id:
+            raise HTTPException(409, "microsoft_client_not_configured")
+        try:
+            tenant = graph.check_tenant(self.settings.ms_tenant)
+        except graph.MicrosoftError:
+            raise HTTPException(409, "bad_ms_tenant") from None
+        with self.lock:
+            if self._microsoft is None or (self._microsoft.client_id, self._microsoft.tenant) != (
+                    self.settings.ms_client_id, tenant):
+                self._microsoft = graph.MicrosoftAuth(self.settings.ms_client_id, tenant, self.secrets, self.http)
+            return self._microsoft
+
+    def fiscal_start_month(self, tenant_id: str) -> int:
+        """The month the company's fiscal year starts: its sync's history starts on that month's first day."""
+        state = self.states.load(tenant_id)
+        return date.fromisoformat(state.history_start).month if state else 1
+
+    def company_name(self, tenant_id: str) -> str:
+        return (self.registry.get(tenant_id) or {}).get("company_name") or ""
 
 
 def _page(title: str, body: str, status: int = 200) -> HTMLResponse:
@@ -171,6 +211,12 @@ def _page(title: str, body: str, status: int = 200) -> HTMLResponse:
         f"<h1 style='font-size:1.3rem'>{html.escape(title)}</h1>{body}</body>",
         status_code=status,
     )
+
+
+def _last_complete_month() -> date:
+    """Tables default to the end of the last complete month: comparing a few days of this month
+    with all of the same month last year (or a full month of budget) misleads."""
+    return date.today().replace(day=1) - timedelta(days=1)
 
 
 def _json_rows(table) -> list[dict]:
@@ -205,6 +251,21 @@ class SyncBody(BaseModel):
 
 class PushBody(BaseModel):
     spreadsheet_id: str | None = None
+
+
+class SheetTargetBody(BaseModel):
+    spreadsheet_id: str
+
+
+class ExcelOnlinePushBody(BaseModel):
+    # Template ids (``yoraito-sync excel templates``) or "all"; the trial balance always goes first.
+    tables: list[str] = []
+    # True: push now and answer with the result. False: start it and answer 202; poll /status.
+    wait: bool = False
+
+
+class SessionCodeBody(BaseModel):
+    next: str = "/"
 
 
 def create_app(services: Services) -> LocalGuard:
@@ -285,17 +346,13 @@ def create_app(services: Services) -> LocalGuard:
         month = fiscal_start_month
         if month is None:
             try:
-                state = s.states.load(tenant_id)
+                month = s.fiscal_start_month(tenant_id)
             except ValueError:
                 raise HTTPException(404, "unknown_tenant") from None
-            # The sync's history starts on the first day of a fiscal year.
-            month = date.fromisoformat(state.history_start).month if state else 1
         if not 1 <= month <= 12:
             raise HTTPException(400, "bad_fiscal_start_month")
         try:
-            # Default to the last complete month: comparing a few days of this month with all of
-            # the same month last year (or a full month of budget) misleads.
-            through = as_of or (date.today().replace(day=1) - timedelta(days=1))
+            through = as_of or _last_complete_month()
             table = analysis_tables.analysis_table(s.store, tenant_id, table_name, through, month)
         except ValueError:
             table = None
@@ -587,36 +644,209 @@ def create_app(services: Services) -> LocalGuard:
             info, table = s.store.read(tenant_id, "trial_balance")
         except (KeyError, ValueError):
             raise HTTPException(404, "no_trial_balance") from None
+        # The sheet named in the request, else the one chosen with Google Picker, else a new one.
+        chosen = s.sheet_targets.get(tenant_id).get("spreadsheet_id")
+        target = body.spreadsheet_id or chosen
+        if target and not sheets.SPREADSHEET_ID.match(target):
+            raise HTTPException(400, "bad_spreadsheet_id")
         client = sheets.SheetsClient(s.http, s.google().access_token)
         rows = table.to_pylist()
         try:
             return sheets.push_trial_balance(
                 client, rows, tenant_id=tenant_id, snapshot_id=info.snapshot_id,
                 as_of=info.params.get("as_of", ""), currency=rows[0]["currency"] if rows else "",
-                drill_base=s.settings.base_url, spreadsheet_id=body.spreadsheet_id,
+                drill_base=s.settings.base_url, spreadsheet_id=target, company_name=s.company_name(tenant_id),
             )
         except sheets.GoogleError as exc:
+            if target and target == chosen and not body.spreadsheet_id:
+                raise HTTPException(502, f"{exc}. This is the spreadsheet chosen for the company; choose "
+                                         "another with `yoraito-sync sheets pick`.") from None
             raise HTTPException(502, str(exc)) from None
+
+    # -- Google Picker: choose an existing sheet ------------------------------------------
+
+    def _picker_problem() -> tuple[str, str] | None:
+        """What stops the Picker page from working: (error code, what to do), or None."""
+        if not s.settings.google_client_id:
+            return "google_client_not_configured", "Fill in google_client_id and google_client_secret in settings.json."
+        if not (s.settings.google_api_key and s.settings.google_app_id):
+            return "google_picker_not_configured", ("Fill in google_api_key and google_app_id (the Cloud project "
+                                                    "number) in settings.json; the setup guide shows where they come from.")
+        if not s.google().connected():
+            return "google_not_connected", "Connect Google first: yoraito-sync google connect."
+        return None
+
+    @api.get("/sheets/pick")
+    def sheets_pick(tenant: str = ""):
+        if not _TENANT.match(tenant) or tenant in (".", ".."):
+            return _page("Unknown company", "<p>Open this page with <code>yoraito-sync sheets pick --tenant "
+                         "ID</code>.</p>", 404)
+        problem = _picker_problem()
+        if problem:
+            return _page("Google Picker is not ready", f"<p>{html.escape(problem[1])}</p>", 409)
+        return HTMLResponse(sheets.picker_page(tenant, s.company_name(tenant)), headers={
+            "Content-Security-Policy": sheets.PICKER_CSP,
+            # Google checks an API key's website restriction against the Referer: send the origin, no path.
+            "Referrer-Policy": "strict-origin",
+        })
+
+    @api.get("/sheets/pick.js")
+    def sheets_pick_js():
+        return Response(sheets.PICKER_JS, media_type="text/javascript")
+
+    @api.post("/api/v1/google/picker-token")
+    def google_picker_token():
+        """The page's way to the Picker's settings and a current access token, on this origin only."""
+        problem = _picker_problem()
+        if problem:
+            raise HTTPException(409, problem[0])
+        try:
+            token = s.google().access_token()
+        except sheets.GoogleError as exc:
+            raise HTTPException(502, str(exc)) from None
+        return {"access_token": token, "developer_key": s.settings.google_api_key, "app_id": s.settings.google_app_id}
+
+    @api.get("/api/v1/tenants/{tenant_id}/sheets/target")
+    def sheets_target(tenant_id: str):
+        return {"tenant_id": tenant_id, "spreadsheet_id": None, **s.sheet_targets.get(tenant_id)}
+
+    @api.post("/api/v1/tenants/{tenant_id}/sheets/target")
+    def sheets_target_set(tenant_id: str, body: SheetTargetBody):
+        if not _TENANT.match(tenant_id) or tenant_id in (".", ".."):
+            raise HTTPException(400, "invalid_tenant")
+        if not sheets.SPREADSHEET_ID.match(body.spreadsheet_id):
+            raise HTTPException(400, "bad_spreadsheet_id")
+        # Open it now: if picking did not give this app access, say so here, not at the next push.
+        try:
+            meta = sheets.SheetsClient(s.http, s.google().access_token).get(body.spreadsheet_id)
+        except sheets.GoogleError as exc:
+            raise HTTPException(502, f"yoraito-sync cannot open that spreadsheet ({exc})") from None
+        record = {
+            "spreadsheet_id": body.spreadsheet_id,
+            "title": (meta.get("properties") or {}).get("title", ""),
+            "url": meta.get("spreadsheetUrl") or f"https://docs.google.com/spreadsheets/d/{body.spreadsheet_id}/edit",
+            "chosen_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        }
+        s.sheet_targets.put(tenant_id, record)
+        return {"tenant_id": tenant_id, **record}
+
+    @api.delete("/api/v1/tenants/{tenant_id}/sheets/target")
+    def sheets_target_clear(tenant_id: str):
+        s.sheet_targets.remove(tenant_id)
+        return {"tenant_id": tenant_id, "spreadsheet_id": None}
+
+    # -- Microsoft: Excel for the web ------------------------------------------------------
+
+    # Microsoft ignores the port of a localhost redirect URI when matching it, so the app
+    # registration lists http://localhost/oauth/microsoft/callback once for every port.
+    microsoft_redirect = f"http://localhost:{port}/oauth/microsoft/callback"
+
+    @api.post("/api/v1/microsoft/connect")
+    def microsoft_connect():
+        auth = s.microsoft()
+        verifier, challenge = pkce_pair()
+        nonce = s.pending.start("microsoft", verifier=verifier)
+        return {"authorize_url": graph.authorize_url(auth.client_id, auth.tenant, microsoft_redirect,
+                                                     make_state(nonce, port), challenge)}
+
+    @api.get("/oauth/microsoft/callback")
+    def microsoft_callback(state: str = "", code: str = "", error: str = "", error_description: str = ""):
+        try:
+            pending = s.pending.finish(parse_state(state).nonce, "microsoft")
+        except (KeyError, ValueError):
+            return _page("Login link expired", "<p>Start the connection again from yoraito-sync.</p>", 400)
+        if error == "access_denied" or (not error and not code):
+            return _page("Microsoft login cancelled", "<p>Nothing was connected.</p>", 400)
+        if error:
+            reason = (error_description.splitlines() or [""])[0][:300]
+            return _page("Microsoft login failed", f"<p>{html.escape(error)}: {html.escape(reason)}</p>", 400)
+        try:
+            account = s.microsoft().exchange_code(code, pending.data["verifier"], microsoft_redirect)
+        except graph.MicrosoftError as exc:
+            return _page("Microsoft login failed", f"<p>{html.escape(str(exc))}</p>", 502)
+        who = f" as {html.escape(account)}" if account else ""
+        return _page("Microsoft connected", f"<p>Signed in{who}. yoraito-sync can now write its workbooks to "
+                     "OneDrive for Excel for the web. You can close this tab.</p>")
+
+    def _excel_online_push(tenant_id: str, template_ids: list[str]) -> dict:
+        record = s.excel_online.get(tenant_id)
+        result = {"started_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "tables": template_ids}
+        try:
+            client = graph.GraphClient(s.http, s.microsoft().access_token)
+            sheet_data = graph.template_sheets(s.store, tenant_id, template_ids, through=_last_complete_month(),
+                                               fiscal_start_month=s.fiscal_start_month(tenant_id))
+            name = graph.workbook_name(tenant_id, s.company_name(tenant_id))
+            result.update(ok=True, **graph.push_workbook(client, sheet_data, workbook=name, state=record,
+                                                         pushed_at=graph.utc_stamp()))
+        except (graph.MicrosoftError, httpx.HTTPError) as exc:
+            result.update(ok=False, error=str(exc) or type(exc).__name__)
+        except Exception as exc:  # recorded for the status route; the thread has nobody else to tell
+            result.update(ok=False, error=f"{type(exc).__name__}: {exc}")
+        result["finished_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        record["last_push"] = result
+        s.excel_online.put(tenant_id, record)
+        return result
+
+    @api.post("/api/v1/tenants/{tenant_id}/excel-online/push")
+    def excel_online_push(tenant_id: str, body: ExcelOnlinePushBody):
+        try:
+            template_ids = graph.pick_templates(body.tables)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from None
+        try:
+            s.store.read(tenant_id, "trial_balance")
+        except (KeyError, ValueError):
+            raise HTTPException(404, "no_trial_balance") from None
+        if not s.microsoft().connected():
+            raise HTTPException(409, "microsoft_not_connected")
+        outcome: dict = {}
+        started = s.excel_pushes.run(tenant_id, lambda: outcome.update(_excel_online_push(tenant_id, template_ids)),
+                                     wait=body.wait)
+        if not started:
+            raise HTTPException(409, "push_already_running")
+        if not body.wait:
+            return JSONResponse({"started": True, "tenant_id": tenant_id, "tables": template_ids}, status_code=202)
+        if not outcome.get("ok"):
+            raise HTTPException(502, outcome.get("error") or "push_failed")
+        return outcome
+
+    @api.get("/api/v1/tenants/{tenant_id}/excel-online/status")
+    def excel_online_status(tenant_id: str):
+        configured = bool(s.settings.ms_client_id)
+        auth = s.microsoft() if configured else None
+        record = s.excel_online.get(tenant_id)
+        return {
+            "tenant_id": tenant_id,
+            "running": s.excel_pushes.is_running(tenant_id),
+            "microsoft": {"configured": configured, "connected": bool(auth and auth.connected()),
+                          "account": auth.account() if auth else ""},
+            "workbook": {"name": record.get("name"), "url": record.get("url")} if record.get("item_id") else None,
+            "last_push": record.get("last_push"),
+        }
 
     # -- browser pages --------------------------------------------------------------
 
     @api.post("/api/v1/session-code")
-    def session_code():
+    def session_code(body: SessionCodeBody | None = None):
+        """A one-time link that signs the browser in to the daemon's pages, then opens ``next``."""
+        target = body.next if body else "/"
+        if not _NEXT_PATH.match(target):
+            raise HTTPException(400, "bad_next")
         code = secrets.token_urlsafe(24)
         with s.lock:
             now = time.monotonic()
-            for c in [c for c, t in s.session_codes.items() if now - t > 120]:
+            for c in [c for c, (t, _) in s.session_codes.items() if now - t > SESSION_CODE_SECONDS]:
                 del s.session_codes[c]
-            s.session_codes[code] = now
+            s.session_codes[code] = (now, target)
         return {"url": f"{s.settings.base_url}{SESSION_PATH}?code={code}"}
 
     @api.get(SESSION_PATH)
     def session(code: str = ""):
         with s.lock:
-            issued = s.session_codes.pop(code, None)
-        if issued is None or time.monotonic() - issued > 120:
+            issued, target = s.session_codes.pop(code, (None, "/"))
+        if issued is None or time.monotonic() - issued > SESSION_CODE_SECONDS:
             return _page("Link expired", "<p>Run <code>yoraito-sync open</code> again.</p>", 400)
-        response = RedirectResponse("/", status_code=303)
+        response = RedirectResponse(target, status_code=303)
         response.set_cookie(installkey.SESSION_COOKIE, installkey.browser_session_token(s.install_key()),
                             httponly=True, samesite="lax", path="/")
         return response

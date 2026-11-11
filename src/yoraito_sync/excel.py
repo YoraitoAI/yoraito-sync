@@ -12,7 +12,7 @@ A workbook holds these queries:
 
 Data, then Refresh All, pulls the latest stored data; template workbooks also
 refresh when opened. Excel for the web cannot reach 127.0.0.1, so it gets
-pushed data (Microsoft Graph) instead.
+pushed data (Microsoft Graph) instead: see :mod:`yoraito_sync.graph`.
 
 Templates (see :mod:`yoraito_sync.templates`) are built by driving Excel
 itself through COM on Windows (``excel_builder.ps1``), so the file Excel saves

@@ -60,6 +60,15 @@ class FakeCloud:
                 self.sheet_meta = {"spreadsheetId": "sheet123", "spreadsheetUrl": "https://docs.google.com/spreadsheets/d/sheet123/edit",
                                    "sheets": [{"properties": {"sheetId": 0, "title": body["sheets"][0]["properties"]["title"]}}]}
                 return httpx.Response(200, json=self.sheet_meta)
+            if request.method == "GET":
+                # An existing spreadsheet, e.g. one picked with Google Picker; "missing..." ones are not shared with the app.
+                sheet_id = path.split("/")[3]
+                if sheet_id.startswith("missing"):
+                    return httpx.Response(404, json={"error": {"message": "Requested entity was not found."}})
+                self.sheets_writes.append({"method": "GET", "path": path, "body": None})
+                return httpx.Response(200, json={
+                    "spreadsheetId": sheet_id, "spreadsheetUrl": f"https://docs.google.com/spreadsheets/d/{sheet_id}/edit",
+                    "properties": {"title": "Board pack"}, "sheets": [{"properties": {"sheetId": 7, "title": "Trial Balance"}}]})
             self.sheets_writes.append({"method": request.method, "path": path, "body": body})
             if path.endswith(":batchUpdate") and "/values" not in path:
                 return httpx.Response(200, json={"replies": []})

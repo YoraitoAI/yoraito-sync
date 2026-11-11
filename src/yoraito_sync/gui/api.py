@@ -40,6 +40,14 @@ MESSAGES = {
     "bad_environment": "qbo_environment in settings.json must be \"production\" or \"sandbox\".",
     "google_client_not_configured": "Google is not set up. Fill in google_client_id and google_client_secret "
                                     "in settings.json.",
+    "google_picker_not_configured": "choosing an existing sheet needs google_api_key and google_app_id in "
+                                    "settings.json.",
+    "google_not_connected": "Google is not connected yet. Click Connect Google first.",
+    "bad_spreadsheet_id": "that is not a Google Sheets link or ID.",
+    "microsoft_client_not_configured": "Microsoft is not set up. Fill in ms_client_id in settings.json.",
+    "bad_ms_tenant": "ms_tenant in settings.json must be common, organizations, consumers, a tenant id or a domain.",
+    "microsoft_not_connected": "Microsoft is not connected yet. Run `yoraito-sync microsoft connect`.",
+    "push_already_running": "a push for that company is already running.",
     "no_trial_balance": "that company has no trial balance yet. Sync it first.",
 }
 
