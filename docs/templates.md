@@ -49,11 +49,13 @@ Cash flow by quarter adds each quarter's months together, except cash at the beg
 
 ![Budget versus actual](templates/Budget-vs-Actual.png)
 
-More sheets: [trial balance](templates/Trial-Balance.png), [balance sheet](templates/Balance-Sheet.png), [cash flow](templates/Cash-Flow.png), [AR aging](templates/AR-Aging.png), [AP aging](templates/AP-Aging.png), [revenue by customer](templates/Revenue-by-Customer.png), [expense by vendor](templates/Expense-by-Vendor.png). These pictures are the demo company (`yoraito-sync demo load`), built and refreshed in Excel.
+More sheets: [trial balance](templates/Trial-Balance.png), [balance sheet](templates/Balance-Sheet.png), [cash flow](templates/Cash-Flow.png), [AR aging](templates/AR-Aging.png), [AP aging](templates/AP-Aging.png), [revenue by customer](templates/Revenue-by-Customer.png), [expense by vendor](templates/Expense-by-Vendor.png). These pictures are the demo company (**Load demo company** in the window, or `yoraito-sync demo load`), built and refreshed in Excel.
 
 ## Build a workbook
 
-On Windows with Excel installed, and yoraito-sync running:
+On Windows with Excel installed: in the Yoraito Sync window, choose the company, then **All templates** or one template in the Excel box, and click **Generate workbook** ([setup guide](SETUP-GUIDE.md#build-an-excel-workbook)).
+
+From a source install, with yoraito-sync running, the command line can build any set of templates:
 
 ```bash
 yoraito-sync excel templates
@@ -104,7 +106,7 @@ Three new templates would have meant three more catalog entries with the same qu
 
 ## Excel for the web
 
-Excel for the web cannot refresh these queries: they read from yoraito-sync on your own computer. `yoraito-sync excel-online push --tenant <id> --tables <template ids>` writes the same tables into a workbook in your OneDrive instead (setup in the [setup guide](SETUP-GUIDE.md#push-to-excel-for-the-web)). Each table is a sheet with the template's sheet name and columns, Key included, starting at row 4 under a title and a "Last pushed" line. They are plain ranges, not Excel tables, so look values up by column:
+Excel for the web cannot refresh these queries: they read from yoraito-sync on your own computer. **Push to Excel for the web** in the window (the template chosen in the Excel box, or all the company has data for), or `yoraito-sync excel-online push --tenant <id> --tables <template ids>` from a source install, writes the same tables into a workbook in your OneDrive instead (setup in the [setup guide](SETUP-GUIDE.md#push-to-excel-for-the-web)). Each table is a sheet with the template's sheet name and columns, Key included, starting at row 4 under a title and a "Last pushed" line. They are plain ranges, not Excel tables, so look values up by column:
 
 ```
 =XLOOKUP("35", 'Trial Balance'!G:G, 'Trial Balance'!D:D)
@@ -116,7 +118,7 @@ The helper columns `Section` and `Kind` stay visible there.
 
 | Query | Holds |
 |---|---|
-| `YoraitoKey` | The per-install key. If a refresh says the credentials are invalid, paste the output of `yoraito-sync key show` here. |
+| `YoraitoKey` | The per-install key. If a refresh says the credentials are invalid, paste the key from **Install key...** in the Yoraito Sync window (**Copy**) here, or the output of `yoraito-sync key show`. |
 | `YoraitoTenant` | The company (`qbo-<realm id>`) or consolidation group (`group-<name>`). Change it to point the workbook at another one. |
 | one per sheet | Reads `http://127.0.0.1:8765/api/v1/tenants/<tenant>/reports/<report>/table`, `/tables/<name>` or `/trial-balance`, with the key in a header. |
 

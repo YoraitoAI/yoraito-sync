@@ -127,15 +127,23 @@ def _groups(args, client: httpx.Client) -> None:
         print(json.dumps(_call(client, "POST", f"{base}/consolidate", json=body), indent=2))
 
 
+def mcp_config() -> dict:
+    """The entry an AI client's MCP settings need. The client starts the server itself: the installed app's
+    .exe with the one argument ``mcp`` (see ``__main__``), or the Python that runs this code."""
+    if getattr(sys, "frozen", False):
+        server = {"command": sys.executable, "args": ["mcp"]}
+    else:
+        server = {"command": sys.executable, "args": ["-m", "yoraito_sync.cli", "mcp"]}
+    return {"mcpServers": {"yoraito-sync": server}}
+
+
 def _mcp(action: str, settings: Settings, store: SecretStore) -> None:
     from yoraito_core.mcp import ToolAudit
     from yoraito_core.paths import app_dir
 
     audit = ToolAudit(app_dir(APP) / "mcp_tool_calls.jsonl")
     if action == "config":
-        # The client starts the server itself; the same Python that runs this command runs it.
-        print(json.dumps({"mcpServers": {"yoraito-sync": {
-            "command": sys.executable, "args": ["-m", "yoraito_sync.cli", "mcp"]}}}, indent=2))
+        print(json.dumps(mcp_config(), indent=2))
         return
     if action == "log":
         intact, broken_at = audit.verify()
@@ -146,10 +154,10 @@ def _mcp(action: str, settings: Settings, store: SecretStore) -> None:
         return
     from yoraito_core.mcp import DaemonClient
 
-    from .mcp_server import run_stdio
+    from .mcp_server import run_stdio, start_hint
 
     key = installkey.load_or_create(store, APP)
-    daemon = DaemonClient(settings.base_url, key, start_hint="Start it with: yoraito-sync serve")
+    daemon = DaemonClient(settings.base_url, key, start_hint=start_hint())
     run_stdio(daemon, audit, app_dir(APP) / "exports", key, settings.port)
 
 

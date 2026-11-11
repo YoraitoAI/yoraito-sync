@@ -107,7 +107,7 @@ It refuses to run while an account with a balance is unmapped or only suggested,
 ### 8. Read the results
 
 - **Report tables:** `/api/v1/tenants/group-acme-group/reports/ProfitAndLoss/table` and `/reports/BalanceSheet/table`, the same routes as a company's.
-- **Excel:** the trial balance, P&L by month and balance sheet templates read a group the same way ([Excel templates](templates.md#consolidation-groups)): `yoraito-sync excel template --tenant group-acme-group --out Group.xlsx`.
+- **Excel:** the trial balance, P&L by month and balance sheet templates read a group the same way ([Excel templates](templates.md#consolidation-groups)). The window lists the group in its Company list as "Consolidation group: ...", so **Generate workbook**, **Push to Google Sheets** and **Push to Excel for the web** work for it; from a source install, `yoraito-sync excel template --tenant group-acme-group --out Group.xlsx`.
 - **Drill-down:** `GET /api/v1/groups/group-acme-group/trial-balance` gives each line with every member account behind it (local amount, rate, translated amount, source reference), each elimination and each member's CTA. With `?as_of=2026-10-31` it computes the trial balance now without storing it.
 - **SQL:** `POST /api/v1/tenants/group-acme-group/query` over `trial_balance`, `consolidation_detail`, `coa_mapping`, `fx_rates` and `eliminations`.
 - **AI clients:** `sync_coa_map` runs every step above; `sync_report` and `sync_lineage` read a group like a company ([MCP](mcp.md)).

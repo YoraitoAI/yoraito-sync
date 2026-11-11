@@ -66,6 +66,14 @@ confirm it, enter exchange rates and eliminations, consolidate; then read the gr
 a company's (its tenant_id is the group id)."""
 
 
+def start_hint() -> str:
+    """What to do when the daemon does not answer. The installed app (a frozen .exe, which an AI client starts
+    as ``yoraito-sync.exe mcp``) has no ``serve`` command: its window and tray run the daemon."""
+    if getattr(sys, "frozen", False):
+        return "Start the Yoraito Sync app (Start menu or desktop shortcut)."
+    return "Start it with: yoraito-sync serve"
+
+
 def skill_text() -> str:
     return resources.files("yoraito_sync").joinpath("skills", "yoraito-sync.md").read_text(encoding="utf-8")
 
@@ -149,11 +157,17 @@ def add_tools(server, daemon: DaemonClient, audit: ToolAudit, exports_dir: Path,
             return connect_tally(company, host, port)
         else:
             names = {"xero": "Xero", "zoho": "Zoho Books", "netsuite": "NetSuite", "sage": "Sage Accounting"}
-            setup = {"xero": "set xero_client_id in yoraito-sync's settings.json",
-                     "zoho": "run `yoraito-sync zoho set-app` to save the Zoho app's client id and secret",
-                     "netsuite": "run `yoraito-sync netsuite set-app` to save the integration record's client id "
-                                 "and the https address of the relay page (netsuite_redirect_uri)",
-                     "sage": "run `yoraito-sync sage set-app` to save the Sage app's client id and secret"}
+            # The installed app has a Settings dialog for these; a source install has the commands too.
+            setup = {"xero": "an administrator enters the Xero app's client id in Yoraito Sync's Settings, on the "
+                             "Xero tab (it is xero_client_id in yoraito-sync's settings.json)",
+                     "zoho": "an administrator enters the Zoho app's client id and secret in Yoraito Sync's "
+                             "Settings, on the Zoho Books tab, or runs `yoraito-sync zoho set-app` from a source "
+                             "install",
+                     "netsuite": "an administrator enters the integration record's client id and the https address "
+                                 "of the relay page (netsuite_redirect_uri) in Yoraito Sync's Settings, on the "
+                                 "NetSuite tab, or runs `yoraito-sync netsuite set-app` from a source install",
+                     "sage": "an administrator enters the Sage app's client id and secret in Yoraito Sync's "
+                             "Settings, on the Sage tab, or runs `yoraito-sync sage set-app` from a source install"}
             body = None
             if provider == "netsuite":
                 if not account_id:
@@ -351,7 +365,7 @@ def register(server, context) -> None:
 
     settings = Settings.load()
     key = installkey.load_or_create(KeyringSecretStore("yoraito"), APP)
-    daemon = DaemonClient(settings.base_url, key, start_hint="Start it with: yoraito-sync serve")
+    daemon = DaemonClient(settings.base_url, key, start_hint=start_hint())
     add_tools(server, daemon, context.audit, app_dir(APP) / "exports", key, settings.port)
     server.skill(resources.files("yoraito_sync") / "skills" / "yoraito-sync.md")
 

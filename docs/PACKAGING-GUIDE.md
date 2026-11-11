@@ -4,9 +4,11 @@ The Windows build is one program, `yoraito-sync.exe`: the window, the tray icon 
 
 | File | What it is |
 |---|---|
-| `src/yoraito_sync/gui/app.py` | The Tkinter window. It uses the daemon already running on the configured port, or starts one in the same process. |
+| `src/yoraito_sync/__main__.py` | The `.exe`'s entry point: the window, or with the one argument `mcp` the MCP server an AI client starts. |
+| `src/yoraito_sync/gui/app.py` | The Tkinter window and its dialogs (Connect, Settings, Sync log, Install key, AI assistant). It uses the daemon already running on the configured port, or starts one in the same process. |
+| `src/yoraito_sync/gui/instance.py` | One window per Windows session and data folder: a named mutex, and a named event that brings the first window forward on a second start. |
 | `src/yoraito_sync/gui/tray.py` | The tray icon (pystray and Pillow, the `gui` extra): status every 30 seconds, sync all companies, open the dashboard, quit. |
-| `src/yoraito_sync/gui/api.py` | The window's and the tray's client for the daemon. It sends the install key on every call. |
+| `src/yoraito_sync/gui/api.py` | The window's and the tray's client for the daemon. It sends the install key on every call, and saves the Settings dialog's app secrets to the keychain and other values to settings.json. |
 | `packaging/yoraito-sync.spec` | The PyInstaller spec, one windowed `.exe`. |
 | `packaging/yoraito-sync.iss` | The Inno Setup script. It installs for the current user, so no admin rights are needed. |
 | `packaging/README.txt` | Installed next to the `.exe`: what the app does, how to start it, where the data lives. |

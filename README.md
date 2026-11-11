@@ -16,7 +16,7 @@ The product requirements are in [docs/PRD.md](docs/PRD.md). This page describes 
 | Schedule | Every company syncs every 60 minutes by default; Xero every 4 hours and Zoho every 6, because of their daily call limits; TallyPrime and NetSuite every 2 hours, to stay out of the way of a busy TallyPrime and of NetSuite's shared concurrency pool. |
 | Consolidation | Groups of companies from any of these systems: each company's accounts mapped to one standard chart (suggested, then confirmed by a person), exchange rates, eliminations, and a consolidated trial balance, P&L by month and balance sheet with drill-down to every member account ([consolidation](docs/consolidation.md)) |
 | AI clients | An MCP server with 11 tools for Claude, Cursor and others ([MCP](docs/mcp.md)). The AI reads and explains; every number comes from yoraito-sync. |
-| Windows app | A window, a tray icon and an installer script ([setup guide](docs/SETUP-GUIDE.md), [packaging](docs/PACKAGING-GUIDE.md)) |
+| Windows app | A window, a tray icon and an installer script ([setup guide](docs/SETUP-GUIDE.md), [packaging](docs/PACKAGING-GUIDE.md)). The window connects all six systems, Google and Microsoft, syncs (normal or full) and shows the sync log, builds workbooks, pushes to Google Sheets and Excel for the web, shows and replaces the install key, sets up an AI client, and has a Settings dialog for the app keys, so the installed app needs no command line. |
 
 Not built yet, from the PRD:
 - a screen for editing the chart-of-accounts mapping (today it is the API, the command line or an AI client);
@@ -46,7 +46,7 @@ Or start the Windows app with `uv run yoraito-sync gui` and click **Load demo co
 
 ## Connect a company
 
-Each system has its own setup, covered in [Connecting accounting systems](docs/connect.md). In short:
+Each system has its own setup, covered in [Connecting accounting systems](docs/connect.md). In the Windows app, an administrator enters the app keys in **Settings** and the accountant clicks **Connect...**; from source, in short:
 
 | System | One-time setup | Then |
 |---|---|---|

@@ -249,7 +249,7 @@ def test_not_set_up(api, services, tmp_path):
     services.secrets.delete(SAGE_APP_ENTRY)
     response = api.post("/api/v1/sage/connect")
     assert response.status_code == 409 and response.json()["detail"] == "sage_app_not_configured"
-    assert "yoraito-sync sage set-app" in MESSAGES["sage_app_not_configured"]
+    assert "in Settings, on the Sage tab" in MESSAGES["sage_app_not_configured"]  # the window's own dialog
     (missing,) = call_tools(services, tmp_path, ("sync_connect", {"provider": "sage"}))
     assert missing.is_error and "sage_app_not_configured" in missing.content[0].text
     assert "yoraito-sync sage set-app" in missing.content[0].text

@@ -7,7 +7,7 @@
 Every request passes a guard (`LocalGuard` in yoraito-core):
 - **Host check:** the Host header must be this computer's own address and port. This blocks DNS-rebinding pages.
 - **Origin check:** browser requests from other websites are refused.
-- **Install key:** API calls must carry the per-install key in the `X-Yoraito-Key` header. `yoraito-sync key show` prints it; `yoraito-sync key rotate` replaces it.
+- **Install key:** API calls must carry the per-install key in the `X-Yoraito-Key` header. **Install key...** in the window shows it and **Replace key...** replaces it; from a source install, `yoraito-sync key show` and `yoraito-sync key rotate`.
 - **Browser pages:** pages opened with **Open dashboard** in the tray menu (or `yoraito-sync open`) use a one-time code that becomes a session cookie. The code works once and for two minutes; an expired one shows a page that says to choose **Open dashboard** again.
 - **Open routes:** only the health check and the login callbacks work without the key.
 
@@ -34,6 +34,7 @@ Everything is under `~/.yoraito`. Set `YORAITO_HOME` to move it.
 - **Access tokens** are kept in memory only.
 - **Settings:** `settings.json` holds two Google values that look like secrets. `google_client_secret` belongs to a desktop OAuth client, which Google does not treat as confidential: every copy of a desktop app carries it, and the login still needs the user's consent and PKCE. `google_api_key` is a browser key for the Google Picker, sent to the browser by design and restricted to the Picker API. Nothing else in the file is secret.
 - **Logs** never contain secrets.
+- **The window's Settings dialog** saves app secrets in the keychain, under the entries the `set-app` commands use, and other values in `settings.json`; then it asks the daemon to read `settings.json` again (`POST /api/v1/settings/reload`, which takes no values, so no request can set `tally_allowed_hosts` or anything else). The port changes only when the daemon starts again.
 - **Uninstalling** keeps the keychain entries: the logins, the app secrets and the install key stay in Windows Credential Manager. To remove them, open Credential Manager > Windows Credentials and remove the entries named `yoraito` or ending in `@yoraito`. Other Yoraito tools use the same entries, so the uninstaller leaves them alone.
 
 ## What leaves this computer
@@ -46,7 +47,7 @@ Everything is under `~/.yoraito`. Set `YORAITO_HOME` to move it.
 
 - **How the templates read data:** Power Query asks the daemon for each table.
 - **What the workbook stores:** the install key, in the `YoraitoKey` parameter query, and the company id, in `YoraitoTenant`.
-- **Sharing a workbook:** the copy works only on a computer whose daemon has that key. Before sharing, replace the parameter, or run `key rotate`, which stops old copies.
+- **Sharing a workbook:** the copy works only on a computer whose daemon has that key. Before sharing, replace the parameter, or replace the key (**Replace key...**, or `key rotate`), which stops old copies.
 
 ## Sync schedule
 
@@ -66,7 +67,7 @@ Everything is under `~/.yoraito`. Set `YORAITO_HOME` to move it.
 
 ## AI clients
 
-The MCP server (`yoraito-sync mcp`) is started by the AI client and calls the daemon with the install key.
+The MCP server (`yoraito-sync mcp`, or the installed `yoraito-sync.exe mcp`; **Set up AI assistant...** in the window shows the client entry) is started by the AI client and calls the daemon with the install key.
 - **Read-only SQL:** queries run in a sandbox that refuses anything but a single SELECT, with file access switched off.
 - **What can reach the accounting system:** only `sync_pull` and `sync_connect`; nothing writes to it.
 - **Audit:** every tool call is logged in the audit file above.

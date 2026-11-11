@@ -159,6 +159,31 @@ def test_csv_export_keeps_formula_text_as_text(server, services):
     assert {r[1] for r in rows[1:]} == {"-5.25"}  # numbers stay numbers, minus sign and all
 
 
+def test_a_stopped_daemon_names_how_to_start_it(monkeypatch, tmp_path):
+    """The installed app has no `serve` command, so its MCP server says to start the app instead."""
+    import httpx
+
+    from yoraito_sync import cli, mcp_server
+
+    def refuse(request):
+        raise httpx.ConnectError("connection refused", request=request)
+
+    assert mcp_server.start_hint() == "Start it with: yoraito-sync serve"  # a source install
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    assert mcp_server.start_hint() == "Start the Yoraito Sync app (Start menu or desktop shortcut)."
+    daemon = DaemonClient(f"http://127.0.0.1:{PORT}", "k" * 43, http=httpx.Client(transport=httpx.MockTransport(refuse)),
+                          start_hint=mcp_server.start_hint())
+    server = build_server(daemon, ToolAudit(tmp_path / "audit.jsonl"), tmp_path / "exports", "k" * 43, PORT)
+    (status,) = call(server, ("sync_status", {}))
+    assert status.is_error and "Start the Yoraito Sync app (Start menu or desktop shortcut)." in status.content[0].text
+
+    started = []  # `yoraito-sync.exe mcp` builds its daemon client with the same hint
+    monkeypatch.setenv("YORAITO_HOME", str(tmp_path / "home"))
+    monkeypatch.setattr(mcp_server, "run_stdio", lambda daemon, *rest: started.append(daemon.start_hint))
+    cli.main(["--no-keychain", "mcp"])
+    assert started == ["Start the Yoraito Sync app (Start menu or desktop shortcut)."]
+
+
 def test_xlsx_export_explains_when_excel_is_missing(server, monkeypatch):
     monkeypatch.setattr(sys, "platform", "darwin")
     (result,) = call(server, ("sync_export", {"tenant_id": "demo"}))
