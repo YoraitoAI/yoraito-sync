@@ -99,6 +99,19 @@ def test_connect_returns_a_link_for_the_user(server):
     # Xero needs the app's client id in settings; without it the daemon says so.
     (xero,) = call(server, ("sync_connect", {"provider": "xero"}))
     assert xero.is_error and "xero_client_not_configured" in xero.content[0].text
+    assert "xero_client_id" in xero.content[0].text
+
+
+def test_connect_zoho(server, services):
+    # Without the Zoho app's keys the tool says how to add them.
+    (missing,) = call(server, ("sync_connect", {"provider": "zoho"}))
+    assert missing.is_error and "zoho_app_not_configured" in missing.content[0].text
+    assert "yoraito-sync zoho set-app" in missing.content[0].text
+    services.secrets.set("zoho:app", '{"client_id": "zoho-app", "client_secret": "zoho-secret"}')
+    (zoho,) = call(server, ("sync_connect", {"provider": "zoho"}))
+    assert not zoho.is_error
+    assert zoho.structured_content["authorize_url"].startswith("https://accounts.zoho.com/oauth/v2/auth?")
+    assert "zoho-secret" not in zoho.content[0].text
 
 
 def test_schedule_change(server, services):
