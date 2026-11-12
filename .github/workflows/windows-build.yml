@@ -64,12 +64,20 @@ jobs:
       # Only the installer (it contains the exe), kept for 7 days: the account's Actions storage
       # quota is shared with the other repositories, and both files together are about 205 MB.
       - uses: actions/upload-artifact@v4
+        id: upload
+        # Artifact storage is shared by every repository in the organisation. When it is full the upload
+        # fails although the build and the install test passed, so warn instead of failing the build.
+        continue-on-error: true
         with:
           name: yoraito-sync-setup-${{ env.APP_VERSION }}
           path: dist/yoraito-sync-setup.exe
           if-no-files-found: error
           retention-days: 7
           compression-level: 0  # already compressed by Inno Setup
+      - name: Warn when the installer couldn't be uploaded
+        if: steps.upload.outcome == 'failure'
+        shell: bash
+        run: echo "::warning::The installer built and installed, but the artifact upload failed. If the log says the storage quota was hit, an organisation admin deletes old artifacts (Settings, Actions)."
       - name: Release (tags only)
         if: startsWith(github.ref, 'refs/tags/v')
         shell: bash
