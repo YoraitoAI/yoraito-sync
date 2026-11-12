@@ -142,6 +142,20 @@ def test_syncing_the_demo_company_explains_why_not(services, key):
     assert err.value.code == "not_connected" and "nothing to sync" in str(err.value)
 
 
+def test_removing_a_company_from_the_window(services, key, monkeypatch):
+    api = real(services)
+    load_demo(services.store)
+    services.registry.add("qbo-123", "quickbooks", "123", "Cobalt Ridge")
+    assert api.remove_company("qbo-123") == {"tenant_id": "qbo-123", "disconnected": True, "login": "none",
+                                             "data_deleted": False}
+    assert [c["tenant_id"] for c in api.companies()] == ["demo"]
+    assert api.remove_company("demo", delete_data=True)["data_deleted"] is True
+    assert api.companies() == []
+    with pytest.raises(DaemonError) as err:
+        api.remove_company("demo")
+    assert err.value.code == "unknown_company" and "neither connected nor stored" in str(err.value)
+
+
 def test_errors_never_show_the_key():
     secrets = MemorySecretStore()
     key = installkey.load_or_create(secrets, APP)

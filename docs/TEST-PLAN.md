@@ -41,21 +41,22 @@ This plan covers testing for the first release of yoraito-sync: what is tested a
 
 `.github/workflows/tests.yml` runs on every pull request and every push to main, on ubuntu-latest and windows-latest: `uv sync --frozen --all-extras`, `ruff check src tests` (ruff 0.17.4: pyflakes and syntax errors) and the whole pytest suite. yoraito-core has the same workflow. The tests run the real code against fakes that answer in the shapes each vendor documents (Intuit, the hosted exchange, Google, Microsoft Graph, Xero, Zoho, TallyPrime, NetSuite, Sage); none calls a live service.
 
-The counts come from `pytest --collect-only`, one file at a time, on 11 November 2026; a parametrized test counts once per parameter set.
+The counts come from `pytest --collect-only`, one file at a time, on 13 November 2026; a parametrized test counts once per parameter set.
 
-yoraito-sync: 252 tests in 19 files.
+yoraito-sync: 261 tests in 20 files.
 
 | Area | Files (tests) | Tests |
 |---|---|---|
 | Daemon, local guard, QuickBooks and Google logins, drill page, formula text in Sheets | test_daemon.py (10) | 10 |
 | Sync loop, schedule, shared rate limiter, first sync on connect | test_sync_loop.py (14) | 14 |
-| Connect and sync per system | test_xero_sync.py (6), test_zoho_sync.py (6), test_tally_sync.py (25), test_netsuite_sync.py (12), test_sage_sync.py (9) | 58 |
+| Connect and sync per system | test_xero_sync.py (6), test_zoho_sync.py (6), test_tally_sync.py (25), test_netsuite_sync.py (13), test_sage_sync.py (9) | 59 |
 | Reports, ledger analyses, template specs, Power Query code, which templates a company has data for | test_analysis_tables.py (26), test_templates.py (12), test_excel.py (5), test_template_availability.py (14) | 57 |
 | Excel for the web | test_graph.py (20), test_excel_online.py (10) | 30 |
 | Google Picker and the chosen sheet | test_sheets_picker.py (8) | 8 |
 | Consolidation routes, the `groups` command, `sync_coa_map` | test_consolidation_api.py (11) | 11 |
 | MCP server, read-only SQL, lineage, schedule, CSV export | test_mcp_server.py (15), test_ai_api.py (12) | 27 |
-| Window and tray client: install key, messages, workbook build, connecting, the Settings dialog's checks and saving, groups, the AI assistant entry, a second start | test_gui_api.py (31) | 31 |
+| Window and tray client: install key, messages, workbook build, connecting, the Settings dialog's checks and saving, groups, the AI assistant entry, a second start, a tray without a display, removing a company | test_gui_api.py (33) | 33 |
+| Removing a company: logins revoked, shared or forgotten; stored books kept or deleted; what can't be removed | test_remove_company.py (6) | 6 |
 | settings.json: loading, and the message for a broken file | test_settings.py (6) | 6 |
 
 yoraito-core: 295 tests in 18 files.
@@ -87,7 +88,7 @@ What the automated tests cannot reach, and the manual levels below cover:
 
 ### 2.3 Manual tests on Windows
 
-175 cases in section 4, in 17 areas.
+177 cases in section 4, in 17 areas.
 
 ### 2.4 Live tests against real accounting accounts
 
@@ -161,7 +162,7 @@ Testing uses test companies only. A client's real books appear only in UAT, with
 
 ## 4. Manual test cases
 
-175 cases. The steps for each are in test-cases.csv; codes in its Needs column refer to section 3. Sections 5 to 7 add 120 more rows to the CSV (80 live checks, 30 security cases and 10 performance cases), 295 in all: 178 P1, 97 P2 and 20 P3.
+177 cases. The steps for each are in test-cases.csv; codes in its Needs column refer to section 3. Sections 5 to 7 add 120 more rows to the CSV (80 live checks, 30 security cases and 10 performance cases), 295 in all: 178 P1, 97 P2 and 20 P3.
 
 - P1: must pass for the release.
 - P2: should pass; a failure needs a fix or a release-owner decision recorded in its issue.
@@ -170,7 +171,7 @@ Testing uses test companies only. A client's real books appear only in UAT, with
 | Area | Cases | P1 | P2 | P3 |
 |---|---|---|---|---|
 | Installer | 22 | 11 | 10 | 1 |
-| Window and tray | 15 | 5 | 7 | 3 |
+| Window and tray | 17 | 6 | 8 | 3 |
 | Demo company | 8 | 6 | 0 | 2 |
 | QuickBooks Online | 4 | 4 | 0 | 0 |
 | Xero | 4 | 4 | 0 | 0 |
@@ -186,7 +187,7 @@ Testing uses test companies only. A client's real books appear only in UAT, with
 | MCP | 17 | 10 | 7 | 0 |
 | Command line | 14 | 9 | 5 | 0 |
 | Errors and messages | 15 | 7 | 8 | 0 |
-| Total | 175 | 108 | 55 | 12 |
+| Total | 177 | 109 | 56 | 12 |
 
 ### Installer
 
@@ -234,6 +235,8 @@ Testing uses test companies only. A client's real books appear only in UAT, with
 | WIN-13 | Company labels | P2 | Demo loaded and one company connected. | The connected company shows as '&lt;name&gt; (&lt;tenant id&gt;)' and the demo as 'demo'. |
 | WIN-14 | Second start uses the running app | P2 | App running. | The running window comes to the front; no second window or tray icon appears. |
 | WIN-15 | Display scaling | P3 | Windows display scale set to 150%. | Every button and label in the window is fully visible. |
+| WIN-16 | Remove a connected company, keeping its books | P1 | A connected company with at least one sync. | After Remove..., Yes, No: the message says it was removed and its login revoked; the company stays in the list without syncing; its Windows Credential Manager entry is gone; a workbook for it still refreshes. |
+| WIN-17 | Delete the demo company's books | P2 | Demo loaded. | After Remove... and Yes, demo leaves the Company list and %USERPROFILE%\.yoraito\storage\tenants\demo is gone. |
 
 ### Demo company
 
