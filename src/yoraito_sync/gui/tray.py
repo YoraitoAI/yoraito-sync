@@ -22,7 +22,9 @@ try:
     import pystray
     from PIL import Image, ImageDraw, ImageFont
     HAS_TRAY = True
-except ImportError:
+except Exception:  # noqa: BLE001
+    # Not only ImportError: on Linux, pystray picks its X11 backend at import and raises
+    # Xlib.error.DisplayNameError when there is no display (a server, CI). No tray then.
     HAS_TRAY = False
 
 POLL_SECONDS = 30

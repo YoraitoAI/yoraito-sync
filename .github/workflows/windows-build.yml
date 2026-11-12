@@ -2,7 +2,8 @@ name: Windows build
 
 # The Windows app: dist/yoraito-sync.exe (PyInstaller) and dist/yoraito-sync-setup.exe (Inno
 # Setup), built by scripts/build-windows.sh as on a developer's PC. Every push to main uploads
-# both as a workflow artifact; a tag v* also publishes them as a GitHub release.
+# the installer as a workflow artifact (7 days); a tag v* publishes both files as a GitHub
+# release, which does not count against the Actions storage quota.
 
 on:
   workflow_dispatch:
@@ -60,13 +61,15 @@ jobs:
           Start-Process "$dir\unins000.exe" -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -Wait
           Start-Sleep -Seconds 3
           if (Test-Path "$dir\yoraito-sync.exe") { throw "the uninstaller left yoraito-sync.exe behind" }
+      # Only the installer (it contains the exe), kept for 7 days: the account's Actions storage
+      # quota is shared with the other repositories, and both files together are about 205 MB.
       - uses: actions/upload-artifact@v4
         with:
-          name: yoraito-sync-windows-${{ env.APP_VERSION }}
-          path: |
-            dist/yoraito-sync.exe
-            dist/yoraito-sync-setup.exe
+          name: yoraito-sync-setup-${{ env.APP_VERSION }}
+          path: dist/yoraito-sync-setup.exe
           if-no-files-found: error
+          retention-days: 7
+          compression-level: 0  # already compressed by Inno Setup
       - name: Release (tags only)
         if: startsWith(github.ref, 'refs/tags/v')
         shell: bash

@@ -225,3 +225,24 @@ def test_the_window_and_tray_modules_import():
     import yoraito_sync.gui.tray as tray
 
     assert callable(app.main) and app.YoraitoSyncGUI and tray.TrayIcon
+
+
+def test_tray_module_loads_without_a_display(monkeypatch):
+    # On a Linux server or CI there is no display: pystray's X11 backend raises
+    # Xlib.error.DisplayNameError at import, not ImportError. The module must still load.
+    import importlib
+    import sys
+
+    import yoraito_sync.gui.tray as tray
+
+    class NoDisplay:
+        def find_spec(self, name, path=None, target=None):
+            if name == "pystray":
+                raise RuntimeError('Bad display name ""')
+            return None
+
+    monkeypatch.delitem(sys.modules, "pystray", raising=False)
+    monkeypatch.setattr(sys, "meta_path", [NoDisplay(), *sys.meta_path])
+    assert importlib.reload(tray).HAS_TRAY is False
+    monkeypatch.undo()
+    importlib.reload(tray)
