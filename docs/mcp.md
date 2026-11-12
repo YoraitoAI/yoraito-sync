@@ -22,7 +22,7 @@ yoraito-sync includes an MCP server, so Claude Desktop, Claude Code, Cursor, Ope
 
 | Tool | What it does | Changes anything? |
 |---|---|---|
-| `sync_status` | Connected companies, last sync and outcome, schedule | no |
+| `sync_status` | Connected companies with their last sync and outcome; companies stored but not connected (the sample company `demo`); consolidation groups; the schedule | no |
 | `sync_connect` | A login link for the user to open (QuickBooks, Xero, Zoho Books, NetSuite with `account_id`, Sage Accounting), or, for TallyPrime (`company`, optional `host` and `port`), the connected company itself | starts a login; TallyPrime is connected at once |
 | `sync_pull` | Sync a company now (optionally wait for the result) | calls the accounting system |
 | `sync_reports` | Which reports and analyses are available | no |

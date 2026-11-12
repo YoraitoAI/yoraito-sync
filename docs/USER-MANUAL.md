@@ -794,7 +794,7 @@ Yoraito Sync includes an MCP server, so an AI assistant such as Claude Desktop, 
 
 | Tool | What it does | Changes anything |
 |---|---|---|
-| `sync_status` | Connected companies, their last sync and its outcome, the schedule | no |
+| `sync_status` | Connected companies with their last sync and its outcome, companies that are stored but not connected (such as the sample company `demo`), consolidation groups, and the schedule | no |
 | `sync_connect` | Gives you a login link to open (QuickBooks, Xero, Zoho Books, NetSuite, Sage Accounting), or connects a TallyPrime company at once | starts a login |
 | `sync_pull` | Syncs a company now | calls the accounting system |
 | `sync_reports` | Lists the reports and analyses available for a company | no |

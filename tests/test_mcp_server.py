@@ -72,6 +72,17 @@ def test_reading_tools(server):
     assert lineage.structured_content["ledger"]["difference_from_trial_balance"] == "0.0000"
 
 
+def test_status_lists_stored_companies_an_ai_can_read(server, services):
+    """With only the sample company loaded nothing is connected, but the AI still has to find `demo`."""
+    (status,) = call(server, ("sync_status", {}))
+    content = status.structured_content
+    assert content["companies"] == []
+    assert [c["tenant_id"] for c in content["stored_companies"]] == ["demo"]
+    assert content["stored_companies"][0]["note"] == "The built-in sample company."
+    assert content["stored_companies"][0]["trial_balance_stored_at"]
+    assert content["groups"] == []
+
+
 def test_diff_between_the_last_two_syncs(server, services):
     (first,) = call(server, ("sync_diff", {"tenant_id": "demo"}))
     assert first.is_error and "Only one trial balance" in first.content[0].text
