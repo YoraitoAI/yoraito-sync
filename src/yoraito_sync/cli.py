@@ -363,8 +363,8 @@ def main(argv: list[str] | None = None) -> None:
         redirect = input("The relay page's https address, registered as the record's redirect URI "
                          f"[{settings.netsuite_redirect_uri or 'none'}]: ").strip()
         if redirect and not redirect.lower().startswith("https://"):
-            sys.exit("The redirect URI must be https:// (NetSuite refuses http://). Host spike/relay/netsuite.html "
-                     "on an https address and enter that.")
+            sys.exit("The redirect URI must be https:// (NetSuite refuses http://). Press Enter to keep Yoraito's "
+                     "hosted relay, or host spike/relay/netsuite.html on your own https address and enter that.")
         if not client_id:
             sys.exit("The client ID is required.")
         store.set(NETSUITE_APP_ENTRY, json.dumps({"client_id": client_id, "client_secret": client_secret}))

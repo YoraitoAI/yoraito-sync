@@ -82,11 +82,15 @@ Limits to know:
 
 NetSuite only sends a login back to an `https://` address, never to `http://127.0.0.1`, so the login returns through a relay page: a static page that forwards NetSuite's reply to yoraito-sync on this computer.
 
-1. **Host the relay page.** Put `spike/relay/netsuite.html` on any static https host (GitHub Pages, the firm's website, an S3 bucket behind HTTPS). The page holds no secrets and calls no server. It forwards `code`, `state` and `company` to `http://127.0.0.1:<port>/oauth/netsuite/callback`, where the port comes from the login's `state`, and to nowhere else. The login uses PKCE, so a code that leaks from the host's logs is useless without the verifier, which never leaves yoraito-sync.
+1. **The relay page.**
+   - **Hosted by Yoraito:** https://yoraitoai.github.io/netsuite-relay/ (the `YoraitoAI/netsuite-relay` repository on GitHub Pages). yoraito-sync uses it by default.
+   - **Your own copy:** a firm that prefers to host it itself can put `spike/relay/netsuite.html` on any static https host and set `netsuite_redirect_uri` to that address.
+   - **What it does:** the page holds no secrets and calls no server. It forwards `code`, `state` and `company` to `http://127.0.0.1:<port>/oauth/netsuite/callback`, where the port comes from the login's `state`, and to nowhere else.
+   - **Why a leaked code doesn't matter:** the login uses PKCE, so a code that leaks from the host's logs is useless without the verifier, which never leaves yoraito-sync.
 2. **Turn on the features.** In NetSuite: Setup > Company > Enable Features > SuiteCloud, tick **REST Web Services** and **OAuth 2.0**.
-3. **Create an integration record.** Setup > Integration > Manage Integrations > New. Under OAuth 2.0 tick **Authorization Code Grant** and the **REST Web Services** scope, enter the relay page's https address as the **Redirect URI**, and tick **Public Client** (no client secret; recommended). Save, and copy the client id. A confidential record (Public Client not ticked) also works; keep its client secret too.
+3. **Create an integration record.** Setup > Integration > Manage Integrations > New. Under OAuth 2.0 tick **Authorization Code Grant** and the **REST Web Services** scope, enter the relay page's address (`https://yoraitoai.github.io/netsuite-relay/` unless you host your own) as the **Redirect URI**, and tick **Public Client** (no client secret; recommended). Save, and copy the client id. A confidential record (Public Client not ticked) also works; keep its client secret too.
 4. **Give the role access.** The role you sign in with needs the "Log in using OAuth 2.0 Access Tokens" and "REST Web Services" permissions, and view access to transactions, accounts, subsidiaries and accounting periods. SuiteQL only returns what the role can see.
-5. Run `yoraito-sync netsuite set-app`. It saves the client id (and secret, if any) in the keychain and the relay page's address as `netsuite_redirect_uri`.
+5. Run `yoraito-sync netsuite set-app`. It saves the client id (and secret, if any) in the keychain. Press Enter at the relay question to keep the hosted relay, or enter your own copy's address.
 
 Then run `yoraito-sync netsuite connect --account 1234567` (a sandbox looks like `1234567_SB1`; the id is under Setup > Company > Company Information). With OneWorld, each active subsidiary becomes its own company, `netsuite-<account>-<subsidiary id>`, in that subsidiary's base currency, so its trial balance balances on its own; elimination subsidiaries are skipped. Without OneWorld the account is one company, `netsuite-<account>`.
 

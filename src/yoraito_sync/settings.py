@@ -67,8 +67,9 @@ class Settings:
     # NetSuite: the integration record's client id (and its secret, unless it is a public client)
     # live in the keychain (`yoraito-sync netsuite set-app`). NetSuite refuses http:// redirect
     # URIs, so this is the https address of the relay page (spike/relay/netsuite.html) that is
-    # registered on the integration record and forwards the login to this daemon.
-    netsuite_redirect_uri: str = ""
+    # registered on the integration record and forwards the login to this daemon. Yoraito hosts
+    # it (YoraitoAI/netsuite-relay on GitHub Pages); a firm can host its own copy and set this.
+    netsuite_redirect_uri: str = "https://yoraitoai.github.io/netsuite-relay/"
     # NetSuite sets no daily limit for REST web services, but every query holds one of the
     # account's concurrency slots (5 on the Standard tier), which the customer's other
     # integrations share. The client keeps at most two in flight; every 2 hours keeps
