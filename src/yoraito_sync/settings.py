@@ -14,6 +14,10 @@ from yoraito_core.paths import app_dir
 from . import APP
 
 
+class SettingsError(Exception):
+    """settings.json (or a ``YORAITO_SYNC_*`` variable) cannot be read. The message says where and what to do."""
+
+
 @dataclass
 class Settings:
     port: int = 8765
@@ -82,15 +86,27 @@ class Settings:
 
     @classmethod
     def load(cls) -> Settings:
+        """The settings file with environment overrides; :class:`SettingsError` when the file is not valid JSON."""
         path = app_dir(APP) / "settings.json"
-        data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+        try:
+            data = json.loads(path.read_text(encoding="utf-8-sig")) if path.exists() else {}
+        except json.JSONDecodeError as exc:
+            raise SettingsError(f"settings.json is not valid JSON at line {exc.lineno} ({exc.msg}); fix or delete "
+                                f"it. It is {path}") from None
+        except UnicodeDecodeError:
+            raise SettingsError(f"settings.json is not UTF-8 text; fix or delete it. It is {path}") from None
+        if not isinstance(data, dict):
+            raise SettingsError(f"settings.json must hold one JSON object ({{...}}); fix or delete it. It is {path}")
         known = {f.name: f for f in fields(cls)}
         settings = cls(**{k: v for k, v in data.items() if k in known})
         for name, spec in known.items():
             env = os.environ.get(f"YORAITO_SYNC_{name.upper()}")
             if env is not None:
                 if spec.type in (int, "int"):
-                    value = int(env)
+                    try:
+                        value = int(env)
+                    except ValueError:
+                        raise SettingsError(f"YORAITO_SYNC_{name.upper()} must be a whole number, not {env!r}") from None
                 elif spec.type in (bool, "bool"):
                     value = env.strip().lower() in ("1", "true", "yes", "on")
                 elif spec.type == "list[str]":  # comma-separated

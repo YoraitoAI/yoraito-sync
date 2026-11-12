@@ -211,6 +211,19 @@ class DaemonApi:
         """A one-time link that opens the daemon's own pages in the browser."""
         return self.post("/api/v1/session-code")["url"]
 
+    def templates_for(self, tenant_id: str) -> list[dict]:
+        """The template catalog with ``available`` and ``reason`` for one company or group."""
+        return self.get("/api/v1/excel/templates", tenant=tenant_id)["templates"]
+
+    def plan_workbook(self, tenant_id: str, template_id: str | None) -> tuple[list[str], list[dict]]:
+        """The templates to build for ``template_id`` (None: all of them) and the ones skipped for having no
+        data. A single template without data raises :class:`~yoraito_sync.templates.NoTemplateData`,
+        before anything starts Excel."""
+        from .. import templates
+
+        return templates.choose_available([template_id] if template_id else None, self.templates_for(tenant_id),
+                                          tenant_id)
+
     def build_workbook(self, tenant_id: str, template_ids: Iterable[str], out: str | Path) -> dict:
         """Build a template workbook with Excel: the same code as ``yoraito-sync excel template``.
 

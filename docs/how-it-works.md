@@ -8,7 +8,7 @@ Every request passes a guard (`LocalGuard` in yoraito-core):
 - **Host check:** the Host header must be this computer's own address and port. This blocks DNS-rebinding pages.
 - **Origin check:** browser requests from other websites are refused.
 - **Install key:** API calls must carry the per-install key in the `X-Yoraito-Key` header. `yoraito-sync key show` prints it; `yoraito-sync key rotate` replaces it.
-- **Browser pages:** pages opened with `yoraito-sync open` use a one-time code that becomes a session cookie.
+- **Browser pages:** pages opened with **Open dashboard** in the tray menu (or `yoraito-sync open`) use a one-time code that becomes a session cookie. The code works once and for two minutes; an expired one shows a page that says to choose **Open dashboard** again.
 - **Open routes:** only the health check and the login callbacks work without the key.
 
 ## Where data is kept
@@ -18,7 +18,7 @@ Everything is under `~/.yoraito`. Set `YORAITO_HOME` to move it.
 | Path | What |
 |---|---|
 | `~/.yoraito/storage/tenants/<company>/<dataset>/<partition>/<snapshot>.parquet` | The synced books. The general ledger is partitioned by month, and reports by the parameters they were run with. |
-| `~/.yoraito/sync/settings.json` | Settings. No secrets. |
+| `~/.yoraito/sync/settings.json` | Settings. No tokens or app secrets, except the two Google values described under Secrets. |
 | `~/.yoraito/sync/connections.json` | The connected companies |
 | `~/.yoraito/sync/sync_log.jsonl` | One line per sync: what changed, notes, errors |
 | `~/.yoraito/sync/mcp_tool_calls.jsonl` | Every MCP tool call, hash-chained so edits and deletions show |
@@ -32,7 +32,9 @@ Everything is under `~/.yoraito`. Set `YORAITO_HOME` to move it.
 
 - **What goes in the keychain:** refresh tokens, app client secrets and the install key go in the operating system's keychain (Windows Credential Manager, macOS Keychain). Windows limits an entry to 1,280 characters, so longer values are split across entries.
 - **Access tokens** are kept in memory only.
-- **Settings and logs** never contain secrets.
+- **Settings:** `settings.json` holds two Google values that look like secrets. `google_client_secret` belongs to a desktop OAuth client, which Google does not treat as confidential: every copy of a desktop app carries it, and the login still needs the user's consent and PKCE. `google_api_key` is a browser key for the Google Picker, sent to the browser by design and restricted to the Picker API. Nothing else in the file is secret.
+- **Logs** never contain secrets.
+- **Uninstalling** keeps the keychain entries: the logins, the app secrets and the install key stay in Windows Credential Manager. To remove them, open Credential Manager > Windows Credentials and remove the entries named `yoraito` or ending in `@yoraito`. Other Yoraito tools use the same entries, so the uninstaller leaves them alone.
 
 ## What leaves this computer
 
@@ -48,7 +50,10 @@ Everything is under `~/.yoraito`. Set `YORAITO_HOME` to move it.
 
 ## Sync schedule
 
-- **Frequency:** every connected company syncs every `sync_interval_minutes` (60). Xero companies use `xero_sync_interval_minutes` (240), Zoho `zoho_sync_interval_minutes` (360), TallyPrime `tally_sync_interval_minutes` (120), NetSuite `netsuite_sync_interval_minutes` (120) and Sage `sage_sync_interval_minutes` (60). Set the interval to 0 to turn the schedule off.
+- **Checks:** while the daemon runs, it checks every `sync_interval_minutes` (60) which connected companies are due. The first check comes one interval after the daemon starts.
+- **Intervals per system:** a company is due when its system's interval has passed since its last sync started. QuickBooks companies use `sync_interval_minutes` itself; Xero `xero_sync_interval_minutes` (240), Zoho `zoho_sync_interval_minutes` (360), TallyPrime `tally_sync_interval_minutes` (120), NetSuite `netsuite_sync_interval_minutes` (120) and Sage `sage_sync_interval_minutes` (60).
+- **Checks set the pace:** a company syncs at the first check after its interval has passed. With checks every 60 minutes, a 90-minute interval syncs every 2 hours, and an interval shorter than `sync_interval_minutes` syncs at every check, never more often.
+- **Turning it off:** only `sync_interval_minutes` set to 0 turns the schedule off, for every company. A per-system interval of 0 means "sync at every check". With the schedule off, Sync now (or `yoraito-sync sync now`) still works.
 - **After connecting:** a company gets a full sync straight away (`sync_on_connect`).
 - **Incremental syncs:** each pulls again the ledger months that changed, plus the current and previous month.
   - QuickBooks: from change data capture, which covers 30 days.

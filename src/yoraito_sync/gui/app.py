@@ -27,7 +27,7 @@ from yoraito_core.secretstore import SecretStore
 from yoraito_core.storage import SnapshotStore
 
 from .. import APP, __version__, templates
-from ..settings import Settings
+from ..settings import Settings, SettingsError
 from .api import DaemonApi, default_secrets, open_path
 
 ALL_TEMPLATES = "All templates"
@@ -35,10 +35,18 @@ REFRESH_MS = 30_000
 TITLE = "Yoraito Sync"
 
 
+def load_settings() -> tuple[Settings | None, str]:
+    """The settings, or why they cannot be read, for a dialog rather than a traceback."""
+    try:
+        return Settings.load(), ""
+    except SettingsError as exc:
+        return None, str(exc)
+
+
 class YoraitoSyncGUI:
-    def __init__(self, root: tk.Tk, secrets: SecretStore) -> None:
+    def __init__(self, root: tk.Tk, secrets: SecretStore, settings: Settings | None = None) -> None:
         self.root = root
-        self.settings = Settings.load()
+        self.settings = settings or Settings.load()
         self.secrets = secrets
         self.api = DaemonApi(self.settings, secrets)
         self.tray = None
@@ -329,7 +337,13 @@ class YoraitoSyncGUI:
         if tenant is None:
             return
         choice = self.template_var.get()
-        ids = templates.ALL_TEMPLATES if choice == ALL_TEMPLATES else [self._templates[choice]]
+        template_id = None if choice == ALL_TEMPLATES else self._templates[choice]
+        # Which templates have data comes first: a single one without data is refused, and "All templates"
+        # leaves out the ones without, before Excel starts.
+        self._background("Could not build the workbook", lambda: self.api.plan_workbook(tenant, template_id),
+                         lambda plan: self._save_workbook(tenant, *plan))
+
+    def _save_workbook(self, tenant: str, ids: list[str], skipped: list[dict]) -> None:
         out = filedialog.asksaveasfilename(parent=self.root, title="Save the workbook as",
                                            defaultextension=".xlsx", initialfile=f"Yoraito-{tenant}.xlsx",
                                            filetypes=[("Excel workbook", "*.xlsx")], confirmoverwrite=False)
@@ -345,12 +359,17 @@ class YoraitoSyncGUI:
             self._error(message)
 
         self._background("Could not build the workbook", lambda: self.api.build_workbook(tenant, ids, out),
-                         self._workbook_built, on_error=failed)
+                         lambda result: self._workbook_built(result, skipped), on_error=failed)
 
-    def _workbook_built(self, result: dict) -> None:
+    def _workbook_built(self, result: dict, skipped: list[dict] | None = None) -> None:
         self.last_workbook = Path(result["out"])
-        self.excel_status.config(text=f"Saved {self.last_workbook}")
-        if messagebox.askyesno(TITLE, f"Saved {self.last_workbook.name}. Open it in Excel now?", parent=self.root):
+        self.excel_status.config(text=f"Saved {self.last_workbook}" + (f". Skipped {len(skipped)} without data."
+                                                                        if skipped else ""))
+        note = "".join(f"  {t['title']}: {t['reason']}\n" for t in skipped or [])
+        if note:
+            note = f"Left out, because the company has no data for them:\n{note}\n"
+        if messagebox.askyesno(TITLE, f"Saved {self.last_workbook.name}.\n\n{note}Open it in Excel now?",
+                               parent=self.root):
             self._open(self.last_workbook)
 
     def _open_excel(self) -> None:
@@ -404,8 +423,14 @@ def main(secrets: SecretStore | None = None) -> None:
     for name in ("stdout", "stderr"):
         if getattr(sys, name) is None:
             setattr(sys, name, open(os.devnull, "w", encoding="utf-8"))
+    settings, problem = load_settings()
     root = tk.Tk()
-    YoraitoSyncGUI(root, secrets or default_secrets())
+    if settings is None:
+        root.withdraw()
+        messagebox.showerror(TITLE, f"Yoraito Sync cannot start: {problem}", parent=root)
+        root.destroy()
+        return
+    YoraitoSyncGUI(root, secrets or default_secrets(), settings)
     root.mainloop()
 
 

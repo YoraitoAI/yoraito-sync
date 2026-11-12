@@ -173,13 +173,22 @@ def build_workbook(spec: dict, out: Path, install_key: str, timeout: int = 600) 
         spec_path = Path(tmp) / "spec.json"
         spec_path.write_text(json.dumps(spec), encoding="utf-8")
         env = {**os.environ, "YORAITO_KEY": install_key}
-        proc = subprocess.run(
-            ["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", str(script_path),
-             "-SpecPath", str(spec_path), "-Out", str(out)],
-            capture_output=True, text=True, env=env, timeout=timeout,
-            # From the windowed app, PowerShell would otherwise open a console window for the build.
-            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-        )
+        try:
+            proc = subprocess.run(
+                ["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File",
+                 str(script_path), "-SpecPath", str(spec_path), "-Out", str(out)],
+                capture_output=True, text=True, env=env, timeout=timeout,
+                # From the windowed app, PowerShell would otherwise open a console window for the build.
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+        except subprocess.TimeoutExpired:
+            # Python's own message would show the builder's command line. Stopping PowerShell skips
+            # the script's cleanup, so the hidden Excel it started can still be running.
+            minutes = max(1, round(timeout / 60))
+            raise BuildError(
+                f"Excel did not finish building the workbook within {minutes} minute{'s' if minutes != 1 else ''}. "
+                "Excel may still be running in the background: end Microsoft Excel in Task Manager, delete "
+                f"{out.name} if it was created, then try again with fewer templates.") from None
     lines = [line for line in proc.stdout.splitlines() if line.strip().startswith("{")]
     if proc.returncode != 0 or not lines:
         detail = (proc.stderr or proc.stdout).strip().splitlines()[-6:]

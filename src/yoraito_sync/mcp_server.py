@@ -37,6 +37,7 @@ from yoraito_core.mcp import DaemonClient, DaemonError, ToolAudit, audited, crea
 from . import __version__, excel, mcp_coa
 from . import templates as template_catalog
 from .analysis_tables import ANALYSES
+from .graph import safe_text
 
 SKILL_URI = "yoraito://skills/yoraito-sync"
 _FILE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 _.-]{0,100}$")
@@ -67,6 +68,17 @@ a company's (its tenant_id is the group id)."""
 
 def skill_text() -> str:
     return resources.files("yoraito_sync").joinpath("skills", "yoraito-sync.md").read_text(encoding="utf-8")
+
+
+def csv_cell(value):
+    """A CSV cell: numbers as they are, text that Excel would run as a formula (``=``, ``+``, ``-``, ``@``,
+    tab, carriage return first) with a leading apostrophe, as Excel for the web pushes do. Names and
+    memos come from the accounting system, so one could be ``=HYPERLINK(...)``."""
+    if value is None:
+        return ""
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return value
+    return safe_text(str(value))
 
 
 def _rows(table: dict, max_rows: int) -> dict:
@@ -246,7 +258,9 @@ def add_tools(server, daemon: DaemonClient, audit: ToolAudit, exports_dir: Path,
     def sync_export(tenant_id: str, format: Literal["xlsx", "csv"] = "xlsx", templates: list[str] | None = None,
                     report: str | None = None, file_name: str | None = None) -> dict[str, Any]:
         """Write a file the user can open, in yoraito-sync's exports folder (never overwriting).
-        xlsx: an Excel workbook of templates that refresh from yoraito-sync (Windows with Excel; default all of them).
+        xlsx: an Excel workbook of templates that refresh from yoraito-sync (Windows with Excel). By default every
+        template the company has data for; the result's skipped lists the others and why. Named templates without
+        data are refused.
         csv: one report or analysis as a CSV file (name it in report)."""
         exports_dir.mkdir(parents=True, exist_ok=True)
         stem = file_name or f"{tenant_id}-{report or 'templates'}-{date.today().isoformat()}"
@@ -257,23 +271,28 @@ def add_tools(server, daemon: DaemonClient, audit: ToolAudit, exports_dir: Path,
         if path.exists():
             raise ValueError(f"{path.name} already exists in the exports folder; choose another file_name")
         if format == "xlsx":
-            spec = template_catalog.workbook_spec(templates or template_catalog.default_templates(tenant_id),
-                                                  tenant_id, port)
+            listed = daemon.get("/api/v1/excel/templates", tenant=tenant_id)["templates"]
+            try:
+                chosen, skipped = template_catalog.choose_available(templates, listed, tenant_id)
+            except ValueError as exc:
+                raise ToolError(str(exc)) from None
+            spec = template_catalog.workbook_spec(chosen, tenant_id, port)
             try:
                 built = excel.build_workbook(spec, path, install_key)
             except excel.BuildError as exc:
                 raise ToolError(str(exc)) from None
-            return {"path": str(path), "sheets": built["sheets"]}
+            return {"path": str(path), "sheets": built["sheets"],
+                    "skipped": [{"template": t["id"], "reason": t["reason"]} for t in skipped]}
         if not report:
             raise ValueError("csv export needs report (a name from sync_reports)")
         table = report_table(tenant_id, report)
         columns = [c["name"] if isinstance(c, dict) else c for c in table.get("columns") or []] or \
             list((table.get("rows") or [{}])[0].keys())
         with path.open("w", newline="", encoding="utf-8-sig") as fh:
-            writer = csv.DictWriter(fh, fieldnames=columns, extrasaction="ignore")
-            writer.writeheader()
+            writer = csv.writer(fh)
+            writer.writerow([csv_cell(str(c)) for c in columns])
             for row in table.get("rows") or []:
-                writer.writerow(row)
+                writer.writerow([csv_cell(row.get(c)) for c in columns])
         return {"path": str(path), "rows": len(table.get("rows") or [])}
 
     @server.tool(name="sync_coa_map", description=mcp_coa.DESCRIPTION, annotations=CHANGES)

@@ -61,7 +61,7 @@ from yoraito_core.secretstore import KeyringSecretStore, MemorySecretStore, Secr
 from yoraito_core.storage import SnapshotStore
 
 from . import APP
-from .settings import Settings
+from .settings import Settings, SettingsError
 
 NETSUITE_APP_ENTRY = "netsuite:app"  # the daemon's NETSUITE_APP_ENTRY
 
@@ -190,7 +190,8 @@ def main(argv: list[str] | None = None) -> None:
     ex = sub.add_parser("excel")
     ex.add_argument("action", choices=["m", "template", "templates"])
     ex.add_argument("--tenant")
-    ex.add_argument("--template", action="append", help="template id; repeat for several (default: all)")
+    ex.add_argument("--template", action="append",
+                    help="template id; repeat for several (default: every template the company has data for)")
     ex.add_argument("--out", help="template: the .xlsx file to write")
     qbo = sub.add_parser("qbo")
     qbo.add_argument("action", choices=["set-app", "connect", "pull", "sync"])
@@ -250,7 +251,10 @@ def main(argv: list[str] | None = None) -> None:
     mc.add_argument("action", nargs="?", default="run", choices=["run", "config", "log"])
     args = parser.parse_args(argv)
 
-    settings = Settings.load()
+    try:
+        settings = Settings.load()
+    except SettingsError as exc:
+        sys.exit(str(exc))
     store = _secrets(args)
 
     if args.cmd == "serve":
@@ -284,9 +288,14 @@ def main(argv: list[str] | None = None) -> None:
             return
         if not args.out:
             sys.exit("--out is required, for example --out Yoraito-Reports.xlsx")
+        # Which templates the company has data for, before Excel starts: without --template only those are
+        # built; a --template without data is refused.
+        listed = _call(_api(settings, store), "GET", "/api/v1/excel/templates", params={"tenant": args.tenant})
         try:
-            spec = templates.workbook_spec(args.template or templates.default_templates(args.tenant), args.tenant,
-                                           settings.port)
+            chosen, skipped = templates.choose_available(args.template, listed["templates"], args.tenant)
+            if skipped:
+                print(templates.describe_skipped(skipped), file=sys.stderr)
+            spec = templates.workbook_spec(chosen, args.tenant, settings.port)
             result = excel.build_workbook(spec, Path(args.out), installkey.load_or_create(store, APP))
         except (ValueError, excel.BuildError) as exc:
             sys.exit(str(exc))

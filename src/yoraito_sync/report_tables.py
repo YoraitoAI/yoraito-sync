@@ -14,8 +14,8 @@ one column per report column
     Titled as QuickBooks titles them (``Oct 2026``, ``Total``, ``1 - 30``).
     Money columns are numbers; blank stays blank.
 ``Key``
-    The QuickBooks id on the row (account, customer or vendor), empty for
-    totals. Stable across refreshes, so sheets can look values up by it
+    The source system's id on the row (account, customer or vendor), empty
+    for totals. Stable across refreshes, so sheets can look values up by it
     (``XLOOKUP``/``SUMIFS``) instead of by cell position.
 ``Section``, ``Kind``
     The section path and ``data``/``summary``; templates use ``Kind`` to bold

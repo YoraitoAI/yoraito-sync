@@ -72,6 +72,8 @@ import httpx
 
 from yoraito_core.secretstore import SecretStore
 
+from . import systems
+
 AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN_URL = "https://oauth2.googleapis.com/token"
 SHEETS_API = "https://sheets.googleapis.com/v4/spreadsheets"
@@ -212,8 +214,11 @@ def _num(value: Decimal | None) -> float:
 
 def push_trial_balance(client: SheetsClient, rows: list[dict], *, tenant_id: str, snapshot_id: str,
                        as_of: str, currency: str, drill_base: str, spreadsheet_id: str | None = None,
-                       company_name: str = "") -> dict:
-    """Write one trial balance snapshot to its tab. Returns the spreadsheet id and URL."""
+                       company_name: str = "", source_system: str = "") -> dict:
+    """Write one trial balance snapshot to its tab. Returns the spreadsheet id and URL.
+
+    ``source_system`` is the provider the rows came from (``quickbooks``, ``xero``, ...,
+    ``consolidation`` for a group), named on the sheet's second row."""
     if spreadsheet_id:
         meta = client.get(spreadsheet_id)
         sheet_id = _sheet_id(meta, SHEET_TITLE)
@@ -229,7 +234,8 @@ def push_trial_balance(client: SheetsClient, rows: list[dict], *, tenant_id: str
     tab = f"'{SHEET_TITLE}'"
     header = [
         [f"Trial balance as of {as_of} ({currency})"],
-        [f"Source: QuickBooks Online - snapshot {snapshot_id}"],
+        [f"Source: {systems.name(source_system)} - snapshot {snapshot_id}" if source_system
+         else f"Snapshot {snapshot_id}"],
         [],
         ["Account code", "Account", "Type", "Debit", "Credit", "Net", "Source"],
     ]

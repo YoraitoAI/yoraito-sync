@@ -27,7 +27,7 @@ yoraito-sync includes an MCP server, so Claude Desktop, Claude Code, Cursor, Ope
 | `sync_diff` | Trial balance changes between two syncs | no |
 | `sync_lineage` | Where a trial balance figure came from | no |
 | `sync_schedule` | Read or change how often companies sync | can change the schedule |
-| `sync_export` | An Excel workbook of the templates, or one report as CSV | writes a new file |
+| `sync_export` | An Excel workbook of the templates the company has data for (it lists the ones it skipped and why), or one report as CSV, with text that would start a formula prefixed by an apostrophe | writes a new file |
 | `sync_coa_map` | Consolidation groups: create one, suggest and confirm the chart-of-accounts mapping, enter exchange rates and eliminations, consolidate. `action` picks the step; `list_groups`, `show_group`, `show_mapping` and `validate` only read | the other actions change a group's setup |
 
 The PRD names these `sync.connect`, `sync.pull`, `sync.coa_map` and so on; some clients reject dots in tool names, so they use underscores.

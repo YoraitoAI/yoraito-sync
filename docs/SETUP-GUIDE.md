@@ -48,6 +48,8 @@ Connected organisations appear in the Company list like QuickBooks companies.
 
 This needs Excel for Windows. To get the latest numbers into a workbook later, click **Refresh All** on Excel's Data tab while Yoraito Sync is running.
 
+Not every company has data for every template: only QuickBooks Online has a statement of cash flows, only QuickBooks Online and Xero have budgets, and Xero has no aging detail ([Excel templates](templates.md#when-a-company-has-no-data-for-a-template) has the full list). With **All templates**, the workbook gets every template the company has data for, and Yoraito Sync names the ones it left out and why. Choosing one template the company has no data for gives a message with the reason, before Excel starts.
+
 ### Push to Google Sheets
 
 1. Click **Connect Google** once and sign in. Yoraito Sync can only open spreadsheets it created or that you chose for it (below), not the rest of your Drive.
@@ -91,13 +93,15 @@ Click **Settings** to open the folder with `settings.json`, then restart Yoraito
 | Setting | Default | What it does |
 |---|---|---|
 | `port` | 8765 | The local port Excel and the browser use |
-| `sync_interval_minutes` | 60 | How often each company syncs; 0 turns the schedule off |
+| `sync_interval_minutes` | 60 | How often Yoraito Sync checks which companies are due, and the interval for QuickBooks companies; 0 turns the schedule off for every company. Other systems have their own intervals (`xero_sync_interval_minutes` and so on), which can make them sync less often than this, never more often |
 | `qbo_mode` | empty | `hosted`, `byo` (your own Intuit app), or empty for whichever is set up |
 | `qbo_environment` | `production` | `sandbox` connects an Intuit developer sandbox company |
 | `google_client_id`, `google_client_secret` | empty | Needed for Google Sheets |
 | `google_api_key`, `google_app_id` | empty | Needed to choose an existing Google Sheet (Google Picker) |
 | `ms_client_id` | empty | Needed for Excel for the web: the Microsoft app's client id |
 | `ms_tenant` | `common` | Who may sign in to Microsoft: `common`, `organizations`, or your organisation's tenant id |
+
+`settings.json` holds no tokens or passwords. It does hold `google_client_secret` and `google_api_key`. Google treats a desktop app's client secret as not confidential (every copy of a desktop app carries it), and the API key is a browser key restricted to the Google Picker API. The other app secrets and every login are in Windows Credential Manager.
 
 ## Setting up Google and Microsoft (for whoever installs Yoraito Sync)
 
@@ -128,14 +132,17 @@ Use the same Google Cloud project as the OAuth client in `google_client_id`. Fil
 
 - `%USERPROFILE%\.yoraito\storage`: the copied books, with every earlier version
 - `%USERPROFILE%\.yoraito\sync`: `settings.json`, the connected companies, the sync log, the spreadsheet chosen for each company (`sheet_targets.json`) and each company's OneDrive workbook and last push (`excel_online.json`)
-- Windows Credential Manager, under "yoraito": the QuickBooks, Google and Microsoft logins, and this install's key
+- Windows Credential Manager, entries named `yoraito` or ending in `@yoraito`: the logins to your accounting systems, Google and Microsoft, the app secrets your administrator saved, and this install's key
 
-Your books are not sent to Yoraito. With the hosted QuickBooks login, the login and its token refreshes pass through Yoraito's exchange (it lives in the yoraito-core repository); the accounting data does not. Data leaves your computer only when you push it to Google Sheets or to your OneDrive. Uninstalling keeps the folders above; delete `%USERPROFILE%\.yoraito` to remove the data.
+Your books are not sent to Yoraito. With the hosted QuickBooks login, the login and its token refreshes pass through Yoraito's exchange (it lives in the yoraito-core repository); the accounting data does not. Data leaves your computer only when you push it to Google Sheets or to your OneDrive. Uninstalling keeps the folders above and the Credential Manager entries. To remove the data, delete `%USERPROFILE%\.yoraito`. To remove the saved logins, open Credential Manager (search for it in the Start menu), choose **Windows Credentials**, and remove each entry named `yoraito` or ending in `@yoraito`. Other Yoraito tools use the same folder and entries, which is why the uninstaller leaves them.
 
 ## Troubleshooting
 
 **The window says "Not reachable" or "Could not start on port 8765"**
 Another program is using the port. Set a different `port` in `settings.json` and start Yoraito Sync again. Workbooks built before the change still point at the old port, so build them again.
+
+**Yoraito Sync says "settings.json is not valid JSON at line N"**
+The file was edited by hand and has a typing error at that line, often a missing comma or quote. Fix it in Notepad, or delete the file to go back to the default settings, then start Yoraito Sync again.
 
 **"That company is not connected"** when you click Sync now
 The demo company is sample data with nothing behind it to sync from.

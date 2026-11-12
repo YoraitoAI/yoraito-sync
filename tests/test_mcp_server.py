@@ -137,6 +137,28 @@ def test_csv_export_never_overwrites(server):
     assert bad.is_error and not (server.exports.parent / "escape.csv").exists()
 
 
+def test_csv_export_keeps_formula_text_as_text(server, services):
+    """Names come from the accounting system; Excel must not run one as a formula when it opens the CSV."""
+    import csv
+    from decimal import Decimal
+
+    from yoraito_core.ledger import to_table
+
+    labels = ['=HYPERLINK("https://attacker.example","x")', "+cmd", "@SUM(A1)", "-2+3", "\tTab", "Rent"]
+    cells = [{"tenant_id": "demo", "source_system": "quickbooks", "report_name": "Evil", "report_key": "Evil",
+              "row_index": i, "row_kind": "data", "row_label": label, "row_ref": str(i), "column_index": 1,
+              "column_key": "total", "column_title": "Total", "value_amount": Decimal("-5.25"), "source_ref": "x"}
+             for i, label in enumerate(labels, 1)]
+    services.store.write("demo", "report_cells", to_table("report_cells", cells), {"report": "Evil"}, partition="Evil")
+    (ok,) = call(server, ("sync_export", {"tenant_id": "demo", "format": "csv", "report": "Evil", "file_name": "evil"}))
+    assert not ok.is_error, ok.content
+    with (server.exports / "evil.csv").open(encoding="utf-8-sig", newline="") as fh:
+        rows = list(csv.reader(fh))
+    assert rows[0] == ["Line", "Total", "Key", "Section", "Kind"]
+    assert [r[0] for r in rows[1:]] == ["'" + label for label in labels[:5]] + ["Rent"]
+    assert {r[1] for r in rows[1:]} == {"-5.25"}  # numbers stay numbers, minus sign and all
+
+
 def test_xlsx_export_explains_when_excel_is_missing(server, monkeypatch):
     monkeypatch.setattr(sys, "platform", "darwin")
     (result,) = call(server, ("sync_export", {"tenant_id": "demo"}))

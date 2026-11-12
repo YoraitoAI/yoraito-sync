@@ -43,19 +43,20 @@ This plan covers testing for the first release of yoraito-sync: what is tested a
 
 The counts come from `pytest --collect-only`, one file at a time, on 11 November 2026; a parametrized test counts once per parameter set.
 
-yoraito-sync: 215 tests in 17 files.
+yoraito-sync: 237 tests in 19 files.
 
 | Area | Files (tests) | Tests |
 |---|---|---|
 | Daemon, local guard, QuickBooks and Google logins, drill page, formula text in Sheets | test_daemon.py (10) | 10 |
 | Sync loop, schedule, shared rate limiter, first sync on connect | test_sync_loop.py (14) | 14 |
 | Connect and sync per system | test_xero_sync.py (6), test_zoho_sync.py (6), test_tally_sync.py (25), test_netsuite_sync.py (12), test_sage_sync.py (9) | 58 |
-| Reports, ledger analyses, template specs, Power Query code | test_analysis_tables.py (26), test_templates.py (11), test_excel.py (5) | 42 |
+| Reports, ledger analyses, template specs, Power Query code, which templates a company has data for | test_analysis_tables.py (26), test_templates.py (12), test_excel.py (5), test_template_availability.py (14) | 57 |
 | Excel for the web | test_graph.py (20), test_excel_online.py (10) | 30 |
 | Google Picker and the chosen sheet | test_sheets_picker.py (8) | 8 |
 | Consolidation routes, the `groups` command, `sync_coa_map` | test_consolidation_api.py (11) | 11 |
-| MCP server, read-only SQL, lineage, schedule | test_mcp_server.py (13), test_ai_api.py (12) | 25 |
+| MCP server, read-only SQL, lineage, schedule, CSV export | test_mcp_server.py (14), test_ai_api.py (12) | 26 |
 | Window and tray client: install key, messages, workbook build | test_gui_api.py (17) | 17 |
+| settings.json: loading, and the message for a broken file | test_settings.py (6) | 6 |
 
 yoraito-core: 295 tests in 18 files.
 
@@ -327,7 +328,7 @@ Testing uses test companies only. A client's real books appear only in UAT, with
 | XL-09 | One template only | P2 | Demo selected. | The workbook has two sheets: Trial Balance and About. |
 | XL-10 | The builder never overwrites a file | P1 | An .xlsx file already exists. | A dialog says 'That file already exists. Choose a new name; the builder never writes over a file.' and the file is unchanged. |
 | XL-11 | A PC without Excel | P1 | Windows PC with no Microsoft Office; demo loaded. | A dialog starting 'Could not build the workbook: Excel could not build the workbook' appears and no file is created. |
-| XL-12 | Every template for a company outside QuickBooks | P1 | A Zoho Books or TallyPrime company synced (no cash flow report, no budget). | The build finishes and the workbook is saved. |
+| XL-12 | Every template for a company outside QuickBooks | P1 | A Zoho Books or TallyPrime company synced (no cash flow report, no budget). | The build finishes and the workbook is saved, and the dialog lists under 'Left out, because the company has no data for them:' at least Statement of cash flows and Budget versus actual, each with its reason. |
 | XL-13 | Refresh on Windows 10 | P1 | Windows 10 with Microsoft 365 Excel; demo loaded. | Refresh All finishes with no error. |
 | XL-14 | No prompt on the first open | P2 | A workbook built on this PC, never opened. | No credential, privacy-level or 'Access Web content' prompt appears. |
 | XL-15 | Money format | P3 | Demo workbook open. | The negative amount shows in brackets, for example (1,234.00). |
@@ -445,7 +446,7 @@ Testing uses test companies only. A client's real books appear only in UAT, with
 | ERR-12 | Google not set up | P2 | google_client_id empty; demo loaded. | A dialog says 'Could not push to Google Sheets: Google is not set up. Fill in google_client_id and google_client_secret in settings.json.' |
 | ERR-13 | Google set up but not connected | P2 | google_client_id and secret set; Connect Google never done; demo loaded. | A dialog says 'Could not push to Google Sheets: Google is not connected'. |
 | ERR-14 | The window loses the daemon | P2 | Source install; yoraito-sync serve started first, then yoraito-sync gui. | The window's header shows 'Not reachable' in red. |
-| ERR-15 | Session link expired | P2 | Source install; daemon running; $k = yoraito-sync key show. | The page reads 'Link expired' with 'Run yoraito-sync open again.' |
+| ERR-15 | Session link expired | P2 | Source install; daemon running; $k = yoraito-sync key show. | The page reads 'Link expired' and says to choose Open dashboard in the menu of the Yoraito Sync tray icon. |
 
 ## 5. Live verification checklists
 
@@ -744,15 +745,15 @@ Week 1 starts when a build passes the entry criteria. A system whose account arr
 ## 11. Decisions needed
 
 1. A command line on installed PCs. The installer ships only yoraito-sync.exe, whose entry point opens the window and ignores arguments, and nothing puts a `yoraito-sync` command on PATH. On an installer-only PC there is therefore no way to connect Xero, Zoho Books, TallyPrime, NetSuite or Sage, to run `qbo set-app`, to push to Excel for the web, to choose a sheet with Google Picker, or to start the MCP server (`mcp config` would print the exe, which opens the window instead). The setup guide and packaging/README.txt tell users to run these commands. Ship a command line in 0.1 (for example the exe passing its arguments to the CLI, or a second console exe), or document these features as needing a source install. Until this is decided, those cases run on SRC.
-2. Templates a system has no data for. "All templates" asks for all 22 for every company, but the cash flow reports exist only for QuickBooks, budgets only for QuickBooks and Xero, aging detail for every system but Xero, and the ledger templates for Xero only with the Journals endpoint. The daemon answers 404 for those, and the workbook builder refreshes every query while it builds, so a build for such a company may stop at the first one (XL-12 checks this). Decide what such a sheet shows, a "no data" line or nothing because "All templates" leaves it out, so XL-12 can also check the content.
-3. A per-system interval of 0. docs/how-it-works.md says setting an interval to 0 turns the schedule off. In the code only `sync_interval_minutes` does that; `xero_sync_interval_minutes` or any other per-system interval set to 0 makes those companies sync at every tick of the main schedule. Pick one behaviour; SCH-03 tests the main interval only.
+2. Templates a system has no data for. "All templates" asks for all 22 for every company, but the cash flow reports exist only for QuickBooks, budgets only for QuickBooks and Xero, aging detail for every system but Xero, and the ledger templates for Xero only with the Journals endpoint. The daemon answers 404 for those, and the workbook builder refreshes every query while it builds, so a build for such a company may stop at the first one (XL-12 checks this). Decide what such a sheet shows, a "no data" line or nothing because "All templates" leaves it out, so XL-12 can also check the content. **Decided in this PR:** "All templates" leaves those templates out and names them with the reason; one template without data is refused before Excel starts (XL-12).
+3. A per-system interval of 0. docs/how-it-works.md says setting an interval to 0 turns the schedule off. In the code only `sync_interval_minutes` does that; `xero_sync_interval_minutes` or any other per-system interval set to 0 makes those companies sync at every tick of the main schedule. Pick one behaviour; SCH-03 tests the main interval only. **Decided in this PR:** the code's behaviour stays, and docs/how-it-works.md now says so: only `sync_interval_minutes` = 0 turns the schedule off, and a per-system 0 means "at every check".
 4. The "open" links in Google Sheets. The drill page sits behind the install key, so in a browser that has not used tray > Open dashboard or `yoraito-sync open`, a link answers `{"error":"install_key_required"}`. Document "Open dashboard first" (GS-05 assumes this), or make the page explain how to sign in.
-5. Google values in settings.json. docs/how-it-works.md says settings.json holds no secrets, but the setup guide puts `google_client_secret` (a desktop client's secret, which Google treats as not confidential) and `google_api_key` (a browser key) there. Accept them as documented exceptions (SEC-20 assumes so), or move them to the keychain.
+5. Google values in settings.json. docs/how-it-works.md says settings.json holds no secrets, but the setup guide puts `google_client_secret` (a desktop client's secret, which Google treats as not confidential) and `google_api_key` (a browser key) there. Accept them as documented exceptions (SEC-20 assumes so), or move them to the keychain. **Decided in this PR:** documented exceptions, in docs/how-it-works.md, the setup guide and the manual.
 6. Changes to the newest audit-log line. `mcp log` finds an edited or deleted line through the hash the next line carries, so an edit to the newest line, or its deletion, is never reported. Accept, or keep the last hash somewhere else as well.
-7. Formula text in CSV exports. `sync_export` with format csv writes text as it is, so a name such as `=HYPERLINK(...)` becomes a live formula when the file is opened in Excel. The Excel for the web push already puts an apostrophe before such text. Do the same in CSV exports, or accept it.
-8. Uninstall and Credential Manager. Uninstalling keeps `%USERPROFILE%\.yoraito`, as documented, and also keeps the yoraito entries in Credential Manager, which no document mentions. Remove them on uninstall, or tell users how to (for example with `cmdkey /delete`).
+7. Formula text in CSV exports. `sync_export` with format csv writes text as it is, so a name such as `=HYPERLINK(...)` becomes a live formula when the file is opened in Excel. The Excel for the web push already puts an apostrophe before such text. Do the same in CSV exports, or accept it. **Decided in this PR:** CSV exports put an apostrophe before such text too.
+8. Uninstall and Credential Manager. Uninstalling keeps `%USERPROFILE%\.yoraito`, as documented, and also keeps the yoraito entries in Credential Manager, which no document mentions. Remove them on uninstall, or tell users how to (for example with `cmdkey /delete`). **Decided in this PR:** documented (manual, setup guide, how-it-works, the installed read-me); the uninstaller leaves them because other Yoraito tools share them.
 9. Starting the app twice. A second start opens a second window and a second tray icon on the same daemon (WIN-14). Keep this, or bring the first window forward instead.
-10. A broken settings.json. A JSON syntax error in settings.json stops the app before the window opens (`Settings.load` raises), and the windowed exe shows only PyInstaller's traceback dialog. Decide what the user should see.
+10. A broken settings.json. A JSON syntax error in settings.json stops the app before the window opens (`Settings.load` raises), and the windowed exe shows only PyInstaller's traceback dialog. Decide what the user should see. **Decided in this PR:** a dialog (and the command line) says "settings.json is not valid JSON at line N (...); fix or delete it" and where the file is.
 11. Performance targets: confirm or change the proposed targets in section 7.
 12. Account owners for Xero, Zoho Books, TallyPrime, NetSuite, Sage, the Google Cloud project and the Microsoft tenant.
 
@@ -762,9 +763,9 @@ RELEASE-PLAN section 10 holds two more open decisions that change this plan: Xer
 
 Differences between the code and the docs, to log as issues once a tester confirms them:
 
-- The Google Sheets push writes "Source: QuickBooks Online - snapshot ..." on row 2 for every company, whatever its system (`push_trial_balance` in sheets.py).
+- Fixed in this PR: the Google Sheets push wrote "Source: QuickBooks Online - snapshot ..." on row 2 for every company, whatever its system. Row 2 now names the company's system.
 - The version lives in two places: pyproject.toml, which sets the installer's version, and src/yoraito_sync/__init__.py, which the window's footer shows. Step 1 of RELEASE-PLAN section 7 names only pyproject.toml; INS-10 catches a mismatch.
 - `sync_status`, and the MCP tool of the same name, list connected companies only, so an AI client with only the demo loaded finds no company, although the skill tells it to start there.
-- The workbook's About sheet calls the Key column "the QuickBooks id", and the P&L by Month description says "in QuickBooks' layout", for every system. packaging/README.txt and the first paragraph of the setup guide still describe QuickBooks only.
+- Fixed in this PR: the workbook's About sheet called the Key column "the QuickBooks id", and the P&L by Month description said "in QuickBooks' layout", for every system. packaging/README.txt and the first paragraph of the setup guide still describe QuickBooks only.
 - The demo ledger ends in October 2026. From 1 February 2027 its fiscal-year-to-date tables have no rows, so DEMO-07 fails for that reason alone, and DEMO-04 too if the builder stops on an empty table (decision 2).
-- When a workbook build runs past 600 seconds, `excel.build_workbook` lets `subprocess.TimeoutExpired` through instead of raising its own BuildError, so the window shows Python's "timed out after 600 seconds" text with the builder's command line.
+- Fixed in this PR: a workbook build that ran past 600 seconds showed Python's "timed out after 600 seconds" text with the builder's command line. It now says Excel did not finish within 10 minutes, and that the hidden Excel may still be running and should be ended in Task Manager.

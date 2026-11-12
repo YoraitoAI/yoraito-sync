@@ -112,7 +112,7 @@ try {
         "Company: " + $spec.tenant_id + "  (query YoraitoTenant)",
         "Data comes from yoraito-sync on this computer: http://127.0.0.1:" + $spec.port,
         "Data > Refresh All updates every sheet; the workbook also refreshes when it is opened.",
-        "Look values up by the Key column (the QuickBooks id), not by cell position: rows move when accounts are added.",
+        "Look values up by the Key column (the source system's id), not by cell position: rows move when accounts are added.",
         "If refresh says the credentials are invalid, paste the key from 'yoraito-sync key show' into the YoraitoKey query.",
         "",
         "Built " + (Get-Date -Format "yyyy-MM-dd HH:mm")
