@@ -34,8 +34,9 @@ bash scripts/build-windows.sh
 The script stops at the first failing step. It runs:
 
 1. `uv sync --extra gui`
-2. `uv run --no-sync --with "pyinstaller>=6" pyinstaller packaging/yoraito-sync.spec --clean --noconfirm`, which writes `dist/yoraito-sync.exe`
-3. `ISCC.exe /DAppVersion=<version> packaging/yoraito-sync.iss`, which writes `dist/yoraito-sync-setup.exe`. It looks for Inno Setup on PATH and in its default install folders. If Inno Setup isn't installed it skips this step with a message, or stops with an error when `REQUIRE_INSTALLER=1`, as CI sets it.
+2. `uv run --no-sync --with "pyinstaller>=6" pyinstaller packaging/yoraito-sync.spec --clean --noconfirm`, which writes `dist/yoraito-sync.exe`. The spec leaves out pytest, setuptools and pip, which are in the build environment but not used by the app.
+3. `uv run --no-sync python packaging/third_party_notices.py dist/THIRD-PARTY-NOTICES.txt`, which lists every bundled package with its version, licence and licence text, plus Python, Tcl/Tk and the PyInstaller bootloader. The installer puts it next to the exe.
+4. `ISCC.exe /DAppVersion=<version> packaging/yoraito-sync.iss`, which writes `dist/yoraito-sync-setup.exe`. It looks for Inno Setup on PATH and in its default install folders. If Inno Setup isn't installed it skips this step with a message, or stops with an error when `REQUIRE_INSTALLER=1`, as CI sets it.
 
 The installer's version is `APP_VERSION` if set (CI sets it from a `v*` tag, or `<pyproject version>+<commit>` on main), otherwise the version in `pyproject.toml`. The installer's `AppId` is fixed, so a new installer upgrades the old install instead of adding a second one; never change it.
 

@@ -5,13 +5,16 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-echo "=== 1/3 Install the app with its GUI extra (versions from uv.lock) ==="
+echo "=== 1/4 Install the app with its GUI extra (versions from uv.lock) ==="
 uv sync --extra gui
 
-echo "=== 2/3 Build dist/yoraito-sync.exe with PyInstaller ==="
+echo "=== 2/4 Build dist/yoraito-sync.exe with PyInstaller ==="
 uv run --no-sync --with "pyinstaller>=6" pyinstaller packaging/yoraito-sync.spec --clean --noconfirm
 
-echo "=== 3/3 Build the installer with Inno Setup ==="
+echo "=== 3/4 Write dist/THIRD-PARTY-NOTICES.txt (the bundled packages and their licences) ==="
+uv run --no-sync python packaging/third_party_notices.py dist/THIRD-PARTY-NOTICES.txt
+
+echo "=== 4/4 Build the installer with Inno Setup ==="
 # The version shown in the installer and in Apps & features: APP_VERSION if set (CI sets it from
 # the tag), else the version in pyproject.toml.
 APP_VERSION="${APP_VERSION:-$(uv run --no-sync python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")}"

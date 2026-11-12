@@ -96,8 +96,8 @@ Each system needs an app registered by Yoraito (or by the customer firm, for the
   - **pystray** (the tray icon) is **LGPL-3.0**: bundling it inside a single-file exe comes with conditions about letting users replace the library.
   - **certifi** is **MPL-2.0**.
 
-  Ship a `THIRD-PARTY-NOTICES.txt` with every package's licence, and get a decision on pystray: keep it and meet the LGPL conditions (for example, ship the exe as a folder build instead of one file), or replace it.
-- **Trimming the exe:** PyInstaller currently also picks up `pytest` and `setuptools` from the build environment, which is part of why the exe is 102 MB. Excluding them in the spec shrinks the download and the notices list.
+  **Done:** the build writes `THIRD-PARTY-NOTICES.txt` (every bundled package with its version, licence and licence text) and the installer puts it next to the exe. Still needed: a decision on pystray: keep it and meet the LGPL conditions (for example, ship the exe as a folder build instead of one file), or replace it.
+- **Trimming the exe:** **Done:** the spec excludes `pytest`, `setuptools` and `pip`, which PyInstaller picked up from the build environment (about 80 and 145 modules).
 
 ## 6. Distribution and updates
 
@@ -135,7 +135,7 @@ Each system needs an app registered by Yoraito (or by the customer firm, for the
 | Week 2 | Intuit production keys and the hosted exchange deployed; Xero app (and the decision on Journals) | Neeraj, Vikash |
 | Weeks 1-3 | Live tests per [TEST-PLAN.md](TEST-PLAN.md): QuickBooks, Xero and Zoho first, then Tally, NetSuite and Sage | Vyom; account owners |
 | Weeks 1-2 | The window covers every connect flow and the other command-line-only tasks; All templates skips templates without data; the Sheets label fix | Vyom |
-| Week 3 | Signing wired into the workflow; THIRD-PARTY-NOTICES; exe trimmed; download location | Vyom |
+| Week 3 | Signing wired into the workflow; download location (THIRD-PARTY-NOTICES and the exe trim are done) | Vyom |
 | Week 4 | Beta with 2 or 3 accountant firms (installer, demo, one real company each); fix what they find | Everyone |
 | After beta | v0.1.0 tag and release; systems without a passed live checklist stay marked beta | Vikash decides |
 

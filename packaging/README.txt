@@ -76,3 +76,7 @@ Common settings:
   google_app_id           (Google Picker; see the setup guide)
   ms_client_id            needed for Excel for the web
   ms_tenant               "common", "organizations" or your tenant id
+
+Third-party software
+  Yoraito Sync includes open-source software under its own licences. The list,
+  with every licence text, is in THIRD-PARTY-NOTICES.txt in this folder.
