@@ -3,27 +3,37 @@ Yoraito Sync
 
 What it does
 ------------
-Yoraito Sync copies your QuickBooks Online books to this computer and keeps
-them up to date. Excel reads them through Power Query: Yoraito Sync builds
+Yoraito Sync copies your books from QuickBooks Online, Xero, Zoho Books,
+TallyPrime, NetSuite or Sage Accounting to this computer and keeps them up to
+date. Excel reads them through Power Query: Yoraito Sync builds
 template workbooks (trial balance, P&L, balance sheet, aging and more) whose
 queries refresh from the copy on this computer. It can also write the latest
 trial balance to a Google Sheets spreadsheet, and the trial balance and template
-tables to a workbook in OneDrive for Excel for the web (from a command prompt:
-yoraito-sync microsoft connect, then yoraito-sync excel-online push).
+tables to a workbook in OneDrive for Excel for the web.
 
 Starting it
 -----------
 Open "Yoraito Sync" from the Start menu or the desktop shortcut. If you chose
 "Start Yoraito Sync when I sign in to Windows" during setup, it starts by
-itself. The window shows your companies and these actions:
+itself; starting it again brings its window forward. The window shows your
+companies and consolidation groups, and these actions:
 
-  Connect QuickBooks    opens the Intuit login in your browser
-  Load demo company     sample data, to try it without QuickBooks
-  Sync now              pulls the latest data for the chosen company
+  Load demo company     sample data, to try it without an accounting login
+  Connect...            QuickBooks Online, Xero, Zoho Books, TallyPrime,
+                        NetSuite or Sage Accounting
+  Connect Google        once, before pushing to Google Sheets
+  Sync now, Full sync   pull the latest data, or everything again
+  Sync log...           the chosen company's last 10 syncs and their notes
   Generate workbook     builds an Excel workbook for the chosen company
                         (needs Excel for Windows)
+  Connect Microsoft     once, with a work or school account
+  Push to Excel for the web
+                        the trial balance and templates, to OneDrive
+  Choose spreadsheet... an existing Google Sheet to push into
   Push to Google Sheets writes the trial balance to a spreadsheet
-                        (Connect Google first)
+  Install key...        the key each workbook holds; Copy, Replace key
+  Set up AI assistant...  the entry for Claude Desktop, Cursor and others
+  Settings              app keys and settings (for whoever sets it up)
 
 Closing the window keeps Yoraito Sync running in the tray (the round "Y" icon
 by the clock), where it syncs every connected company on a schedule. Right-click
@@ -48,8 +58,12 @@ choose Windows Credentials, and remove each entry named "yoraito" or ending in
 
 Settings
 --------
-Click Settings in the window to open the folder with settings.json. Restart
-Yoraito Sync after editing it. Common settings:
+Click Settings in the window. Its tabs take the app keys and settings for
+QuickBooks, Xero, Zoho Books, NetSuite, Sage, Google, Microsoft, the sync
+schedule and TallyPrime hosts, and use them at once. Secrets go to Windows
+Credential Manager and are never shown again. Open settings folder there opens
+settings.json for anything else; restart Yoraito Sync after editing it.
+Common settings:
 
   port                    the local port Excel reads from (8765)
   sync_interval_minutes   how often to check which companies are due (60;

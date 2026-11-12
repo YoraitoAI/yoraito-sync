@@ -43,7 +43,7 @@ This plan covers testing for the first release of yoraito-sync: what is tested a
 
 The counts come from `pytest --collect-only`, one file at a time, on 11 November 2026; a parametrized test counts once per parameter set.
 
-yoraito-sync: 237 tests in 19 files.
+yoraito-sync: 252 tests in 19 files.
 
 | Area | Files (tests) | Tests |
 |---|---|---|
@@ -54,8 +54,8 @@ yoraito-sync: 237 tests in 19 files.
 | Excel for the web | test_graph.py (20), test_excel_online.py (10) | 30 |
 | Google Picker and the chosen sheet | test_sheets_picker.py (8) | 8 |
 | Consolidation routes, the `groups` command, `sync_coa_map` | test_consolidation_api.py (11) | 11 |
-| MCP server, read-only SQL, lineage, schedule, CSV export | test_mcp_server.py (14), test_ai_api.py (12) | 26 |
-| Window and tray client: install key, messages, workbook build | test_gui_api.py (17) | 17 |
+| MCP server, read-only SQL, lineage, schedule, CSV export | test_mcp_server.py (15), test_ai_api.py (12) | 27 |
+| Window and tray client: install key, messages, workbook build, connecting, the Settings dialog's checks and saving, groups, the AI assistant entry, a second start | test_gui_api.py (31) | 31 |
 | settings.json: loading, and the message for a broken file | test_settings.py (6) | 6 |
 
 yoraito-core: 295 tests in 18 files.
@@ -196,7 +196,7 @@ Testing uses test companies only. A client's real books appear only in UAT, with
 | INS-02 | Install for the current user without admin rights | P1 | INS-01 dialog open. | Setup finishes without a User Account Control prompt, and %LOCALAPPDATA%\Programs\Yoraito Sync\yoraito-sync.exe exists. |
 | INS-03 | First run opens the window | P1 | INS-02 finished with 'Launch Yoraito Sync' ticked. | The window's header shows 'Running' in green within 30 seconds of Finish. |
 | INS-04 | No firewall prompt on first run | P2 | INS-03 on a VM with Windows Defender Firewall on and default rules. | No Windows Defender Firewall prompt asks to allow yoraito-sync.exe on a network. |
-| INS-05 | First-run window state | P2 | INS-03 on a VM that had no %USERPROFILE%\.yoraito folder before the install. | Connections reads 'No company connected yet' and the Sync box reads 'Connect QuickBooks, or load the demo company.' |
+| INS-05 | First-run window state | P2 | INS-03 on a VM that had no %USERPROFILE%\.yoraito folder before the install. | Connections reads 'No company connected yet' and the Sync box reads 'Click Connect... to connect a company, or load the demo company.' |
 | INS-06 | Start menu entries | P2 | INS-02 done. | The folder holds exactly three entries: Yoraito Sync, Read me and Uninstall Yoraito Sync. |
 | INS-07 | Start at sign-in when chosen | P2 | Clean VM; install with 'Start Yoraito Sync when I sign in to Windows' ticked. | Within 1 minute of sign-in the window opens and its header shows 'Running'. |
 | INS-08 | No start at sign-in when not chosen | P3 | Clean VM; install with the startup option unticked. | HKCU\...\CurrentVersion\Run has no value named YoraitoSync. |
@@ -232,7 +232,7 @@ Testing uses test companies only. A client's real books appear only in UAT, with
 | WIN-11 | Settings button | P2 | Fresh install with no settings.json yet. | Explorer opens %USERPROFILE%\.yoraito\sync, which now contains settings.json. |
 | WIN-12 | Sync box updates after a sync | P1 | A connected company selected. | Within 30 seconds of the sync finishing, the Sync box shows 'Last sync &lt;date time&gt;: done'. |
 | WIN-13 | Company labels | P2 | Demo loaded and one company connected. | The connected company shows as '&lt;name&gt; (&lt;tenant id&gt;)' and the demo as 'demo'. |
-| WIN-14 | Second start uses the running app | P2 | App running. | A second window opens showing 'Running' and the same companies, with no port error. |
+| WIN-14 | Second start uses the running app | P2 | App running. | The running window comes to the front; no second window or tray icon appears. |
 | WIN-15 | Display scaling | P3 | Windows display scale set to 150%. | Every button and label in the window is fully visible. |
 
 ### Demo company
@@ -433,7 +433,7 @@ Testing uses test companies only. A client's real books appear only in UAT, with
 | ID | Title | Pri | Preconditions | Expected result |
 |---|---|---|---|---|
 | ERR-01 | Port already in use | P1 | Another program listens on 127.0.0.1:8765, for example python -m http.server 8765 --bind 127.0.0.1; Yoraito Sync not running. | The header shows 'Could not start on port 8765' in red and a dialog says 'yoraito-sync could not start on port 8765. Another program may be using it; set another port in settings.json and start again.' |
-| ERR-02 | QuickBooks login not set up | P1 | Source install with empty settings (no hosted exchange, no Intuit app). | A dialog starts 'Could not start the QuickBooks login: the hosted QuickBooks login is not set up.' |
+| ERR-02 | QuickBooks login not set up | P1 | Source install with empty settings (no hosted exchange, no Intuit app). | A dialog starts 'Could not start the QuickBooks Online login: the hosted QuickBooks login is not set up.' and names the QuickBooks tab of Settings. |
 | ERR-03 | Reusing a finished login link | P1 | QBO-01 completed in this browser tab. | The page reads 'Login link expired' with 'Start the connection again from yoraito-sync.' |
 | ERR-04 | Cancelling a login | P1 | Xero set up (XERO-01 preconditions). | The page reads 'Xero login cancelled' with 'Nothing was connected.' and sync status lists no new organisation. |
 | ERR-05 | A failed sync is visible in the window | P1 | A connected company. | The Sync box shows 'Last sync &lt;time&gt;: failed.' followed by the error. |
@@ -744,7 +744,7 @@ Week 1 starts when a build passes the entry criteria. A system whose account arr
 
 ## 11. Decisions needed
 
-1. A command line on installed PCs. The installer ships only yoraito-sync.exe, whose entry point opens the window and ignores arguments, and nothing puts a `yoraito-sync` command on PATH. On an installer-only PC there is therefore no way to connect Xero, Zoho Books, TallyPrime, NetSuite or Sage, to run `qbo set-app`, to push to Excel for the web, to choose a sheet with Google Picker, or to start the MCP server (`mcp config` would print the exe, which opens the window instead). The setup guide and packaging/README.txt tell users to run these commands. Ship a command line in 0.1 (for example the exe passing its arguments to the CLI, or a second console exe), or document these features as needing a source install. Until this is decided, those cases run on SRC.
+1. A command line on installed PCs. The installer ships only yoraito-sync.exe, whose entry point opens the window and ignores arguments, and nothing puts a `yoraito-sync` command on PATH. On an installer-only PC there is therefore no way to connect Xero, Zoho Books, TallyPrime, NetSuite or Sage, to run `qbo set-app`, to push to Excel for the web, to choose a sheet with Google Picker, or to start the MCP server (`mcp config` would print the exe, which opens the window instead). The setup guide and packaging/README.txt tell users to run these commands. Ship a command line in 0.1 (for example the exe passing its arguments to the CLI, or a second console exe), or document these features as needing a source install. Until this is decided, those cases run on SRC. **Decided in this PR:** the window covers these tasks (Connect..., Settings, Full sync, Sync log..., Choose spreadsheet..., Connect Microsoft and Push to Excel for the web, Install key..., Set up AI assistant...), and `yoraito-sync.exe mcp` runs the MCP server. Cases marked SRC for these tasks can run on the installed app; setting up a consolidation still needs SRC or an AI client.
 2. Templates a system has no data for. "All templates" asks for all 22 for every company, but the cash flow reports exist only for QuickBooks, budgets only for QuickBooks and Xero, aging detail for every system but Xero, and the ledger templates for Xero only with the Journals endpoint. The daemon answers 404 for those, and the workbook builder refreshes every query while it builds, so a build for such a company may stop at the first one (XL-12 checks this). Decide what such a sheet shows, a "no data" line or nothing because "All templates" leaves it out, so XL-12 can also check the content. **Decided in this PR:** "All templates" leaves those templates out and names them with the reason; one template without data is refused before Excel starts (XL-12).
 3. A per-system interval of 0. docs/how-it-works.md says setting an interval to 0 turns the schedule off. In the code only `sync_interval_minutes` does that; `xero_sync_interval_minutes` or any other per-system interval set to 0 makes those companies sync at every tick of the main schedule. Pick one behaviour; SCH-03 tests the main interval only. **Decided in this PR:** the code's behaviour stays, and docs/how-it-works.md now says so: only `sync_interval_minutes` = 0 turns the schedule off, and a per-system 0 means "at every check".
 4. The "open" links in Google Sheets. The drill page sits behind the install key, so in a browser that has not used tray > Open dashboard or `yoraito-sync open`, a link answers `{"error":"install_key_required"}`. Document "Open dashboard first" (GS-05 assumes this), or make the page explain how to sign in.
@@ -752,7 +752,7 @@ Week 1 starts when a build passes the entry criteria. A system whose account arr
 6. Changes to the newest audit-log line. `mcp log` finds an edited or deleted line through the hash the next line carries, so an edit to the newest line, or its deletion, is never reported. Accept, or keep the last hash somewhere else as well.
 7. Formula text in CSV exports. `sync_export` with format csv writes text as it is, so a name such as `=HYPERLINK(...)` becomes a live formula when the file is opened in Excel. The Excel for the web push already puts an apostrophe before such text. Do the same in CSV exports, or accept it. **Decided in this PR:** CSV exports put an apostrophe before such text too.
 8. Uninstall and Credential Manager. Uninstalling keeps `%USERPROFILE%\.yoraito`, as documented, and also keeps the yoraito entries in Credential Manager, which no document mentions. Remove them on uninstall, or tell users how to (for example with `cmdkey /delete`). **Decided in this PR:** documented (manual, setup guide, how-it-works, the installed read-me); the uninstaller leaves them because other Yoraito tools share them.
-9. Starting the app twice. A second start opens a second window and a second tray icon on the same daemon (WIN-14). Keep this, or bring the first window forward instead.
+9. Starting the app twice. A second start opens a second window and a second tray icon on the same daemon (WIN-14). Keep this, or bring the first window forward instead. **Decided in this PR:** a second start brings the first window forward.
 10. A broken settings.json. A JSON syntax error in settings.json stops the app before the window opens (`Settings.load` raises), and the windowed exe shows only PyInstaller's traceback dialog. Decide what the user should see. **Decided in this PR:** a dialog (and the command line) says "settings.json is not valid JSON at line N (...); fix or delete it" and where the file is.
 11. Performance targets: confirm or change the proposed targets in section 7.
 12. Account owners for Xero, Zoho Books, TallyPrime, NetSuite, Sage, the Google Cloud project and the Microsoft tenant.
@@ -766,6 +766,6 @@ Differences between the code and the docs, to log as issues once a tester confir
 - Fixed in this PR: the Google Sheets push wrote "Source: QuickBooks Online - snapshot ..." on row 2 for every company, whatever its system. Row 2 now names the company's system.
 - The version lives in two places: pyproject.toml, which sets the installer's version, and src/yoraito_sync/__init__.py, which the window's footer shows. Step 1 of RELEASE-PLAN section 7 names only pyproject.toml; INS-10 catches a mismatch.
 - `sync_status`, and the MCP tool of the same name, list connected companies only, so an AI client with only the demo loaded finds no company, although the skill tells it to start there.
-- Fixed in this PR: the workbook's About sheet called the Key column "the QuickBooks id", and the P&L by Month description said "in QuickBooks' layout", for every system. packaging/README.txt and the first paragraph of the setup guide still describe QuickBooks only.
+- Fixed in this PR: the workbook's About sheet called the Key column "the QuickBooks id", and the P&L by Month description said "in QuickBooks' layout", for every system. packaging/README.txt and the first paragraph of the setup guide described QuickBooks only; they now name every system.
 - The demo ledger ends in October 2026. From 1 February 2027 its fiscal-year-to-date tables have no rows, so DEMO-07 fails for that reason alone, and DEMO-04 too if the builder stops on an empty table (decision 2).
 - Fixed in this PR: a workbook build that ran past 600 seconds showed Python's "timed out after 600 seconds" text with the builder's command line. It now says Excel did not finish within 10 minutes, and that the hidden Excel may still be running and should be ended in Task Manager.

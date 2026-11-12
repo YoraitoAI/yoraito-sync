@@ -48,8 +48,8 @@ def test_companies_come_from_the_daemon(services, key):
     load_demo(services.store)
     # Connected, but its first sync has not written anything yet.
     services.registry.add("qbo-123", "quickbooks", "123", "Cobalt Ridge")
-    assert api.companies() == [{"tenant_id": "demo", "name": "", "connected": False},
-                               {"tenant_id": "qbo-123", "name": "Cobalt Ridge", "connected": True}]
+    assert api.companies() == [{"tenant_id": "demo", "name": "", "connected": False, "kind": "company"},
+                               {"tenant_id": "qbo-123", "name": "Cobalt Ridge", "connected": True, "kind": "company"}]
 
 
 def test_the_daemon_refuses_a_client_without_its_key(services, key):
@@ -246,3 +246,15 @@ def test_tray_module_loads_without_a_display(monkeypatch):
     assert importlib.reload(tray).HAS_TRAY is False
     monkeypatch.undo()
     importlib.reload(tray)
+
+
+# -- the window's other tasks: connect, sync, Sheets, Excel for the web, key, AI, groups -----------------
+
+
+def test_groups_are_in_the_company_list(services, key, api):
+    load_demo(services.store)
+    created = api.post("/api/v1/groups", json={"name": "Demo Group", "members": ["demo"], "reporting_currency": "USD"})
+    assert created.status_code == 201, created.text
+    listed = real(services).companies()
+    assert listed[-1] == {"tenant_id": "group-demo-group", "name": "Demo Group", "connected": False, "kind": "group"}
+    assert gui_api.company_label(listed[-1]) == "Consolidation group: Demo Group (group-demo-group)"

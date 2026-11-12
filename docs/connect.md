@@ -4,6 +4,8 @@ yoraito-sync must be running (`yoraito-sync serve`, or the Windows app) before y
 
 Settings live in `settings.json` in yoraito-sync's folder (`~/.yoraito/sync/`). Any setting can also come from an environment variable named `YORAITO_SYNC_<SETTING>`, for example `YORAITO_SYNC_XERO_CLIENT_ID`.
 
+In the Windows app, an administrator enters these settings, and the app keys the `set-app` commands save, in **Settings**, which has a tab for each system. The accountant then clicks **Connect...**, chooses the system and enters only what it needs (NetSuite: the account ID; TallyPrime: the company, computer and port). The commands below are for a source install.
+
 ## QuickBooks Online
 
 There are two ways to log in:
@@ -21,9 +23,9 @@ There are two ways to log in:
 2. Add a redirect URI:
    - sandbox: `http://localhost:8765/oauth/qbo/callback`;
    - production: Intuit requires an https address, so use a relay page (see `spike/relay/`).
-3. Run `yoraito-sync qbo set-app`. It asks for the client id and secret (stored in the keychain) and the redirect URI.
+3. Enter the client id, secret and redirect URI in Settings, on the QuickBooks tab, or run `yoraito-sync qbo set-app`. It asks for the client id and secret (stored in the keychain) and the redirect URI.
 
-Then run `yoraito-sync qbo connect`. It uses `qbo_mode` and `qbo_environment` from settings; `--mode` and `--environment` override them. Sign in and pick the company.
+Then choose QuickBooks Online under **Connect...**, or run `yoraito-sync qbo connect`. It uses `qbo_mode` and `qbo_environment` from settings; `--mode` and `--environment` override them. Sign in and pick the company.
 
 - Each company becomes `qbo-<realm id>`.
 - Incremental syncs use QuickBooks' change data capture, which covers the last 30 days; anything older triggers a full sync.
@@ -32,9 +34,9 @@ Then run `yoraito-sync qbo connect`. It uses `qbo_mode` and `qbo_environment` fr
 
 1. Create an app at developer.xero.com of type **Auth code with PKCE**. It has no client secret.
 2. Add the redirect URI `http://localhost:8765/oauth/xero/callback`.
-3. Put its client id in settings as `xero_client_id`.
+3. Put its client id in settings as `xero_client_id` (Settings, on the Xero tab).
 
-Then run `yoraito-sync xero connect`, sign in and tick the organisations. Each one becomes `xero-<tenant id>`.
+Then choose Xero under **Connect...**, or run `yoraito-sync xero connect`, sign in and tick the organisations. Each one becomes `xero-<tenant id>`.
 
 Limits to know:
 - **Calls:** Xero's free app tier allows 1,000 calls a day per organisation, so Xero companies sync every 240 minutes by default (`xero_sync_interval_minutes`).
@@ -45,9 +47,9 @@ Limits to know:
 1. Create a **Server-based application** in Zoho's API console (api-console.zoho.com).
 2. Add the redirect URI `http://localhost:8765/oauth/zoho/callback`.
 3. Turn on **Multi DC** under its settings, so users in the EU, India, Australia and other data centres can sign in.
-4. Run `yoraito-sync zoho set-app`. It saves the client id and secret in the keychain.
+4. Enter the client id and secret in Settings, on the Zoho Books tab, or run `yoraito-sync zoho set-app`. Either saves them in the keychain.
 
-Then run `yoraito-sync zoho connect`. Every Zoho Books organisation of that login is added as `zoho-<organization id>`.
+Then choose Zoho Books under **Connect...**, or run `yoraito-sync zoho connect`. Every Zoho Books organisation of that login is added as `zoho-<organization id>`.
 
 Limits to know:
 - **Read-only:** the login asks for read-only access.
@@ -61,16 +63,16 @@ TallyPrime has no login. yoraito-sync talks to it in XML over HTTP on the PC whe
 
 1. In TallyPrime, turn on its HTTP server: **F1 Help > Settings > Connectivity** (older releases: Advanced Configuration, or Exchange > Data Synchronization), set **TallyPrime acts as** to Server or Both, and note the port (9000 by default).
 2. Open the company (**Company > Select**). It must be open whenever yoraito-sync syncs.
-3. Run `yoraito-sync tally companies` to see the companies open in TallyPrime.
+3. In the window, **Connect...** > TallyPrime > **List companies** shows the companies open in TallyPrime; from a source install, `yoraito-sync tally companies`.
 
-Then run `yoraito-sync tally connect --company "Kumar Traders"`. Add `--host ACCOUNTS-PC --port 9000` when TallyPrime runs on another PC. The company becomes `tally-<company GUID>`; the GUID survives renaming the company. The company is checked straight away, so a wrong name or a closed company is reported at once.
+Then choose the company and click **Connect**, or run `yoraito-sync tally connect --company "Kumar Traders"`. When TallyPrime runs on another PC, enter its name or address and port in the dialog, or add `--host ACCOUNTS-PC --port 9000`. The company becomes `tally-<company GUID>`; the GUID survives renaming the company. The company is checked straight away, so a wrong name or a closed company is reported at once.
 
 **Which hosts are allowed.** Anyone who can call yoraito-sync (the command line, the window, an AI client) picks the host, so yoraito-sync only sends Tally requests to:
 - this computer (`localhost`, 127.0.0.1, `::1`);
 - private-network addresses: 10.x.x.x, 172.16.x.x to 172.31.x.x, 192.168.x.x, and IPv6 addresses starting `fd` or `fc`;
 - a PC name that resolves only to those addresses. The name is looked up when connecting and before every sync, and requests go to the address that was checked.
 
-Anything else, for example a TallyPrime reached over a VPN on a public address, must be listed in `tally_allowed_hosts` in settings.json (`"tally_allowed_hosts": ["203.0.113.7"]`, or `YORAITO_SYNC_TALLY_ALLOWED_HOSTS` with commas). No API call can change that list.
+Anything else, for example a TallyPrime reached over a VPN on a public address, must be listed in `tally_allowed_hosts` in settings.json (`"tally_allowed_hosts": ["203.0.113.7"]`, or `YORAITO_SYNC_TALLY_ALLOWED_HOSTS` with commas). In the window, an administrator can enter it in Settings, on the Sync and TallyPrime tab, which writes settings.json and has yoraito-sync read the file again. No API call can change that list.
 
 Limits to know:
 - **One request at a time:** TallyPrime answers one request at a time while someone may be working in it, and it cannot list changes, so each sync reads every master and the Day Book of the last three months again. Tally companies sync every 120 minutes by default (`tally_sync_interval_minutes`).
@@ -90,9 +92,9 @@ NetSuite only sends a login back to an `https://` address, never to `http://127.
 2. **Turn on the features.** In NetSuite: Setup > Company > Enable Features > SuiteCloud, tick **REST Web Services** and **OAuth 2.0**.
 3. **Create an integration record.** Setup > Integration > Manage Integrations > New. Under OAuth 2.0 tick **Authorization Code Grant** and the **REST Web Services** scope, enter the relay page's address (`https://yoraitoai.github.io/netsuite-relay/` unless you host your own) as the **Redirect URI**, and tick **Public Client** (no client secret; recommended). Save, and copy the client id. A confidential record (Public Client not ticked) also works; keep its client secret too.
 4. **Give the role access.** The role you sign in with needs the "Log in using OAuth 2.0 Access Tokens" and "REST Web Services" permissions, and view access to transactions, accounts, subsidiaries and accounting periods. SuiteQL only returns what the role can see.
-5. Run `yoraito-sync netsuite set-app`. It saves the client id (and secret, if any) in the keychain. Press Enter at the relay question to keep the hosted relay, or enter your own copy's address.
+5. Enter the client id (and secret, or tick **Public client**) and the relay page's address in Settings, on the NetSuite tab, or run `yoraito-sync netsuite set-app`. Either saves the client id (and secret, if any) in the keychain and the relay page's address as `netsuite_redirect_uri`.
 
-Then run `yoraito-sync netsuite connect --account 1234567` (a sandbox looks like `1234567_SB1`; the id is under Setup > Company > Company Information). With OneWorld, each active subsidiary becomes its own company, `netsuite-<account>-<subsidiary id>`, in that subsidiary's base currency, so its trial balance balances on its own; elimination subsidiaries are skipped. Without OneWorld the account is one company, `netsuite-<account>`.
+Then choose NetSuite under **Connect...** and enter the account ID, or run `yoraito-sync netsuite connect --account 1234567` (a sandbox looks like `1234567_SB1`; the id is under Setup > Company > Company Information). With OneWorld, each active subsidiary becomes its own company, `netsuite-<account>-<subsidiary id>`, in that subsidiary's base currency, so its trial balance balances on its own; elimination subsidiaries are skipped. Without OneWorld the account is one company, `netsuite-<account>`.
 
 Limits to know:
 - **Concurrency:** NetSuite sets no daily limit for REST web services, but every query holds one slot of the account's concurrency pool (5 on Standard and developer accounts, 15 Premium, 20 Enterprise and Ultimate, plus 10 per SuiteCloud Plus license), shared with the customer's other integrations. yoraito-sync keeps at most two requests in flight per account, and NetSuite companies sync every 120 minutes by default (`netsuite_sync_interval_minutes`).
@@ -104,9 +106,9 @@ Limits to know:
 
 1. Sign in to Sage Developer Self Service (developerselfservice.sageone.com) and create an app.
 2. Add the callback URL `http://localhost:8765/oauth/sage/callback`, exactly, including the port.
-3. Run `yoraito-sync sage set-app`. It saves the client id and secret in the keychain. Sage requires the secret on every token request; PKCE is used as well.
+3. Enter the client id and secret in Settings, on the Sage tab, or run `yoraito-sync sage set-app`. Either saves them in the keychain. Sage requires the secret on every token request; PKCE is used as well.
 
-Then run `yoraito-sync sage connect`, sign in and pick your country. Every active business that login reaches becomes `sage-<business id>`. If another Sage user connects a business later, the earlier user's login is revoked once no business uses it.
+Then choose Sage Accounting under **Connect...**, or run `yoraito-sync sage connect`, sign in and pick your country. Every active business that login reaches becomes `sage-<business id>`. If another Sage user connects a business later, the earlier user's login is revoked once no business uses it.
 
 Sage's authentication guide does not say whether `http://localhost` callbacks are accepted. Sage's own sample apps on GitHub (`Sage/sageone_api_php_sample`, `sageone_api_csharp_sample`, `sageone_api_ruby_sample`) tell you to register `http://localhost:<port>/...` callbacks in Developer Self Service, so yoraito-sync uses one and needs no relay page. It has not yet been tried with a live Sage app.
 
@@ -123,13 +125,15 @@ Limits to know:
 ## Google Sheets
 
 1. In Google Cloud, create an OAuth client of type **Desktop app** and turn on the Sheets API.
-2. Put its id and secret in settings as `google_client_id` and `google_client_secret`. Google treats a desktop client's secret as not confidential.
+2. Put its id and secret in settings as `google_client_id` and `google_client_secret` (Settings, on the Google tab). Google treats a desktop client's secret as not confidential.
 
-Then run `yoraito-sync google connect`. The `drive.file` scope only lets yoraito-sync open spreadsheets it created.
+Then click **Connect Google**, or run `yoraito-sync google connect`. The `drive.file` scope only lets yoraito-sync open spreadsheets it created.
 
-`yoraito-sync sheets push --tenant ID` writes the latest trial balance. Values are written as plain values, so text that starts with `=` never becomes a formula.
+**Push to Google Sheets**, or `yoraito-sync sheets push --tenant ID`, writes the latest trial balance; **Choose spreadsheet...** (`yoraito-sync sheets pick --tenant ID`) picks an existing spreadsheet for it. Values are written as plain values, so text that starts with `=` never becomes a formula.
 
 ## Checking a connection
+
+In the window: the Sync box shows the chosen company's last sync, **Sync log...** its last 10 syncs with their notes, and **Full sync** pulls everything again. From a source install:
 
 - `yoraito-sync sync status`: every connected company, whether a sync is running, and the last result.
 - `yoraito-sync sync log --tenant ID`: past syncs with their notes, for example a skipped Xero ledger.

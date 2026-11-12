@@ -14,7 +14,7 @@ import re
 import secrets
 import threading
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 
@@ -59,14 +59,15 @@ from yoraito_core.storage import SnapshotStore
 from . import (APP, __version__, ai_api, analysis_tables, consolidation_api, excel, graph, report_tables, sheets,
                tally_host, templates)
 from .consolidation_api import is_group
-from .settings import Settings
+from .settings import Settings, SettingsError
 from .sync_loop import ConnectionRegistry, SyncLog, SyncRunner, SyncStateStore, TenantRecords
 
 BYO_APP_ENTRY = "qbo:byo-app"
-ZOHO_APP_ENTRY = "zoho:app"  # {"client_id", "client_secret"}, set by `yoraito-sync zoho set-app`
-# {"client_id", "client_secret" (empty for a public client)}, set by `yoraito-sync netsuite set-app`
+# The app keys in the keychain, set by the window's Settings dialog or the `set-app` commands.
+ZOHO_APP_ENTRY = "zoho:app"  # {"client_id", "client_secret"}, `yoraito-sync zoho set-app`
+# {"client_id", "client_secret" (empty for a public client)}, `yoraito-sync netsuite set-app`
 NETSUITE_APP_ENTRY = "netsuite:app"
-SAGE_APP_ENTRY = sage_auth.APP_ENTRY  # {"client_id", "client_secret"}, set by `yoraito-sync sage set-app`
+SAGE_APP_ENTRY = sage_auth.APP_ENTRY  # {"client_id", "client_secret"}, `yoraito-sync sage set-app`
 SESSION_PATH = "/session"
 SESSION_CODE_SECONDS = 120
 # Where a session link may send the browser: a path on this daemon, never another site.
@@ -138,11 +139,28 @@ class Services:
         self.sheet_targets = self.sheet_targets or TenantRecords(home / "sheet_targets.json")
         self.runner = self.runner or SyncRunner(self.connector, self.store, self.states, self.sync_log,
                                                 self.registry, self.settings.sync_interval_minutes,
-                                                {"xero": self.settings.xero_sync_interval_minutes,
-                                                 "zoho": self.settings.zoho_sync_interval_minutes,
-                                                 "tally": self.settings.tally_sync_interval_minutes,
-                                                 "netsuite": self.settings.netsuite_sync_interval_minutes,
-                                                 "sage": self.settings.sage_sync_interval_minutes})
+                                                self.provider_intervals())
+
+    def provider_intervals(self) -> dict[str, int]:
+        """Minutes between syncs for the systems with their own interval; QuickBooks uses sync_interval_minutes."""
+        return {"xero": self.settings.xero_sync_interval_minutes,
+                "zoho": self.settings.zoho_sync_interval_minutes,
+                "tally": self.settings.tally_sync_interval_minutes,
+                "netsuite": self.settings.netsuite_sync_interval_minutes,
+                "sage": self.settings.sage_sync_interval_minutes}
+
+    def reload_settings(self) -> bool:
+        """Read settings.json again into the settings every route reads. The port stays until a restart;
+        True when the file names another port, so a restart is needed for it."""
+        fresh = Settings.load()
+        for f in fields(Settings):
+            if f.name != "port":
+                setattr(self.settings, f.name, getattr(fresh, f.name))
+        self.runner.interval_minutes = self.settings.sync_interval_minutes
+        self.runner.provider_intervals = self.provider_intervals()
+        if self.settings.sync_interval_minutes > 0:
+            self.runner.start_schedule()  # no-op when it runs already; it reads the interval on every wait
+        return fresh.port != self.settings.port
 
     def install_key(self) -> str:
         return installkey.load_or_create(self.secrets, APP)
@@ -558,8 +576,9 @@ def create_app(services: Services) -> LocalGuard:
             return _page("QuickBooks login cancelled", "<p>Nothing was connected.</p>", 400)
         app = s.byo_app()
         if app is None:  # the app's keys were removed after the login started
-            return _page("QuickBooks login failed", "<p>No QuickBooks app keys are saved. Run "
-                         "<code>yoraito-sync qbo set-app</code> and connect again.</p>", 409)
+            return _page("QuickBooks login failed", "<p>No Intuit app keys are saved. An administrator enters "
+                         "them in Yoraito Sync's Settings, on the QuickBooks tab (from a source install: "
+                         "<code>yoraito-sync qbo set-app</code>); then connect again.</p>", 409)
         exchanger = qbo_auth.DirectExchanger(app["client_id"], app["client_secret"], s.http)
         try:
             tokens = exchanger.exchange_code(code, pending.data["redirect_uri"], realmId)
@@ -643,6 +662,19 @@ def create_app(services: Services) -> LocalGuard:
     def sync_log(tenant_id: str | None = None, realm_id: str | None = None, limit: int = 50):
         tenant = tenant_id or (tenant_id_for(realm_id) if realm_id else None)
         return {"entries": s.sync_log.entries(tenant, max(1, min(limit, 500)))}
+
+    # -- settings ---------------------------------------------------------------------
+
+    @api.post("/api/v1/settings/reload")
+    def settings_reload():
+        """Read settings.json again, after the window's Settings dialog saved it. Nothing in the request
+        sets a value: settings.json is the only way in, so widening tally_allowed_hosts still takes an
+        edit on this computer (see tally_host.py)."""
+        try:
+            restart = s.reload_settings()
+        except SettingsError as exc:
+            return _problem(409, "bad_settings", str(exc))
+        return {"reloaded": True, "restart_needed": restart}
 
     # -- Xero ----------------------------------------------------------------------
 
@@ -834,8 +866,9 @@ def create_app(services: Services) -> LocalGuard:
         try:
             auth = s.netsuite()
         except HTTPException:  # the integration record's keys were removed after the login started
-            return _page("NetSuite login failed", "<p>No NetSuite integration record is saved. Run "
-                         "<code>yoraito-sync netsuite set-app</code> and connect again.</p>", 409)
+            return _page("NetSuite login failed", "<p>No NetSuite integration record is saved. An administrator "
+                         "enters its client ID in Yoraito Sync's Settings, on the NetSuite tab (from a source install: "
+                         "<code>yoraito-sync netsuite set-app</code>); then connect again.</p>", 409)
         try:
             auth.exchange_code(account, code, pending.data["verifier"], pending.data["redirect_uri"],
                                company=company or None)
@@ -881,8 +914,9 @@ def create_app(services: Services) -> LocalGuard:
         try:
             auth = s.sage()
         except HTTPException:
-            return _page("Sage login failed", "<p>No Sage app is saved. Run <code>yoraito-sync sage set-app</code> "
-                         "and connect again.</p>", 409)
+            return _page("Sage login failed", "<p>No Sage app is saved. An administrator enters its client ID and "
+                         "secret in Yoraito Sync's Settings, on the Sage tab (from a source install: "
+                         "<code>yoraito-sync sage set-app</code>); then connect again.</p>", 409)
         try:
             # Sage's code is good for 60 seconds: swap it first.
             login = auth.exchange_code(code, sage_redirect, verifier=pending.data["verifier"], country=country or None)
@@ -966,7 +1000,8 @@ def create_app(services: Services) -> LocalGuard:
         except sheets.GoogleError as exc:
             if target and target == chosen and not body.spreadsheet_id:
                 raise HTTPException(502, f"{exc}. This is the spreadsheet chosen for the company; choose "
-                                         "another with `yoraito-sync sheets pick`.") from None
+                                         "another with Choose spreadsheet... in the Yoraito Sync window (from a "
+                                         "source install: `yoraito-sync sheets pick`).") from None
             raise HTTPException(502, str(exc)) from None
 
     # -- Google Picker: choose an existing sheet ------------------------------------------
@@ -974,19 +1009,25 @@ def create_app(services: Services) -> LocalGuard:
     def _picker_problem() -> tuple[str, str] | None:
         """What stops the Picker page from working: (error code, what to do), or None."""
         if not s.settings.google_client_id:
-            return "google_client_not_configured", "Fill in google_client_id and google_client_secret in settings.json."
+            return "google_client_not_configured", ("Google is not set up. An administrator enters the Google "
+                                                    "client ID and secret in Yoraito Sync's Settings, on the Google "
+                                                    "tab (google_client_id and google_client_secret in settings.json).")
         if not (s.settings.google_api_key and s.settings.google_app_id):
-            return "google_picker_not_configured", ("Fill in google_api_key and google_app_id (the Cloud project "
-                                                    "number) in settings.json; the setup guide shows where they come from.")
+            return "google_picker_not_configured", ("An administrator enters the Google API key and app ID (the "
+                                                    "Cloud project number) in Yoraito Sync's Settings, on the Google "
+                                                    "tab (google_api_key and google_app_id in settings.json); the "
+                                                    "setup guide shows where they come from.")
         if not s.google().connected():
-            return "google_not_connected", "Connect Google first: yoraito-sync google connect."
+            return "google_not_connected", ("Connect Google first: click Connect Google in the Yoraito Sync window "
+                                            "(from a source install: yoraito-sync google connect).")
         return None
 
     @api.get("/sheets/pick")
     def sheets_pick(tenant: str = ""):
         if not _TENANT.match(tenant) or tenant in (".", ".."):
-            return _page("Unknown company", "<p>Open this page with <code>yoraito-sync sheets pick --tenant "
-                         "ID</code>.</p>", 404)
+            return _page("Unknown company", "<p>Open this page with <b>Choose spreadsheet...</b> in the Yoraito "
+                         "Sync window (from a source install: <code>yoraito-sync sheets pick --tenant ID</code>)."
+                         "</p>", 404)
         problem = _picker_problem()
         if problem:
             return _page("Google Picker is not ready", f"<p>{html.escape(problem[1])}</p>", 409)
@@ -1152,8 +1193,9 @@ def create_app(services: Services) -> LocalGuard:
             issued, target = s.session_codes.pop(code, (None, "/"))
         if issued is None or time.monotonic() - issued > SESSION_CODE_SECONDS:
             return _page("Link expired", "<p>This link works once and for two minutes. To get a new one, choose "
-                         "<b>Open dashboard</b> in the menu of the Yoraito Sync tray icon (from a source install: "
-                         "<code>yoraito-sync open</code>).</p>", 400)
+                         "<b>Open dashboard</b> in the menu of the Yoraito Sync tray icon, or click <b>Choose "
+                         "spreadsheet...</b> in the window again (from a source install: <code>yoraito-sync open"
+                         "</code>).</p>", 400)
         response = RedirectResponse(target, status_code=303)
         response.set_cookie(installkey.SESSION_COOKIE, installkey.browser_session_token(s.install_key()),
                             httponly=True, samesite="lax", path="/")

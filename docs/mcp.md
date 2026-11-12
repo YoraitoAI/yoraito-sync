@@ -4,6 +4,10 @@ yoraito-sync includes an MCP server, so Claude Desktop, Claude Code, Cursor, Ope
 
 ## Set up
 
+**The Windows app:** click **Set up AI assistant...** in the window. It shows the `mcpServers` entry, with a **Copy** button: it starts the installed `yoraito-sync.exe` with the one argument `mcp`, which runs the MCP server instead of opening a window. Add the entry to the client's MCP settings, restart the client, and keep Yoraito Sync running.
+
+**A source install:**
+
 1. Run yoraito-sync (`yoraito-sync serve`) and connect a company.
 2. Print the client configuration:
 
@@ -42,5 +46,5 @@ The server also offers the `yoraito-sync` skill (`yoraito://skills/yoraito-sync`
 - Exports go to yoraito-sync's `exports` folder and never overwrite a file.
 - Nothing writes to the accounting systems. `sync_coa_map` writes only to a consolidation group's own data on this computer.
 - `sync_connect` for TallyPrime only reaches this computer and the private network, unless the user lists another host in `tally_allowed_hosts` ([connect](connect.md#tallyprime)).
-- When a system is not set up yet (for example no Sage app saved), `sync_connect` says which command or setting to add.
+- When a system is not set up yet (for example no Sage app saved), `sync_connect` says what an administrator enters in the window's Settings, and the command or setting for a source install.
 - Every tool call is appended to `~/.yoraito/sync/mcp_tool_calls.jsonl` with its arguments (secrets redacted) and outcome. Each line carries the hash of the one before, so `yoraito-sync mcp log` can tell whether entries were edited or removed.

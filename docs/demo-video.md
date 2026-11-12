@@ -16,7 +16,7 @@ A 4 to 5 minute screen recording that shows connect, sync, Excel with drill-down
 | # | Length | On screen | Say |
 |---|---|---|---|
 | 1 | 0:20 | The Windows app opening; the tray icon | "yoraito-sync keeps a copy of your books on your own computer and feeds Excel and Google Sheets. Nothing goes through our servers." |
-| 2 | 0:40 | Connect QuickBooks → Intuit login → pick the company → back in the app, the company in the list, first sync running | "Connect once. The first sync starts straight away and then runs every hour." |
+| 2 | 0:40 | Connect... → QuickBooks Online → Intuit login → pick the company → back in the app, the company in the list, first sync running | "Connect once. The first sync starts straight away and then runs every hour." |
 | 3 | 0:30 | `sync status` or the app's status: last sync, what changed | "Each sync is kept as a snapshot, so you can see what changed since yesterday." |
 | 4 | 0:50 | Generate workbook → All templates → open it: trial balance, P&L by month, balance sheet, aging | "Twenty-two templates. They're ordinary Excel tables with a Key column, so XLOOKUP and SUMIFS keep working when the books change." |
 | 5 | 0:30 | Change something in QuickBooks (a small bill) → Sync now → Excel Data → Refresh All → the number changes | "Refresh pulls the latest sync from this computer. No export, no copy-paste." |

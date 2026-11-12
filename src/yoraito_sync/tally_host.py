@@ -17,7 +17,10 @@ the internet and store whatever came back as a company's books. The rule:
 * anything else needs the user to list it in ``tally_allowed_hosts`` in
   settings.json, for example a TallyPrime reached over a VPN on a public
   address. No API route sets ``tally_allowed_hosts``, so widening the rule
-  always takes a deliberate edit by the user.
+  always takes a deliberate edit by the user: in settings.json, or in the
+  window's Settings dialog, which writes settings.json itself and then asks the
+  daemon to read the file again (``POST /api/v1/settings/reload`` carries no
+  values).
 """
 
 from __future__ import annotations
