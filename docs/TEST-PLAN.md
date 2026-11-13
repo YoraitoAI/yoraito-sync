@@ -393,7 +393,7 @@ Testing uses test companies only. A client's real books appear only in UAT, with
 |---|---|---|---|---|
 | MCP-01 | Add the server to an AI client | P1 | Source install; app running; Claude Desktop installed. | Claude Desktop lists the yoraito-sync server with 11 tools. |
 | MCP-02 | Read-only and changing tools are marked | P1 | MCP Inspector started on the command mcp config printed. | sync_status, sync_reports, sync_report, sync_query, sync_diff and sync_lineage have readOnlyHint true; sync_connect, sync_pull, sync_schedule, sync_export and sync_coa_map have readOnlyHint false. |
-| MCP-03 | sync_status | P1 | A connected company. | The result lists the connected company's tenant_id with its last_sync. |
+| MCP-03 | sync_status | P1 | A connected company, and the demo loaded. | The result lists the connected company's tenant_id with its last_sync under companies, and demo under stored_companies. |
 | MCP-04 | sync_report | P1 | Demo loaded. | The result has total_rows 12 and truncated false. |
 | MCP-05 | sync_query returns exact amounts | P1 | Demo loaded (variant 1). | The rows are [35, 48150.2500] and [7, 24000.0000], amounts as text. |
 | MCP-06 | sync_diff between two syncs | P1 | yoraito-sync demo load, then demo load --variant 2. | The changes list holds exactly two accounts: 35 from 48150.25 to 47900.25 and 7 from 24000 to 24250. |
@@ -765,7 +765,7 @@ Differences between the code and the docs, to log as issues once a tester confir
 
 - Fixed in this PR: the Google Sheets push wrote "Source: QuickBooks Online - snapshot ..." on row 2 for every company, whatever its system. Row 2 now names the company's system.
 - The version lives in two places: pyproject.toml, which sets the installer's version, and src/yoraito_sync/__init__.py, which the window's footer shows. Step 1 of RELEASE-PLAN section 7 names only pyproject.toml; INS-10 catches a mismatch.
-- `sync_status`, and the MCP tool of the same name, list connected companies only, so an AI client with only the demo loaded finds no company, although the skill tells it to start there.
+- Fixed: the MCP tool `sync_status` listed connected companies only, so an AI client with only the demo loaded found no company, although the skill tells it to start there. It now also lists stored companies that aren't connected (`stored_companies`) and consolidation groups (`groups`). The daemon's `/api/v1/sync/status` still lists connected companies only.
 - Fixed in this PR: the workbook's About sheet called the Key column "the QuickBooks id", and the P&L by Month description said "in QuickBooks' layout", for every system. packaging/README.txt and the first paragraph of the setup guide described QuickBooks only; they now name every system.
 - The demo ledger ends in October 2026. From 1 February 2027 its fiscal-year-to-date tables have no rows, so DEMO-07 fails for that reason alone, and DEMO-04 too if the builder stops on an empty table (decision 2).
 - Fixed in this PR: a workbook build that ran past 600 seconds showed Python's "timed out after 600 seconds" text with the builder's command line. It now says Excel did not finish within 10 minutes, and that the hidden Excel may still be running and should be ended in Task Manager.

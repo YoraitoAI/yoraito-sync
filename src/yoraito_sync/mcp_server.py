@@ -115,9 +115,20 @@ def add_tools(server, daemon: DaemonClient, audit: ToolAudit, exports_dir: Path,
     @server.tool(name="sync_status", annotations=READ)
     @audited(audit, "sync_status")
     def sync_status() -> dict[str, Any]:
-        """Connected companies (tenant_id, system, name), whether a sync is running, when each last synced and
-        how it went, and the sync schedule."""
+        """Every company the other tools can read, and the sync schedule. `companies`: connected companies
+        (tenant_id, system, name), whether a sync is running, when each last synced and how it went.
+        `stored_companies`: companies with data on this computer but no connection, such as the sample company
+        `demo`; they don't sync. `groups`: consolidation groups. Every tool takes any of these tenant ids."""
         status = daemon.get("/api/v1/sync/status")
+        connected = {c["tenant_id"] for c in status["companies"]}
+        stored = daemon.get("/api/v1/tenants")
+        status["stored_companies"] = [
+            {"tenant_id": t["tenant_id"],
+             "trial_balance_stored_at": (t.get("trial_balance") or {}).get("created_at"),
+             "note": "The built-in sample company." if t["tenant_id"] == "demo"
+             else "Not connected, so it doesn't sync."}
+            for t in stored["tenants"] if t["tenant_id"] not in connected]
+        status["groups"] = [{"tenant_id": g["tenant_id"], "name": g.get("name") or ""} for g in stored["groups"]]
         status["schedule"] = daemon.get("/api/v1/sync/schedule")
         return status
 

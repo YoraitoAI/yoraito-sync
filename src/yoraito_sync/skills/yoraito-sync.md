@@ -16,7 +16,7 @@ yoraito-sync keeps a versioned copy of each connected company's books on this co
 
 ## Find the company
 
-`sync_status` lists connected companies with their `tenant_id` (`qbo-<id>` for QuickBooks, `xero-<id>` for Xero, `zoho-<id>` for Zoho Books, `tally-<id>` for TallyPrime, `netsuite-<account>-<subsidiary>` for each NetSuite subsidiary (`netsuite-<account>` without OneWorld), `sage-<id>` for Sage Accounting), whether a sync is running, and the last sync's time and outcome. If the last sync is more than a day old or failed, say so and offer `sync_pull`. `sync_pull(tenant_id, wait_seconds=300)` waits for the result.
+`sync_status` lists connected companies with their `tenant_id` (`qbo-<id>` for QuickBooks, `xero-<id>` for Xero, `zoho-<id>` for Zoho Books, `tally-<id>` for TallyPrime, `netsuite-<account>-<subsidiary>` for each NetSuite subsidiary (`netsuite-<account>` without OneWorld), `sage-<id>` for Sage Accounting), whether a sync is running, and the last sync's time and outcome. It also lists `stored_companies`, which have data on this computer but no connection, such as the sample company `demo`, and consolidation `groups`; every tool takes their tenant ids, but they don't sync, so don't offer `sync_pull` for them. If a connected company's last sync is more than a day old or failed, say so and offer `sync_pull`. `sync_pull(tenant_id, wait_seconds=300)` waits for the result.
 
 No company yet: `sync_connect(provider)` (`quickbooks`, `xero`, `zoho`, `netsuite` or `sage`) returns a link. Give it to the user; they sign in and pick the company, and the first sync starts by itself. NetSuite also needs `account_id` (ask the user; it is under Setup > Company > Company Information, e.g. `1234567` or `1234567_SB1`).
 
