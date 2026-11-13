@@ -91,6 +91,9 @@ def test_schedule_off_does_not_spin(services, monkeypatch):
     class Event:
         def wait(self, seconds):
             waits.append(seconds)
+            # Turned off while the loop runs. Doing it here, not after start_schedule(), fixes the order:
+            # set from the test thread, a fast runner could loop several times at 5 minutes first.
+            runner.interval_minutes = 0
             return len(waits) > 3
 
         def set(self):
@@ -102,7 +105,6 @@ def test_schedule_off_does_not_spin(services, monkeypatch):
     services.registry.add("qbo-1", "quickbooks", "1", "Co")
     monkeypatch.setattr(runner, "run_now", lambda tenant, mode="auto": runs.append(tenant))
     runner.start_schedule()
-    runner.interval_minutes = 0
     runner._thread.join(timeout=5)
     assert all(w >= 60 for w in waits)
     assert runs.count("qbo-1") <= 1
