@@ -12,6 +12,7 @@ import html
 import json
 import re
 import secrets
+import shutil
 import threading
 import time
 from dataclasses import dataclass, field, fields
@@ -621,6 +622,93 @@ def create_app(services: Services) -> LocalGuard:
     def connections():
         return {"connections": [{"tenant_id": t, **{k: v for k, v in info.items()}}
                                 for t, info in s.registry.all().items()]}
+
+    def _forget_login(tenant_id: str, entry: dict) -> str:
+        """Revoke and delete a removed company's login, unless another connected company shares it.
+
+        "revoked": the provider revoked it and the keychain entry is gone. "forgotten": revoking
+        failed (offline, an app no longer set up), but the keychain entry is gone. "shared": another
+        company uses the same login, so it stays. "none": nothing to forget (TallyPrime)."""
+        provider = entry.get("provider")
+        if provider == "tally":
+            return "none"
+        if provider == "quickbooks":
+            vault = s.vault()
+            realm_id = entry.get("account_id") or ""
+            connection = vault.connection(realm_id)
+            if connection is None:
+                return "none"
+            revoked = False
+            try:
+                exchanger = vault.exchangers.get(connection.mode)
+                if exchanger is not None:
+                    exchanger.revoke(connection.refresh_token)
+                    revoked = True
+            except Exception:  # noqa: BLE001  the keychain entry goes anyway
+                revoked = False
+            vault.forget(realm_id)
+            return "revoked" if revoked else "forgotten"
+        auth_id = entry.get("auth_id")
+        if not auth_id:
+            return "none"
+        if any(e.get("provider") == provider and e.get("auth_id") == auth_id
+               for t, e in s.registry.all().items() if t != tenant_id):
+            return "shared"
+        try:
+            auth = {"xero": s.xero, "zoho": s.zoho, "sage": s.sage, "netsuite": s.netsuite}[provider]()
+        except (KeyError, HTTPException):
+            return "forgotten" if _drop_secret(provider, auth_id) else "none"
+        try:
+            auth.revoke(auth_id)
+            return "revoked"
+        except Exception:  # noqa: BLE001
+            return "forgotten" if _drop_secret(provider, auth_id, auth) else "none"
+
+    def _drop_secret(provider: str, auth_id: str, auth=None) -> bool:
+        """Delete a login's keychain entry without the provider (used when revoking failed)."""
+        # The auth classes name the entry "<provider>:<auth id>:login"; ask them when they can be built.
+        name = auth._entry(auth_id) if auth is not None and hasattr(auth, "_entry") else f"{provider}:{auth_id}:login"
+        try:
+            if s.secrets.get(name) is None:
+                return False
+            s.secrets.delete(name)
+            return True
+        except Exception:  # noqa: BLE001
+            return False
+
+    @api.delete("/api/v1/connections/{tenant_id}")
+    def remove_company(tenant_id: str, delete_data: bool = False):
+        """Remove a company: stop syncing it and forget its login (see ``_forget_login``). Its stored
+        books stay on this computer for workbooks and AI clients unless ``delete_data`` is true."""
+        if is_group(tenant_id):
+            raise HTTPException(400, "groups_are_removed_in_consolidation")
+        entry = s.registry.get(tenant_id)
+        stored = tenant_id in s.store.tenants()
+        if entry is None and not stored:
+            raise HTTPException(404, "unknown_company")
+        if s.runner.is_running(tenant_id):
+            raise HTTPException(409, "sync_running")
+        if delete_data and stored:
+            in_groups = [g.name or g.group_id for g in consolidation_api.cons.list_groups(s.store)
+                         if tenant_id in g.member_ids]
+            if in_groups:
+                raise HTTPException(409, f"{tenant_id}'s data is used by the consolidation group "
+                                         f"{', '.join(in_groups)}. Remove it from the group first, or keep its data.")
+        login = "none"
+        if entry is not None:
+            s.registry.remove(tenant_id)
+            s.states.remove(tenant_id)
+            login = _forget_login(tenant_id, entry)
+        deleted = False
+        if delete_data and stored:
+            folder = s.store.root / "tenants" / tenant_id  # tenant ids are checked by is_group/registry/store
+            if folder.parent == s.store.root / "tenants" and folder.is_dir():
+                shutil.rmtree(folder)
+                deleted = True
+            s.excel_online.remove(tenant_id)
+            s.sheet_targets.remove(tenant_id)
+        return {"tenant_id": tenant_id, "disconnected": entry is not None, "login": login,
+                "data_deleted": deleted}
 
     def _start_sync(tenant_id: str, mode: str):
         if mode not in ("auto", "full"):

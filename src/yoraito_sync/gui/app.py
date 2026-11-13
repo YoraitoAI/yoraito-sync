@@ -118,6 +118,7 @@ class YoraitoSyncGUI:
         self.company_combo.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 5))
         self.company_combo.bind("<<ComboboxSelected>>", lambda _event: self._company_changed())
         ttk.Button(company, text="Load demo company", command=self._load_demo).pack(side=tk.RIGHT)
+        ttk.Button(company, text="Remove...", command=self._remove_company).pack(side=tk.RIGHT, padx=(0, 5))
 
         connect = self._section(content, "Connections")
         self.conn_status = ttk.Label(connect, text="Checking...", foreground="gray")
@@ -338,6 +339,7 @@ class YoraitoSyncGUI:
         current = self._tenant()
         self._companies = {company_label(c): c["tenant_id"] for c in companies}
         self._kinds = {c["tenant_id"]: c.get("kind", "company") for c in companies}
+        self._connected = {c["tenant_id"] for c in companies if c.get("connected")}
         labels = list(self._companies)
         self.company_combo["values"] = labels
         keep = next((label for label, tenant in self._companies.items() if tenant == current),
@@ -603,6 +605,44 @@ class YoraitoSyncGUI:
         ttk.Label(body, text=f"Every sync of every company is in {app_dir(APP) / 'sync_log.jsonl'}.",
                   foreground="gray", wraplength=640, justify=tk.LEFT).pack(anchor=tk.W, pady=(6, 0))
         ttk.Button(body, text="Close", command=top.destroy).pack(anchor=tk.E, pady=(10, 0))
+
+    def _remove_company(self) -> None:
+        tenant = self._need_tenant()
+        if tenant is None:
+            return
+        label = self._label(tenant)
+        if is_group(tenant):
+            messagebox.showinfo(TITLE, f"{label} is a consolidation group. Its companies stay as they are; a group "
+                                "is changed through the command line or an AI assistant.", parent=self.root)
+            return
+        if tenant in getattr(self, "_connected", set()):
+            if not messagebox.askyesno(
+                    TITLE, f"Remove {label}?\n\nYoraito Sync stops syncing it and forgets its login, unless another "
+                    "company uses the same login.", parent=self.root):
+                return
+            delete = messagebox.askyesnocancel(
+                TITLE, f"Also delete {label}'s stored books from this computer?\n\nYes deletes them: workbooks "
+                "and AI assistants can no longer read this company. No keeps them, without syncing.",
+                parent=self.root)
+            if delete is None:
+                return
+        else:
+            if not messagebox.askyesno(
+                    TITLE, f"Delete {label}'s stored books from this computer?\n\nIt isn't connected, so this "
+                    "only deletes its data. Workbooks and AI assistants can no longer read it.", parent=self.root):
+                return
+            delete = True
+
+        def done(result: dict) -> None:
+            login = {"revoked": "Its login was revoked.", "forgotten": "Its login was deleted from this computer.",
+                     "shared": "Its login stays, because another company uses it."}.get(result.get("login"), "")
+            data = "Its stored books were deleted." if result.get("data_deleted") else (
+                "Its stored books stay on this computer." if result.get("disconnected") else "")
+            messagebox.showinfo(TITLE, " ".join(p for p in (f"{label} was removed.", login, data) if p),
+                                parent=self.root)
+            self._refresh()
+
+        self._background("Could not remove the company", lambda: self.api.remove_company(tenant, delete), done)
 
     def _load_demo(self) -> None:
         def work():

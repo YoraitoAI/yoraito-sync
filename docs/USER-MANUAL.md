@@ -51,6 +51,7 @@ The window covers everything an accountant needs, and its **Settings** dialog ev
 | Task | In the window | On the command line |
 |---|---|---|
 | Load the demo company | **Load demo company** | `yoraito-sync demo load` |
+| Remove a company, or delete a company's stored books | **Remove...** | the window only |
 | Connect QuickBooks Online, Xero, Zoho Books, TallyPrime, NetSuite or Sage Accounting | **Connect...**, then the system | `yoraito-sync qbo connect`, `xero connect`, `zoho connect`, `tally connect`, `netsuite connect`, `sage connect` |
 | Enter app keys and settings (administrator) | **Settings** | `yoraito-sync qbo set-app` (and `zoho`, `netsuite`, `sage`), or settings.json |
 | Sync one company now | **Sync now** | `yoraito-sync sync now --tenant ID` |
@@ -158,6 +159,7 @@ The commands work with the Yoraito Sync that is already running: they read the s
 | Header | status, top right | **Starting...**, then **Running** in green. **Not reachable** in red when the window cannot reach the background service, and **Could not start on port 8765** in red when another program holds the port (section 12). |
 | Company | list | Every company with data on this computer, and every connected company whose first sync has not finished yet. A connected company shows as its name and id, for example `Acme Ltd (qbo-9341453045571234)`; the demo company shows as `demo`. Consolidation groups follow, as `Consolidation group: <name> (group-<name>)`. The boxes below act on the company or group chosen here. |
 | | **Load demo company** | Adds the sample company `demo` (section 4). |
+| | **Remove...** | Removes the company chosen in the list: it stops syncing and its login is forgotten. You choose whether its stored books stay on this computer (section 5, "Connecting again, and removing a company"). |
 | Connections | status | How many companies are connected, for example **2 companies connected**, or **No company connected yet**. |
 | | **Connect...** | Opens a box to choose QuickBooks Online, Xero, Zoho Books, TallyPrime, NetSuite or Sage Accounting, then opens that system's sign-in in your browser; TallyPrime connects without one (section 5). |
 | | **Connect Google** | Opens the Google login in your browser, so Yoraito Sync can write to Google Sheets (section 8). |
@@ -461,7 +463,14 @@ Limits to know:
 
 ### Connecting again, and removing a company
 
-Connecting a company again, for example after its login expired, keeps its id and its history and starts a full sync. There is no way yet to disconnect a company from the window or the command line.
+Connecting a company again, for example after its login expired, keeps its id and its history and starts a full sync.
+
+To remove a company, choose it in the Company list and click **Remove...**:
+
+1. Yoraito Sync asks whether to remove it. Removing stops its syncs and forgets its login: the login is revoked with the accounting system and deleted from Windows Credential Manager. A login that another connected company still uses stays, for example a Xero login that connected two organisations.
+2. It then asks whether to delete the company's stored books from this computer. **No** keeps them: workbooks and AI assistants can still read them, but they no longer change. **Yes** deletes them, together with the company's Google Sheets and Excel for the web targets.
+
+A company that isn't connected, such as the demo company, only has stored books, so **Remove...** asks once and deletes them. A sync of the company must not be running. A company in a consolidation group keeps its stored books until it is taken out of the group, because the group's figures come from them. If revoking fails, for example offline, the login is still deleted from this computer, and the message says so.
 
 ## 6. Syncing
 

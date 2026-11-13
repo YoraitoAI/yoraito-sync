@@ -115,6 +115,9 @@ class SyncStateStore:
         tmp.write_text(json.dumps(asdict(state), indent=2), encoding="utf-8")
         tmp.replace(path)
 
+    def remove(self, tenant_id: str) -> None:
+        self._path(tenant_id).unlink(missing_ok=True)
+
 
 class SyncLog:
     def __init__(self, path: Path) -> None:

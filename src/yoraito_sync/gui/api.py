@@ -58,6 +58,9 @@ MESSAGES = {
     "xero_client_not_configured": "Xero is not set up. An administrator has to enter the Xero app's client ID in "
                                   "Settings, on the Xero tab.",
     "sync_already_running": "a sync for that company is already running.",
+    "sync_running": "a sync of that company is running. Try again when it has finished.",
+    "unknown_company": "that company is neither connected nor stored on this computer.",
+    "groups_are_removed_in_consolidation": "a consolidation group isn't removed here; its companies stay as they are.",
     "hosted_exchange_not_configured": "the hosted QuickBooks login is not set up. An administrator has to enter the "
                                       "hosted exchange URL and client ID from Yoraito, or the firm's own Intuit app, "
                                       "in Settings, on the QuickBooks tab.",
@@ -409,6 +412,11 @@ class DaemonApi:
 
     def sync_status(self) -> dict:
         return self.get("/api/v1/sync/status")
+
+    def remove_company(self, tenant_id: str, delete_data: bool = False) -> dict:
+        """Stop syncing a company and forget its login; with ``delete_data`` its stored books go too."""
+        return self.request("DELETE", f"/api/v1/connections/{quote(tenant_id, safe='')}",
+                            params={"delete_data": "true" if delete_data else "false"})
 
     def sync(self, tenant_id: str, mode: str = "auto") -> dict:
         """Start a sync: ``auto``, or ``full`` to pull everything again (``sync now --full``)."""
