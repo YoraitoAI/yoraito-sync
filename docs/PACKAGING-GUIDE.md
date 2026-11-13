@@ -53,7 +53,7 @@ If you add a file that is loaded with `importlib.resources`, add it to `datas` t
 
 ## Releases
 
-- **Every push to main** runs the Windows build workflow and keeps `yoraito-sync-setup.exe` as a workflow artifact for 7 days (Actions → Windows build → the run → Artifacts). Only the installer is kept, because the account's Actions storage quota is shared with the other repositories; the exe is inside it.
+- **Every push to main** runs the Windows build workflow and keeps `yoraito-sync-setup.exe` as a workflow artifact for 7 days (Actions → Windows build → the run → Artifacts). Only the installer is kept, because the account's Actions storage quota is shared with the other repositories; the exe is inside it. When that storage is full the upload fails, but the build still passes and the run shows a warning; an organisation admin then deletes old artifacts.
 - **A tag** such as `v0.1.0` also creates a GitHub release with both files.
 - **What the workflow needs:** the repository secret `YORAITO_CORE_TOKEN`, as the Tests workflow does. It also checks that the installer installs and uninstalls silently.
 - **Code signing:** the files aren't signed yet, so Windows SmartScreen warns on first run. Signing needs a code-signing certificate, and then a `SignTool` line in the `.iss` file.
