@@ -43,7 +43,9 @@ a = Analysis(
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=[],
+    # Build and test tools in the build environment that PyInstaller would otherwise pull in through
+    # optional imports (about 80 pytest and 145 setuptools modules); the app never imports them.
+    excludes=["pytest", "_pytest", "setuptools", "pip"],
     noarchive=False,
 )
 

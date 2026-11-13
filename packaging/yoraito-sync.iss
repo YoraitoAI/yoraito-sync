@@ -35,6 +35,7 @@ UninstallDisplayIcon={app}\yoraito-sync.exe
 [Files]
 Source: "dist\yoraito-sync.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "packaging\README.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "dist\THIRD-PARTY-NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\Yoraito Sync"; Filename: "{app}\yoraito-sync.exe"
