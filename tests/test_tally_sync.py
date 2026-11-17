@@ -1,8 +1,10 @@
 """TallyPrime in yoraito-sync: connect, the host rule, build the connector, sync, against a
 fake TallyPrime answering XML in the shapes yoraito-core's Tally tests use (Tally's XML
-interface: collections as ENVELOPE/BODY/DATA/COLLECTION, vouchers from the Day Book,
-errors as STATUS 0 with LINEERROR)."""
+interface: collections as ENVELOPE/BODY/DATA/COLLECTION, vouchers from a Voucher
+collection narrowed by a $Date filter, UTF-16 answers to UTF-16 requests, errors as
+STATUS 0 with LINEERROR)."""
 
+import re
 import socket
 import xml.etree.ElementTree as ET
 from datetime import date
@@ -56,6 +58,16 @@ def envelope(data, status="1"):
             f"<DATA>{data}</DATA></BODY></ENVELOPE>")
 
 
+MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+FILTER = re.compile(r'\$Date >= \$\$Date:"(\d+)-(\w+)-(\d{4})" AND \$Date < \$\$Date:"(\d+)-(\w+)-(\d{4})"')
+
+
+def filter_bounds(formula):
+    """(lower, upper) as YYYYMMDD from the voucher filter yoraito-core sends."""
+    d1, m1, y1, d2, m2, y2 = FILTER.fullmatch(formula).groups()
+    return (f"{y1}{MONTHS.index(m1) + 1:02d}{int(d1):02d}", f"{y2}{MONTHS.index(m2) + 1:02d}{int(d2):02d}")
+
+
 def voucher_xml(i, day, number, kind, party, entries):
     lines = "".join(f"<ALLLEDGERENTRIES.LIST><LEDGERNAME>{escape(n)}</LEDGERNAME><ISDEEMEDPOSITIVE>{d}"
                     f"</ISDEEMEDPOSITIVE><AMOUNT>{a}</AMOUNT></ALLLEDGERENTRIES.LIST>" for n, a, d in entries)
@@ -75,7 +87,8 @@ class FakeTally:
     def __call__(self, request: httpx.Request) -> httpx.Response:
         if self.down:
             raise httpx.ConnectError("connection refused", request=request)
-        root = ET.fromstring(request.content)
+        self.utf16 = request.headers.get("content-type", "").endswith("charset=utf-16")
+        root = ET.fromstring(request.content.decode("utf-16-le" if self.utf16 else "utf-8"))
         kind = root.findtext("HEADER/TYPE").lower()
         static = {c.tag.upper(): (c.text or "").strip() for c in root.find("BODY/DESC/STATICVARIABLES")}
         what = (root.findtext("BODY/DESC/TDL/TDLMESSAGE/COLLECTION/TYPE") if kind == "collection"
@@ -83,24 +96,24 @@ class FakeTally:
         self.requests.append((request.url.host, request.url.port, kind, what))
         if what != "Company" and static.get("SVCURRENTCOMPANY") != COMPANY:
             return self.xml(envelope("<LINEERROR>Could not set 'SVCurrentCompany'</LINEERROR>", status="0"))
+        if what == "Voucher":
+            lower, upper = filter_bounds(root.findtext("BODY/DESC/TDL/TDLMESSAGE/SYSTEM"))
+            chosen = "".join(voucher_xml(i, *v) for i, v in enumerate(VOUCHERS) if lower <= v[0] < upper)
+            return self.xml(envelope(f"<COLLECTION>{chosen}</COLLECTION>"))
         if kind == "collection":
             return self.xml(envelope("<COLLECTION>" + getattr(self, f"objects_{what.lower()}")(static) + "</COLLECTION>"))
-        if what == "DayBook":
-            start, end = static["SVFROMDATE"], static["SVTODATE"]
-            chosen = "".join(voucher_xml(i, *v) for i, v in enumerate(VOUCHERS) if start <= v[0] <= end)
-            return self.xml(envelope(f'<TALLYMESSAGE xmlns:UDF="TallyUDF">{chosen}</TALLYMESSAGE>'))
         return self.xml(envelope("<LINEERROR>Unknown Request, cannot be processed</LINEERROR>", status="0"))
 
-    @staticmethod
-    def xml(body):
-        return httpx.Response(200, content=body.encode("utf-8"))
+    def xml(self, body):
+        # As TallyPrime 7.2 answers a UTF-16 request: in UTF-16 without a byte-order mark.
+        return httpx.Response(200, content=body.encode("utf-16-le" if self.utf16 else "utf-8"))
 
     def objects_company(self, static):
         return "".join(
             f'<COMPANY NAME={quoteattr(name)} RESERVEDNAME="">'
             + (f'<GUID TYPE="String">{GUID}</GUID>' if name == COMPANY else "")
             + '<BOOKSFROM TYPE="Date">20250401</BOOKSFROM><STARTINGFROM TYPE="Date">20250401</STARTINGFROM>'
-              '<BASECURRENCYSYMBOL TYPE="String">₹</BASECURRENCYSYMBOL></COMPANY>' for name in self.open_companies)
+              '<CURRENCYNAME TYPE="String">₹</CURRENCYNAME></COMPANY>' for name in self.open_companies)
 
     def objects_currency(self, static):
         return '<CURRENCY NAME="₹" RESERVEDNAME=""></CURRENCY>'
@@ -284,10 +297,10 @@ def test_the_connector_and_a_full_sync(api, services, fake):
     assert sum(r["debit"] for r in tb) == sum(r["credit"] for r in tb) > 0
     debits = {r["account_name"]: r["debit"] for r in tb}
     assert (debits["Cash"], debits["Acme Retail"]) == (Decimal("53000"), Decimal("6800"))
-    # Every Day Book request went to the registered address, one month at a time.
-    day_books = [r for r in fake.requests if r[3] == "DayBook"]
-    assert day_books and all(r[:2] == ("192.168.1.20", 9001) for r in day_books)
-    assert len(day_books) >= (date.today().year - 2025) * 12 + date.today().month - 3
+    # Every voucher request went to the registered address, one month at a time.
+    months = [r for r in fake.requests if r[3] == "Voucher"]
+    assert months and all(r[:2] == ("192.168.1.20", 9001) for r in months)
+    assert len(months) >= (date.today().year - 2025) * 12 + date.today().month - 3
 
 
 def test_tally_syncs_every_two_hours_by_default(services):
