@@ -1,3 +1,4 @@
+import json
 import re
 from datetime import date
 from decimal import Decimal
@@ -266,8 +267,89 @@ def test_xero_receivables_come_from_the_aging_report(services):
 
 
 def test_balance_tables_need_a_known_system(services):
-    write_trial_balance(services.store, "other-1", XERO_TB, "tally")
+    write_trial_balance(services.store, "other-1", XERO_TB, "sage")
     assert analysis_table(services.store, "other-1", "current-quick-ratio", TODAY, 1) is None
+
+
+# A TallyPrime company. Trial balance rows carry the top-level group as account_type ("Current Assets" for
+# a bank, a debtor and stock alike); the accounts' master data and ledger rows carry the predefined group.
+# (account id, name, top-level group, predefined group, classification, debit, credit)
+TALLY_TB = [
+    ("hdfc", "HDFC Bank", "Current Assets", "Bank Accounts", "Asset", "40000", "0"),
+    ("cash", "Cash", "Current Assets", "Cash-in-Hand", "Asset", "5000", "0"),
+    ("acme", "Acme Retail", "Current Assets", "Sundry Debtors", "Asset", "15000", "0"),
+    ("closing-stock", "Closing Stock", "Current Assets", None, "Asset", "20000", "0"),  # not in master data
+    ("deposit", "Rent Deposit", "Current Assets", "Deposits (Asset)", "Asset", "2000", "0"),
+    ("furniture", "Furniture", "Fixed Assets", "Fixed Assets", "Asset", "10000", "0"),
+    ("od", "HDFC Overdraft", "Loans (Liability)", "Bank OD A/c", "Liability", "0", "6000"),
+    ("term", "Term Loan", "Loans (Liability)", "Secured Loans", "Liability", "0", "30000"),
+    ("supplier", "Supplier Co", "Current Liabilities", "Sundry Creditors", "Liability", "0", "9000"),
+    ("gst", "Output GST", "Current Liabilities", "Duties & Taxes", "Liability", "0", "3000"),
+    ("capital", "Capital", "Capital Account", "Capital Account", "Equity", "0", "44000"),
+]
+TALLY = "tally-kumar"
+
+
+def write_tally_company(store):
+    write_trial_balance(store, TALLY, [(a, None, n, top, cls, dr, cr) for a, n, top, _, cls, dr, cr in TALLY_TB],
+                        "tally")
+    master = [{"tenant_id": TALLY, "source_system": "tally", "entity_type": "Account", "entity_id": a, "name": n,
+               "record_json": json.dumps({"primary_group": top, "predefined_group": group}),
+               "source_ref": f"tally:Account/{a}"} for a, n, top, group, *_ in TALLY_TB if group]
+    store.write(TALLY, "master_data", to_table("master_data", master), {"entity": "Account"}, partition="Account")
+    # June: sales on credit, a purchase, stock up by 21,400 (yoraito-core's Stock Valuation entry), interest
+    # received and rent. (date, account id, name, top-level group, predefined group, classification, debit, credit)
+    june = date(2026, 6, 30)
+    lines = [
+        (june, "acme", "Acme Retail", "Current Assets", "Sundry Debtors", "Asset", "107000", "0"),
+        (june, "sales", "Sales", "Sales Accounts", "Sales Accounts", "Revenue", "0", "107000"),
+        (june, "purchases", "Purchases", "Purchase Accounts", "Purchase Accounts", "Expense", "64200", "0"),
+        (june, "supplier", "Supplier Co", "Current Liabilities", "Sundry Creditors", "Liability", "0", "64200"),
+        (june, "closing-stock", "Closing Stock", "Current Assets", "Stock-in-Hand", "Asset", "21400", "0"),
+        (june, "change-in-stock", "Change in Stock", "Change in Stock", None, "Expense", "0", "21400"),
+        (june, "hdfc", "HDFC Bank", "Current Assets", "Bank Accounts", "Asset", "1000", "0"),
+        (june, "interest", "Interest Received", "Indirect Incomes", "Indirect Incomes", "Revenue", "0", "1000"),
+        (june, "rent", "Rent", "Indirect Expenses", "Indirect Expenses", "Expense", "5000", "0"),
+        (june, "hdfc", "HDFC Bank", "Current Assets", "Bank Accounts", "Asset", "0", "5000"),
+    ]
+    rows = [{"tenant_id": TALLY, "source_system": "tally", "transaction_id": f"v-{i // 2}",
+             "transaction_type": "Journal", "line_item_id": str(i), "transaction_date": day, "account_id": a,
+             "account_name": name, "account_type": top, "account_sub_type": group, "account_classification": cls,
+             "debit": Decimal(dr), "credit": Decimal(cr), "amount": Decimal(dr) - Decimal(cr), "currency": "INR",
+             "entity_name": "Kumar Traders", "is_deleted": False, "source_ref": f"test:{i}"}
+            for i, (day, a, name, top, group, cls, dr, cr) in enumerate(lines)]
+    store.write(TALLY, "general_ledger", to_table("general_ledger", rows), {"source": "test"},
+                partition="Accrual.2026-06")
+
+
+def test_tallyprime_balances_go_by_predefined_group(services):
+    store = services.store
+    write_tally_company(store)
+    value = {r["Key"]: r["Value"] for r in analysis_table(store, TALLY, "current-quick-ratio", TODAY, 4)["rows"]}
+    # Bank, cash, debtor, stock and deposit are current; furniture is not. The overdraft counts as current,
+    # the term loan does not.
+    assert (value["current_assets"], value["cash"], value["receivables"]) == (82000.0, 45000.0, 15000.0)
+    assert value["current_liabilities"] == 18000.0
+    assert (value["current_ratio"], value["quick_ratio"]) == (4.56, 3.33)  # 82,000 and 60,000 over 18,000
+    capital = analysis_table(store, TALLY, "working-capital", TODAY, 4)
+    assert by_key(capital, "working_capital")["Value"] == 64000.0
+    assert [r["Line"].strip() for r in capital["rows"] if r["Section"] == "Current Liabilities" and r["Key"]
+            and r["Kind"] == "data"] == ["HDFC Overdraft", "Output GST", "Supplier Co"]
+
+
+def test_tallyprime_dso_dpo_and_margin_count_the_change_in_stock(services):
+    store = services.store
+    write_tally_company(store)
+    table = analysis_table(store, TALLY, "dso-dpo", TODAY, 4)
+    assert (table["start_date"], table["days"]) == ("2026-04-01", 214)
+    value = {r["Key"]: r["Value"] for r in table["rows"]}
+    assert value["revenue"] == 107000.0  # interest received (Indirect Incomes) is other income
+    cost = next(r for r in table["rows"] if r["Key"] == "cost_base")
+    assert cost["Line"].startswith("Cost of Goods Sold") and cost["Value"] == 42800.0  # 64,200 less 21,400 of stock
+    assert (value["dso"], value["dpo"]) == (30.0, 45.0)  # 15,000 / 500 a day; 9,000 / 200 a day
+    margin = analysis_table(store, TALLY, "gross-margin-by-month", TODAY, 4)
+    assert values(margin, "Cost of Goods Sold")["Jun 2026"] == 42800.0
+    assert by_key(margin, "gross_margin_pct")["Jun 2026"] == 60.0  # 64,200 of 107,000
 
 
 def test_general_ledger(api, demo):
