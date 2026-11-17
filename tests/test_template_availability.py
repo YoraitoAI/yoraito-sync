@@ -83,8 +83,8 @@ def test_a_tallyprime_company_says_what_tallyprime_lacks(stored):
     assert found["ar-aging-detail"] == found["ap-aging-detail"] == (True, None)
     assert found["budget-vs-actual"] == (False, "TallyPrime does not provide budgets")
     assert found["cash-flow"] == (False, "TallyPrime does not provide a statement of cash flows")
-    assert found["current-quick-ratio"] == (
-        False, "Yoraito Sync cannot yet tell TallyPrime's current accounts from its other accounts")
+    assert found["current-quick-ratio"] == found["working-capital"] == (True, None)
+    assert found["dso-dpo"] == (False, "no general ledger has been synced yet")
     assert found["pnl-quarterly"] == (False, "no general ledger has been synced yet")
 
 

@@ -21,6 +21,7 @@ and its own columns in place of ``Line``.
 
 from __future__ import annotations
 
+import json
 import re
 from collections import OrderedDict, defaultdict
 from datetime import date, timedelta
@@ -39,8 +40,9 @@ ZERO = Decimal(0)
 
 # Account types by what they are, per accounting system (the ``source_system`` and
 # ``account_type`` on trial balance and ledger rows): QuickBooks' AccountType names, Xero's Type
-# codes, Zoho's lowercase account types. A system missing here gets no balance sheet tables, since
-# its current and non-current accounts cannot be told apart.
+# codes, Zoho's lowercase account types, and for TallyPrime the group the ledger sits under (see
+# :data:`BY_GROUP`). A system missing here gets no balance sheet tables, since its current and
+# non-current accounts cannot be told apart.
 #
 # Xero has no receivable or payable type (its AR and AP accounts are CURRENT and CURRLIAB), so its
 # receivables and payables are the TOTAL of the stored aged receivables and payables reports.
@@ -74,13 +76,54 @@ ACCOUNT_TYPES: dict[str, dict[str, frozenset[str]]] = {
         "other_income": frozenset({"other_income"}),
         "other_expense": frozenset({"other_expense"}),
     },
+    # TallyPrime's predefined groups by their original names, which survive renaming: Bank OD A/c sits
+    # under Loans (Liability) but is repayable on demand, so it counts as current. Change in Stock and
+    # Closing Stock are yoraito-core's Stock Valuation entries (stock at TallyPrime's own values).
+    "tally": {
+        "current_asset": frozenset({"Current Assets", "Bank Accounts", "Cash-in-Hand", "Deposits (Asset)",
+                                    "Loans & Advances (Asset)", "Stock-in-Hand", "Sundry Debtors"}),
+        "cash": frozenset({"Bank Accounts", "Cash-in-Hand"}),
+        "receivable": frozenset({"Sundry Debtors"}),
+        "current_liability": frozenset({"Current Liabilities", "Bank OD A/c", "Duties & Taxes", "Provisions",
+                                        "Sundry Creditors"}),
+        "payable": frozenset({"Sundry Creditors"}),
+        "cogs": frozenset({"Purchase Accounts", "Direct Expenses", "Change in Stock"}),
+        "other_income": frozenset({"Indirect Incomes"}),
+    },
 }
+# Systems whose kinds above are the group an account sits under rather than its ``account_type``.
+# TallyPrime's ``account_type`` is the top-level group as the company shows it ("Current Assets" for a
+# bank, a receivable and stock alike); the nearest predefined group (Bank Accounts, Sundry Debtors, ...)
+# is ``account_sub_type`` on ledger rows and ``predefined_group`` in the accounts' master data.
+BY_GROUP = frozenset({"tally"})
 # Where receivables and payables come from for a system without an account type for them.
 AGING_REPORTS = {"receivable": "AgedReceivables", "payable": "AgedPayables"}
 
 
 def _is(source_system: str | None, account_type: str | None, group: str) -> bool:
     return account_type in ACCOUNT_TYPES.get(source_system or "", {}).get(group, ())
+
+
+def _kind(source_system: str | None, account_type: str | None, group: str | None) -> str | None:
+    """What :func:`_is` looks up: the account's group for a :data:`BY_GROUP` system when known, else its
+    ``account_type``."""
+    return (group or account_type) if source_system in BY_GROUP else account_type
+
+
+def _account_groups(store: SnapshotStore, tenant_id: str) -> dict[str, str]:
+    """Account id to the group :data:`BY_GROUP` systems classify by, from the accounts' master data."""
+    if not store.current(tenant_id, "master_data"):
+        return {}
+    found = store.sql(tenant_id, "SELECT entity_id, record_json FROM master_data WHERE entity_type = 'Account'")
+    out = {}
+    for row in found.to_pylist():
+        try:
+            group = json.loads(row["record_json"] or "{}").get("predefined_group")
+        except ValueError:
+            continue
+        if group:
+            out[row["entity_id"]] = group
+    return out
 
 
 def _month_start(day: date) -> date:
@@ -150,7 +193,7 @@ def _monthly_by_account(store: SnapshotStore, tenant_id: str, start: date, end: 
     return store.sql(tenant_id, """
         SELECT account_id, any_value(account_code) AS code, any_value(account_name) AS name,
                account_classification AS cls, any_value(source_system) AS source,
-               any_value(account_type) AS type,
+               any_value(account_type) AS type, any_value(account_sub_type) AS sub_type,
                strftime(transaction_date, '%Y-%m') AS month,
                CASE WHEN account_classification = 'Revenue' THEN sum(credit - debit)
                     ELSE sum(debit - credit) END AS amount
@@ -168,14 +211,15 @@ def _pnl_by_month(store: SnapshotStore, tenant_id: str, start: date, end: date) 
     out: defaultdict = defaultdict(lambda: defaultdict(lambda: ZERO))
     for r in _monthly_by_account(store, tenant_id, start, end):
         month, amount = out[r["month"]], r["amount"] or ZERO
+        kind = _kind(r["source"], r["type"], r["sub_type"])
         if r["cls"] == "Revenue":
             month["revenue"] += amount
-            if _is(r["source"], r["type"], "other_income"):
+            if _is(r["source"], kind, "other_income"):
                 month["other_income"] += amount
         else:
             month["expenses"] += amount
             for group in ("cogs", "other_expense"):
-                if _is(r["source"], r["type"], group):
+                if _is(r["source"], kind, group):
                     month[group] += amount
     return out
 
@@ -456,8 +500,10 @@ def _current_balances(store: SnapshotStore, tenant_id: str) -> dict | None:
         return None
     out = {"as_of": rows[0]["as_of"], "current_asset": [], "current_liability": [],
            "cash": ZERO, "receivable": ZERO, "payable": ZERO}
+    groups = _account_groups(store, tenant_id) if rows[0]["source_system"] in BY_GROUP else {}
     for r in sorted(rows, key=lambda r: (r["account_code"] or "~", r["account_name"] or "")):
-        source, kind = r["source_system"], r["account_type"]
+        source = r["source_system"]
+        kind = _kind(source, r["account_type"], groups.get(r["account_id"]))
         debit_balance = (r["debit"] or ZERO) - (r["credit"] or ZERO)
         account = {"id": r["account_id"], "label": _label(r["account_code"], r["account_name"])}
         if _is(source, kind, "current_asset"):
