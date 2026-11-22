@@ -110,3 +110,7 @@ uvx ruff check src tests
 ```
 
 Shared code (connectors, storage, the local API guard, keychain, MCP scaffold) lives in [yoraito-core](https://github.com/YoraitoAI/yoraito-core). After a yoraito-core change merges, update the pin with `uv lock --upgrade-package yoraito-core` before opening the yoraito-sync PR that needs it.
+
+## Yoraito Core
+
+Pin `7f1ef75`. This repo already uses core for storage, connectors, OAuth and secrets. Remove any local copies of path handling, rate limiting or secret storage. Write deliverables through `yoraito_core.evidence`. See `yoraito-core/docs/ADOPTION.md` and `docs/GENERICITY.md`.
