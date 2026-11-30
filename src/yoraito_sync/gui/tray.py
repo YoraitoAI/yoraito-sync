@@ -60,11 +60,13 @@ class TrayIcon:
     def __init__(self, api: DaemonApi, *, on_show: Callable[[], None] | None = None,
                  on_open_excel: Callable[[], None] | None = None,
                  on_open_settings: Callable[[], None] | None = None,
+                 on_add_company: Callable[[], None] | None = None,
                  on_quit: Callable[[], None] | None = None) -> None:
         self.api = api
         self.on_show = on_show
         self.on_open_excel = on_open_excel
         self.on_open_settings = on_open_settings
+        self.on_add_company = on_add_company
         self.on_quit = on_quit
         self._icon = None
         self._status = "running"
@@ -80,6 +82,8 @@ class TrayIcon:
                  Item(f"Status: {self._status_text}", None, enabled=False),
                  pystray.Menu.SEPARATOR,
                  Item("Sync all companies", self._sync_all)]
+        if self.on_add_company:
+            items.append(Item("Add company...", self._add_company))
         if self.on_open_excel:
             items.append(Item("Open workbook", self._open_excel))
         items += [Item("Open dashboard", self._open_dashboard),
@@ -94,6 +98,10 @@ class TrayIcon:
     def _show(self, icon=None, item=None) -> None:
         if self.on_show:
             self.on_show()
+
+    def _add_company(self, icon=None, item=None) -> None:
+        if self.on_add_company:
+            self.on_add_company()
 
     def _sync_all(self, icon=None, item=None) -> None:
         threading.Thread(target=self.sync_all, daemon=True).start()

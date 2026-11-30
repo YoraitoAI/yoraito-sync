@@ -46,6 +46,8 @@ PUSH_TIMEOUT_S = 3600
 PICKER_WAIT_S = 300
 TITLE = "Yoraito Sync"
 WRAP = 520
+NO_COMPANY_HINT = ("No company yet. Click Add company... to connect QuickBooks Online, Xero, Zoho Books, "
+                   "TallyPrime, NetSuite or Sage Accounting, or load the demo company.")
 
 CONNECT_HINTS = {
     "quickbooks": "Opens the Intuit sign-in in your browser. Sign in and choose the company. Click Connect again "
@@ -119,6 +121,9 @@ class YoraitoSyncGUI:
         self.company_combo.bind("<<ComboboxSelected>>", lambda _event: self._company_changed())
         ttk.Button(company, text="Load demo company", command=self._load_demo).pack(side=tk.RIGHT)
         ttk.Button(company, text="Remove...", command=self._remove_company).pack(side=tk.RIGHT, padx=(0, 5))
+        # The same dialog as Connect... below: adding a company is connecting its accounting system.
+        self.add_company_button = ttk.Button(company, text="Add company...", command=self._open_connect)
+        self.add_company_button.pack(side=tk.RIGHT, padx=(0, 5))
 
         connect = self._section(content, "Connections")
         self.conn_status = ttk.Label(connect, text="Checking...", foreground="gray")
@@ -294,8 +299,13 @@ class YoraitoSyncGUI:
                              on_show=lambda: self._on_main(self._show),
                              on_open_excel=lambda: self._on_main(self._open_excel),
                              on_open_settings=lambda: self._on_main(self._open_settings),
+                             on_add_company=lambda: self._on_main(self._add_company_from_tray),
                              on_quit=lambda: self._on_main(self._quit))
         self.tray.run_detached()
+
+    def _add_company_from_tray(self) -> None:
+        self._show()
+        self._open_connect()
 
     def _show(self) -> None:
         self.root.deiconify()
@@ -365,7 +375,7 @@ class YoraitoSyncGUI:
         tenant = self._tenant()
         entry = self._status.get(tenant) if tenant else None
         if tenant is None:
-            text = "Click Connect... to connect a company, or load the demo company."
+            text = NO_COMPANY_HINT
         elif is_group(tenant):
             text = "A consolidation group is not synced: its figures come from consolidating its companies."
         elif entry is None:
@@ -441,7 +451,7 @@ class YoraitoSyncGUI:
         messagebox.showinfo(TITLE, f"{extra}Finish the login in your browser, then come back here.", parent=self.root)
 
     def _open_connect(self) -> None:
-        top, body = self._dialog("Connect an accounting system")
+        top, body = self._dialog("Add a company: connect its accounting system")
         system = tk.StringVar(value="quickbooks")
         choices = ttk.Frame(body)
         choices.grid(row=0, column=0, sticky="nw", padx=(0, 18))
