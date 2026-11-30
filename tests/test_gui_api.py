@@ -544,3 +544,44 @@ def test_a_second_start_brings_the_first_window_forward(tmp_path):
     third = SingleInstance(name)
     assert third.acquire() is True  # the first one ended
     third.close()
+
+
+def test_the_tray_menu_offers_add_company_when_the_window_is_there(monkeypatch):
+    from yoraito_sync.gui import tray as tray_module
+
+    asked = []
+    alone = tray_module.TrayIcon(gui_api.DaemonApi(Settings(), MemorySecretStore()))
+    with_window = tray_module.TrayIcon(gui_api.DaemonApi(Settings(), MemorySecretStore()),
+                                       on_add_company=lambda: asked.append("add"))
+    with_window._add_company()
+    assert asked == ["add"]
+    if tray_module.HAS_TRAY:
+        texts = lambda icon: [str(item.text) for item in icon._build_menu().items]  # noqa: E731
+        assert "Add company..." in texts(with_window) and "Add company..." not in texts(alone)
+
+
+def test_the_window_has_add_company_next_to_the_company_list(monkeypatch):
+    tk = pytest.importorskip("tkinter")
+    from yoraito_sync.gui import app
+
+    try:
+        root = tk.Tk()
+    except tk.TclError:
+        pytest.skip("no display")
+    root.withdraw()
+    for name in ("_pump", "_start_tray", "_start_daemon"):
+        monkeypatch.setattr(app.YoraitoSyncGUI, name, lambda self: None)
+    opened = []
+    monkeypatch.setattr(app.YoraitoSyncGUI, "_open_connect", lambda self: opened.append("connect"))
+    try:
+        window = app.YoraitoSyncGUI(root, MemorySecretStore(), settings=Settings())
+        button = window.add_company_button
+        assert button.cget("text") == "Add company..."
+        assert button.master.cget("text") == "Company"
+        button.invoke()
+        assert opened == ["connect"]
+        window._show_sync_status()
+        assert window.sync_status.cget("text") == app.NO_COMPANY_HINT
+        assert "Add company..." in app.NO_COMPANY_HINT
+    finally:
+        root.destroy()

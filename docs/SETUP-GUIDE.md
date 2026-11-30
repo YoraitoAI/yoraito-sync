@@ -24,7 +24,7 @@ Click **Load demo company**. A company called `demo` appears in the Company list
 
 Whoever installs Yoraito Sync first enters the app keys for your accounting system in **Settings** ([Settings](#settings-for-whoever-installs-yoraito-sync) below). TallyPrime needs none, and QuickBooks Online needs only the two hosted-login values Yoraito gives you.
 
-1. Click **Connect...**, choose the system and click **Connect**.
+1. Click **Add company...** next to the Company list (the same as **Connect...** under Connections, or **Add company...** in the tray menu), choose the system and click **Connect**.
    - **QuickBooks Online, Xero, Zoho Books, Sage Accounting:** your browser opens the system's sign-in. Sign in and choose the companies (Xero: tick the organisations; Zoho Books and Sage: every organisation or business of that login is connected).
    - **NetSuite:** enter the account ID first (Setup > Company > Company Information; it looks like `1234567`, or `1234567_SB1` for a sandbox). Each subsidiary becomes its own company.
    - **TallyPrime:** no sign-in. With TallyPrime running and the company open, enter the computer it runs on (`localhost` for this one) and the port (9000 unless changed), click **List companies**, choose the company and click **Connect**.
