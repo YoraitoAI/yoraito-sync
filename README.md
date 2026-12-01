@@ -114,3 +114,7 @@ Shared code (connectors, storage, the local API guard, keychain, MCP scaffold) l
 ## Yoraito Core
 
 Pin `7f1ef75`. This repo already uses core for storage, connectors, OAuth and secrets. Remove any local copies of path handling, rate limiting or secret storage. Write deliverables through `yoraito_core.evidence`. See `yoraito-core/docs/ADOPTION.md` and `docs/GENERICITY.md`.
+
+## License
+
+AGPL-3.0-only. See [LICENSE](LICENSE).

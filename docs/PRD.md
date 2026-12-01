@@ -5,7 +5,7 @@
 **Product:** yoraito-sync
 **Alternative to:** LiveFlow, G-Accon
 **Category:** Accounting-to-Spreadsheet Sync
-**License:** MIT (open source)
+**License:** AGPL-3.0-only (open source)
 **Status:** Draft
 **Target Release:** v1.0.0
 

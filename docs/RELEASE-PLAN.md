@@ -90,7 +90,7 @@ Each system needs an app registered by Yoraito (or by the customer firm, for the
 ## 5. Legal and licences
 
 - **Privacy policy and terms of use** on yoraito.ai. Intuit, Google, Microsoft and Xero all ask for these links. The privacy policy should say what the app does: data stays on the user's computer; no telemetry; the QuickBooks token exchange handles tokens but no ledger data.
-- **Licence of yoraito-sync itself:** `pyproject.toml` says MIT. Confirm that's intended for a downloadable product, and that "Yoraito" is the right copyright holder (the yoraito-mcp LICENSE has the same open question).
+- **Licence of yoraito-sync itself:** `pyproject.toml` and `LICENSE` say **AGPL-3.0-only**. Confirm that "Yoraito" is the right copyright holder (the yoraito-mcp LICENSE has the same open question).
 - **Third-party licences inside the exe:**
   - Most bundled packages are MIT, BSD or Apache.
   - **pystray** (the tray icon) is **LGPL-3.0**: bundling it inside a single-file exe comes with conditions about letting users replace the library.
