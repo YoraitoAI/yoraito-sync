@@ -1,6 +1,6 @@
 """``sync_coa_map``: the MCP tool for chart-of-accounts mapping and consolidation.
 
-The PRD's ``sync.coa_map``, as one tool with an ``action`` so a client's tool
+The intended ``sync.coa_map``, as one tool with an ``action`` so a client's tool
 list stays short. It calls the daemon's ``/api/v1/groups`` routes
 (:mod:`yoraito_sync.consolidation_api`), which do all the work in
 :mod:`yoraito_core.consolidation`.

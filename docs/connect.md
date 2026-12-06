@@ -22,7 +22,7 @@ There are two ways to log in:
 1. Create an app at developer.intuit.com with the Accounting scope.
 2. Add a redirect URI:
    - sandbox: `http://localhost:8765/oauth/qbo/callback`;
-   - production: Intuit requires an https address, so use a relay page (see `spike/relay/`).
+   - production: Intuit requires an https address, so use a relay page (see `relay/`).
 3. Enter the client id, secret and redirect URI in Settings, on the QuickBooks tab, or run `yoraito-sync qbo set-app`. It asks for the client id and secret (stored in the keychain) and the redirect URI.
 
 Then choose QuickBooks Online under **Connect...**, or run `yoraito-sync qbo connect`. It uses `qbo_mode` and `qbo_environment` from settings; `--mode` and `--environment` override them. Sign in and pick the company.
@@ -86,7 +86,7 @@ NetSuite only sends a login back to an `https://` address, never to `http://127.
 
 1. **The relay page.**
    - **Hosted by Yoraito:** https://yoraitoai.github.io/netsuite-relay/ (the `YoraitoAI/netsuite-relay` repository on GitHub Pages). yoraito-sync uses it by default.
-   - **Your own copy:** a firm that prefers to host it itself can put `spike/relay/netsuite.html` on any static https host and set `netsuite_redirect_uri` to that address.
+   - **Your own copy:** a firm that prefers to host it itself can put `relay/netsuite.html` on any static https host and set `netsuite_redirect_uri` to that address.
    - **What it does:** the page holds no secrets and calls no server. It forwards `code`, `state` and `company` to `http://127.0.0.1:<port>/oauth/netsuite/callback`, where the port comes from the login's `state`, and to nowhere else.
    - **Why a leaked code doesn't matter:** the login uses PKCE, so a code that leaks from the host's logs is useless without the verifier, which never leaves yoraito-sync.
 2. **Turn on the features.** In NetSuite: Setup > Company > Enable Features > SuiteCloud, tick **REST Web Services** and **OAuth 2.0**.

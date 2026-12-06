@@ -70,7 +70,7 @@ class Settings:
     tally_sync_interval_minutes: int = 120
     # NetSuite: the integration record's client id (and its secret, unless it is a public client)
     # live in the keychain (`yoraito-sync netsuite set-app`). NetSuite refuses http:// redirect
-    # URIs, so this is the https address of the relay page (spike/relay/netsuite.html) that is
+    # URIs, so this is the https address of the relay page (relay/netsuite.html) that is
     # registered on the integration record and forwards the login to this daemon. Yoraito hosts
     # it (YoraitoAI/netsuite-relay on GitHub Pages); a firm can host its own copy and set this.
     netsuite_redirect_uri: str = "https://yoraitoai.github.io/netsuite-relay/"

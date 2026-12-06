@@ -920,7 +920,7 @@ def create_app(services: Services) -> LocalGuard:
     # -- NetSuite ----------------------------------------------------------------
 
     # NetSuite refuses http:// redirect URIs, so the login comes back through an https relay page
-    # (spike/relay/netsuite.html, at netsuite_redirect_uri) that forwards it here. PKCE keeps a
+    # (relay/netsuite.html, at netsuite_redirect_uri) that forwards it here. PKCE keeps a
     # forwarded code useless without the verifier, which never leaves this daemon.
 
     @api.post("/api/v1/netsuite/connect")

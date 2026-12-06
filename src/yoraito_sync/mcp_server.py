@@ -6,8 +6,8 @@ Every number it returns comes from the daemon (stored snapshots, DuckDB); the
 model chooses tools and explains. Every call is written to a hash-chained
 audit log (``~/.yoraito/sync/mcp_tool_calls.jsonl``).
 
-Tool names follow the PRD's ``sync.*`` list with underscores (``sync_pull``),
-because some clients reject dots in tool names. ``sync_coa_map`` (the PRD's
+Tool names follow the ``sync.*`` list with underscores (``sync_pull``),
+because some clients reject dots in tool names. ``sync_coa_map`` (the
 ``sync.coa_map``) maps several companies' charts of accounts to one standard
 chart and consolidates them; it lives in :mod:`yoraito_sync.mcp_coa`.
 

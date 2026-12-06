@@ -1,14 +1,13 @@
 name: Windows build
 
 # The Windows app: dist/yoraito-sync.exe (PyInstaller) and dist/yoraito-sync-setup.exe (Inno
-# Setup), built by scripts/build-windows.sh as on a developer's PC. Every push to main uploads
-# the installer as a workflow artifact (7 days); a tag v* publishes both files as a GitHub
-# release, which does not count against the Actions storage quota.
+# Setup), built by scripts/build-windows.sh as on a developer's PC. Manual runs build the
+# installer as a workflow artifact (7 days); a tag v* publishes both files as a GitHub
+# release. Release builds are tag-only so the shared Actions quota is not spent on every push.
 
 on:
   workflow_dispatch:
   push:
-    branches: [main]
     tags: ['v*']
 
 permissions:
@@ -20,19 +19,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
-      # yoraito-core is private; YORAITO_CORE_TOKEN reads it (same secret as the Tests workflow).
       - name: Install (versions from uv.lock)
-        shell: bash
-        env:
-          CORE_TOKEN: ${{ secrets.YORAITO_CORE_TOKEN }}
-        run: |
-          if [ -z "$CORE_TOKEN" ]; then
-            echo "::error::Secret YORAITO_CORE_TOKEN is not available to this run."
-            exit 1
-          fi
-          export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com/.extraheader
-          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$CORE_TOKEN" | base64 | tr -d '\n')"
-          uv sync --frozen --extra gui
+        run: uv sync --frozen --extra gui
       - name: Install Inno Setup
         shell: pwsh
         run: |

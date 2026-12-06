@@ -2,7 +2,10 @@
 
 yoraito-sync keeps a copy of a company's books on your own computer and puts it into Excel and Google Sheets. It connects to QuickBooks Online, Xero, Zoho Books, TallyPrime, NetSuite and Sage Accounting, syncs on a schedule, and keeps every sync as a dated snapshot, so you can see what changed and trace any figure to its source. Nothing passes through a Yoraito server, except the QuickBooks login in hosted mode (see [How it works](docs/how-it-works.md)). A NetSuite login comes back through a static relay page you host, which only forwards the browser to this computer.
 
-The product requirements are in [docs/PRD.md](docs/PRD.md). This page describes what is built.
+**Status: public alpha, source first.** The demo company works without an
+accounting login. The Windows installer is not published yet; the first public
+artifact is the source tree and the demo. Live accounting connections are beta
+until each system has passed its live checklist.
 
 ## What it does today
 
@@ -18,7 +21,7 @@ The product requirements are in [docs/PRD.md](docs/PRD.md). This page describes 
 | AI clients | An MCP server with 11 tools for Claude, Cursor and others ([MCP](docs/mcp.md)). The AI reads and explains; every number comes from yoraito-sync. |
 | Windows app | A window, a tray icon and an installer script ([setup guide](docs/SETUP-GUIDE.md), [packaging](docs/PACKAGING-GUIDE.md)). The window connects all six systems, Google and Microsoft, syncs (normal or full) and shows the sync log, builds workbooks, pushes to Google Sheets and Excel for the web, shows and replaces the install key, sets up an AI client, and has a Settings dialog for the app keys, so the installed app needs no command line. |
 
-Not built yet, from the PRD:
+Not built yet:
 - a screen for editing the chart-of-accounts mapping (today it is the API, the command line or an AI client);
 - sidebars inside Excel and Google Sheets.
 
@@ -41,8 +44,8 @@ Or start the Windows app with `uv run yoraito-sync gui` and click **Load demo co
 
 ## Install
 
-- **Windows app:** build `yoraito-sync.exe` and the installer with `scripts/build-windows.sh` ([packaging](docs/PACKAGING-GUIDE.md)). There is no published release yet.
-- **From source:** Python 3.11+ and [uv](https://docs.astral.sh/uv/), then `uv sync`. yoraito-core is a private GitHub repository pinned in `uv.lock`, so the machine needs read access to `YoraitoAI/yoraito-core`.
+- **From source (first public alpha):** Python 3.11+ and [uv](https://docs.astral.sh/uv/), then `uv sync`. `yoraito-core` resolves from its public GitHub repository at the commit pinned in `uv.lock`.
+- **Windows app:** build `yoraito-sync.exe` and the installer with `scripts/build-windows.sh` ([packaging](docs/PACKAGING-GUIDE.md)). The installer is not published yet; the packed app is the next artifact.
 
 ## Connect a company
 
@@ -97,9 +100,7 @@ yoraito-sync mcp | mcp config | mcp log
 - [Excel templates](docs/templates.md)
 - [MCP server for AI clients](docs/mcp.md)
 - [Windows app setup guide](docs/SETUP-GUIDE.md) and [packaging](docs/PACKAGING-GUIDE.md)
-- [Demo video shot list](docs/demo-video.md)
-- [Test plan](docs/TEST-PLAN.md) (cases in [test-cases.csv](docs/test-cases.csv)) and [release plan](docs/RELEASE-PLAN.md)
-- [Product requirements](docs/PRD.md) and the [spike write-up](spike/SPIKE.md)
+- [NetSuite relay page](relay/netsuite.html) for firms that prefer to host their own
 
 ## Development
 
@@ -113,7 +114,7 @@ Shared code (connectors, storage, the local API guard, keychain, MCP scaffold) l
 
 ## Yoraito Core
 
-Pin `7f1ef75`. This repo already uses core for storage, connectors, OAuth and secrets. Remove any local copies of path handling, rate limiting or secret storage. Write deliverables through `yoraito_core.evidence`. See `yoraito-core/docs/ADOPTION.md` and `docs/GENERICITY.md`.
+Pinned in `uv.lock` at `5c221e7f`. This repo uses core for storage, connectors, OAuth and secrets. Do not add local copies of path handling, rate limiting or secret storage. Write deliverables through `yoraito_core.evidence`. See `yoraito-core/docs/ADOPTION.md` and `docs/GENERICITY.md`.
 
 ## License
 
