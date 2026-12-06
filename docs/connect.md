@@ -100,7 +100,7 @@ Limits to know:
 - **Concurrency:** NetSuite sets no daily limit for REST web services, but every query holds one slot of the account's concurrency pool (5 on Standard and developer accounts, 15 Premium, 20 Enterprise and Ultimate, plus 10 per SuiteCloud Plus license), shared with the customer's other integrations. yoraito-sync keeps at most two requests in flight per account, and NetSuite companies sync every 120 minutes by default (`netsuite_sync_interval_minutes`).
 - **Signing in again:** a public client's refresh token lasts 48 hours by default (the record's "Refresh Token Validity") and is replaced on every refresh, so regular syncs keep it alive until the record's "Maximum Time For Token Rotation" (168 hours by default, at most 720). A confidential record's refresh token lasts seven days. Either way, expect to run `netsuite connect` again about once a week unless those settings are raised.
 - **Computed reports:** the trial balance, P&L and balance sheet are computed from the ledger by transaction date; NetSuite's own reports use the posting period, and lines dated outside their period are listed in the sync log. Only the primary accounting book is read.
-- **Not pulled:** budgets. Only the accrual basis is available.
+- **Budgets:** read from `Budgets` and `BudgetsMachine`; the role needs the "Transactions - Set Up Budgets" permission. Without it the sync notes the gap and carries on. Only the accrual basis is available.
 
 ## Sage Accounting
 

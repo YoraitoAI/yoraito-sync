@@ -33,7 +33,7 @@ REPORTS: dict[str, frozenset[str]] = {
 }
 
 # Systems whose connector pulls budgets.
-BUDGETS = frozenset({"quickbooks", "xero"})
+BUDGETS = frozenset({"quickbooks", "xero", "netsuite"})
 
 
 def name(provider: str | None) -> str:

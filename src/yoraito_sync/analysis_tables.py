@@ -90,6 +90,26 @@ ACCOUNT_TYPES: dict[str, dict[str, frozenset[str]]] = {
         "cogs": frozenset({"Purchase Accounts", "Direct Expenses", "Change in Stock"}),
         "other_income": frozenset({"Indirect Incomes"}),
     },
+    # NetSuite's accttype ids (see yoraito-core's netsuite.reports.ACCOUNT_TYPES), as stored.
+    "netsuite": {
+        "current_asset": frozenset({"Bank", "AcctRec", "UnbilledRec", "OthCurrAsset", "DeferExpense"}),
+        "cash": frozenset({"Bank"}),
+        "receivable": frozenset({"AcctRec"}),
+        "current_liability": frozenset({"AcctPay", "CredCard", "OthCurrLiab", "DeferRevenue"}),
+        "payable": frozenset({"AcctPay"}),
+        "cogs": frozenset({"COGS"}),
+        "other_income": frozenset({"OthIncome"}),
+        "other_expense": frozenset({"OthExpense"}),
+    },
+    # Sage's ledger_account_type ids. It has no receivable or payable type, so those come from the
+    # aging reports, as for Xero. Its overheads are operating expenses, not "other expense".
+    "sage": {
+        "current_asset": frozenset({"BANK", "CURRENT_ASSETS"}),
+        "cash": frozenset({"BANK"}),
+        "current_liability": frozenset({"CURRENT_LIABILITY", "LINE_OF_CREDIT"}),
+        "cogs": frozenset({"DIRECT_EXPENSES"}),
+        "other_income": frozenset({"OTHER_INCOME"}),
+    },
 }
 # Systems whose kinds above are the group an account sits under rather than its ``account_type``.
 # TallyPrime's ``account_type`` is the top-level group as the company shows it ("Current Assets" for a
@@ -517,7 +537,7 @@ def _current_balances(store: SnapshotStore, tenant_id: str) -> dict | None:
         if _is(source, kind, "payable"):
             out["payable"] -= debit_balance
     for group, report_name in AGING_REPORTS.items():
-        if group not in ACCOUNT_TYPES[rows[0]["source_system"]]:
+        if group not in ACCOUNT_TYPES.get(rows[0]["source_system"], {}):
             out[group] = _aging_total(store, tenant_id, report_name)
     out["current_assets"] = sum((a["balance"] for a in out["current_asset"]), ZERO)
     out["current_liabilities"] = sum((a["balance"] for a in out["current_liability"]), ZERO)

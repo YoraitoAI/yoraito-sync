@@ -24,6 +24,7 @@ from yoraito_core.oauth.state import parse_state
 from yoraito_core.secretstore import MemorySecretStore
 from yoraito_core.storage import SnapshotStore
 from yoraito_sync import APP
+from yoraito_sync.analysis_tables import analysis_table
 from yoraito_sync.daemon import NETSUITE_APP_ENTRY, Services, create_app
 from yoraito_sync.gui.api import MESSAGES
 from yoraito_sync.settings import Settings
@@ -326,6 +327,9 @@ def test_the_connector_and_a_full_sync_of_each_subsidiary(api, services, fake):
         assert {r["currency"] for r in tb} == {currency}
     # Every ledger query of the UK tenant was filtered to its subsidiary.
     assert all("tl.subsidiary" in q for q in fake.queries if "AS line_id" in q)
+    # NetSuite's account types give the balance-sheet analyses: checking 2,500 + receivables 1,000.
+    capital = analysis_table(services.store, f"netsuite-{ACCOUNT}-1", "working-capital", date(2026, 10, 31), 4)
+    assert {r["Key"]: r["Value"] for r in capital["rows"]}["working_capital"] == 3500.0
 
 
 def test_not_set_up_errors(api, services):

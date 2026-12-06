@@ -20,8 +20,8 @@ Ready-made report sheets that refresh from yoraito-sync on your computer. Each s
 | `expense-by-account` | Expense by Account | Expenses per account for the last twelve months, largest first, with each one's share of the total | general ledger |
 | `current-quick-ratio` | Current Quick Ratio | Current assets, cash, receivables, current liabilities, the current ratio and the quick ratio | trial balance |
 | `general-ledger` | General Ledger | Every ledger line for the fiscal year to date, by account and date | general ledger |
-| `ar-aging-detail` | AR Aging Detail | Each open invoice by age, with its customer, due date and open balance (QuickBooks Online, Zoho Books, TallyPrime, NetSuite and Sage Accounting; Xero has no such report) | AR aging detail report |
-| `ap-aging-detail` | AP Aging Detail | Each unpaid bill by age, with its vendor, due date and open balance (QuickBooks Online, Zoho Books, TallyPrime, NetSuite and Sage Accounting; Xero has no such report) | AP aging detail report |
+| `ar-aging-detail` | AR Aging Detail | Each open invoice by age, with its customer, due date and open balance (QuickBooks Online, Zoho Books, TallyPrime, NetSuite and Sage Accounting; Xero is computed from its open invoices) | AR aging detail report |
+| `ap-aging-detail` | AP Aging Detail | Each unpaid bill by age, with its vendor, due date and open balance (QuickBooks Online, Zoho Books, TallyPrime, NetSuite and Sage Accounting; Xero is computed from its open bills) | AP aging detail report |
 | `cash-flow-quarterly` | Cash Flow Quarterly | Operating, investing and financing cash flows by fiscal quarter | cash flow report |
 | `net-income-by-month` | Net Income by Month | Revenue, expenses and net income for every month of the fiscal year to date | general ledger |
 | `operating-margin` | Operating Margin | Revenue, operating expenses, operating income and operating margin % by month | general ledger |
@@ -31,9 +31,9 @@ Ready-made report sheets that refresh from yoraito-sync on your computer. Each s
 
 The ones built from the general ledger use the normalized ledger every connector writes, so they look the same whether the books are in QuickBooks, Xero or another system. They run through the **last complete month** (on 9 November: through 31 October), so a few days of this month are never compared with a whole month last year or a whole month of budget. Revenue is credits minus debits and expenses debits minus credits, so both read as positive numbers.
 
-Gross margin finds cost of goods sold by account type (QuickBooks `Cost of Goods Sold`, Xero `DIRECTCOSTS`, Zoho `cost_of_goods_sold`), never by account name, and leaves other income out of revenue, as the P&L's Gross Profit line does.
+Gross margin finds cost of goods sold by account type (QuickBooks `Cost of Goods Sold`, Xero `DIRECTCOSTS`, Zoho `cost_of_goods_sold`, NetSuite `COGS`, Sage `DIRECT_EXPENSES`), never by account name, and leaves other income out of revenue, as the P&L's Gross Profit line does.
 
-The current and quick ratio comes from the latest trial balance, not from adding up the ledger, which starts partway through a company's history. Current assets are bank, receivable and other current asset accounts; current liabilities are payable, credit card and other current liability accounts (Xero and Zoho by their own account types). Liabilities count as credits minus debits, so they are positive. The quick ratio is (cash + receivables) / current liabilities. Xero has no receivables account type, so its receivables are the total of the aged receivables report. TallyPrime, NetSuite and Sage Accounting companies have no current and quick ratio, working capital or DSO/DPO sheet yet: yoraito-sync cannot yet tell their current accounts from their other accounts.
+The current and quick ratio comes from the latest trial balance, not from adding up the ledger, which starts partway through a company's history. Current assets are bank, receivable and other current asset accounts; current liabilities are payable, credit card and other current liability accounts, each system by its own account types (TallyPrime by the predefined group each ledger sits under). Liabilities count as credits minus debits, so they are positive. The quick ratio is (cash + receivables) / current liabilities. Xero and Sage Accounting have no receivables or payables account type, so their receivables and payables are the totals of the aged reports.
 
 Operating margin leaves other income out of revenue and other expense out of expenses (by account type), so it differs from the net margin whenever a company has either.
 
@@ -72,10 +72,10 @@ Not every system provides every report, so not every company has data for every 
 | Templates | Need | Systems that have it |
 |---|---|---|
 | Statement of cash flows, Cash flow by quarter | the cash flow report | QuickBooks Online |
-| Budget versus actual, Budget vs. actual by month | a budget covering the current fiscal year | QuickBooks Online, Xero |
-| AR aging detail, AP aging detail | the aging detail reports | QuickBooks Online, Zoho Books, TallyPrime, NetSuite, Sage Accounting |
-| Current and quick ratio, Working capital | a trial balance with account types yoraito-sync can sort into current and non-current | QuickBooks Online, Xero, Zoho Books |
-| DSO and DPO | that trial balance, and the general ledger | QuickBooks Online, Xero (Advanced tier), Zoho Books |
+| Budget versus actual, Budget vs. actual by month | a budget covering the current fiscal year | QuickBooks Online, Xero, NetSuite |
+| AR aging detail, AP aging detail | the aging detail reports | QuickBooks Online, Zoho Books, TallyPrime, NetSuite, Sage Accounting; Xero is computed from its open invoices and bills |
+| Current and quick ratio, Working capital | a trial balance with account types yoraito-sync can sort into current and non-current | QuickBooks Online, Xero, Zoho Books, NetSuite, Sage Accounting |
+| DSO and DPO | that trial balance, and the general ledger | QuickBooks Online, Xero (Advanced tier), Zoho Books, NetSuite, Sage Accounting |
 | P&L by quarter, Revenue by customer, Expenses by vendor, Gross margin by month, Expenses by account, General ledger detail, Net income by month, Operating margin by month | the general ledger | every system; Xero only for apps on its Advanced tier and above |
 | Trial balance, P&L by month, Balance sheet, AR aging, AP aging | the trial balance and the reports | every system |
 

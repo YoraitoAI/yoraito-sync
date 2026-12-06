@@ -11,7 +11,7 @@ until each system has passed its live checklist.
 | Area | Built |
 |---|---|
 | Accounting systems | **QuickBooks Online**: hosted login or your own Intuit app; change data capture for incremental syncs. **Xero**: PKCE login. **Zoho Books**: any data centre. **TallyPrime**: no login, on this PC or the office network. **NetSuite**: PKCE login through an https relay page; each OneWorld subsidiary is its own company. **Sage Accounting**: your own Sage app; every business of the login. |
-| What is pulled | Chart of accounts and other name lists, the general ledger by month, trial balance, P&L and balance sheet by month, cash flow (QuickBooks), AR/AP aging, budgets (QuickBooks, Xero) |
+| What is pulled | Chart of accounts and other name lists, the general ledger by month, trial balance, P&L and balance sheet by month, cash flow (QuickBooks), AR/AP aging, budgets (QuickBooks, Xero, NetSuite) |
 | Excel | 22 report templates built with Power Query. Refresh All in Excel reads the latest sync from the daemon on this computer ([templates](docs/templates.md)). |
 | Google Sheets | Push the trial balance to a sheet the app creates. Each line has an "open" link to where the figure came from: the snapshot, when it was pulled and its source reference. |
 | History | Every sync is a snapshot. Trial balance differences between any two syncs; lineage from a figure to its ledger lines. |

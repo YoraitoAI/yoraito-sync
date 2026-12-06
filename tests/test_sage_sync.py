@@ -4,6 +4,7 @@ in the shapes yoraito-core's Sage tests use."""
 
 import json
 import math
+from datetime import date
 from decimal import Decimal
 from urllib.parse import parse_qs, urlsplit
 
@@ -18,6 +19,7 @@ from yoraito_core.connectors.sage.connector import SageConnector
 from yoraito_core.secretstore import MemorySecretStore
 from yoraito_core.storage import SnapshotStore
 from yoraito_sync import APP
+from yoraito_sync.analysis_tables import analysis_table
 from yoraito_sync.daemon import SAGE_APP_ENTRY, Services, create_app
 from yoraito_sync.gui.api import MESSAGES
 from yoraito_sync.settings import Settings
@@ -233,6 +235,9 @@ def test_the_connector_and_a_full_sync(api, services, fake):
     assert {r["account_id"]: r["debit"] for r in tb}["la-bank"] == Decimal("9500")
     # Every call for this business named it; no call fell back to Sage's "lead" business.
     assert all(business == BUSINESS for name, business in fake.calls if name != "businesses")
+    # Sage's ledger_account_type ids give the balance-sheet analyses: bank 9,500 + debtors 2,400.
+    capital = analysis_table(services.store, TENANT, "working-capital", date(2026, 10, 31), 4)
+    assert {r["Key"]: r["Value"] for r in capital["rows"]}["working_capital"] == 11900.0
 
 
 def test_a_cash_basis_business_syncs_on_its_own_basis(api, services, fake):

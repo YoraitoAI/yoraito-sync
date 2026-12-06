@@ -40,7 +40,7 @@ If something is not set up yet, the message says what the administrator has to e
 
 This needs Excel for Windows. To get the latest numbers into a workbook later, click **Refresh All** on Excel's Data tab while Yoraito Sync is running.
 
-Not every company has data for every template: only QuickBooks Online has a statement of cash flows, only QuickBooks Online and Xero have budgets, and Xero has no aging detail ([Excel templates](templates.md#when-a-company-has-no-data-for-a-template) has the full list). With **All templates**, the workbook gets every template the company has data for, and Yoraito Sync names the ones it left out and why. Choosing one template the company has no data for gives a message with the reason, before Excel starts.
+Not every company has data for every template: only QuickBooks Online has a statement of cash flows, only QuickBooks Online, Xero and NetSuite have budgets, and Xero's aging detail is computed from its open invoices ([Excel templates](templates.md#when-a-company-has-no-data-for-a-template) has the full list). With **All templates**, the workbook gets every template the company has data for, and Yoraito Sync names the ones it left out and why. Choosing one template the company has no data for gives a message with the reason, before Excel starts.
 
 ### Push to Google Sheets
 

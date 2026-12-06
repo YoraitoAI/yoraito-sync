@@ -267,7 +267,7 @@ def test_xero_receivables_come_from_the_aging_report(services):
 
 
 def test_balance_tables_need_a_known_system(services):
-    write_trial_balance(services.store, "other-1", XERO_TB, "sage")
+    write_trial_balance(services.store, "other-1", XERO_TB, "unknown-system")
     assert analysis_table(services.store, "other-1", "current-quick-ratio", TODAY, 1) is None
 
 

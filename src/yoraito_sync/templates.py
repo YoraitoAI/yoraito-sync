@@ -17,8 +17,8 @@ capital and DSO/DPO (balances from the trial balance), and budget versus
 actual by month.
 
 Not every company has data for every template: only QuickBooks Online has a
-statement of cash flows, only QuickBooks Online and Xero have budgets, Xero has
-no aging detail, and so on. :func:`availability` says which templates a company
+statement of cash flows, only QuickBooks Online, Xero and NetSuite have budgets,
+and so on. :func:`availability` says which templates a company
 has data for, from what the daemon's routes would answer, and why not; a
 workbook of "all" templates is built from the available ones
 (:func:`choose_available`).

@@ -30,7 +30,7 @@ From each connected company it copies:
 - the profit and loss and the balance sheet, by month;
 - the statement of cash flows (QuickBooks Online only);
 - accounts receivable and accounts payable aging;
-- budgets (QuickBooks Online and Xero only).
+- budgets (QuickBooks Online, Xero and NetSuite only).
 
 Every sync is kept as a dated snapshot. Earlier snapshots stay on your computer, so two syncs can be compared and a figure can be traced to the ledger lines and the source record behind it.
 
@@ -358,7 +358,7 @@ Limits to know:
 
 - Xero's free app tier allows 1,000 calls a day per organisation, so Xero companies sync every 4 hours.
 - The general ledger comes from Xero's Journals endpoint, which Xero allows only for apps on its Advanced tier and above. Below that tier the ledger is skipped and the sync log says so (section 12). The trial balance, P&L, balance sheet, aging and budgets still sync.
-- Xero has no AR or AP aging detail report.
+- Xero has no AR or AP aging detail report; yoraito-sync computes those two for Xero from its open invoices and bills.
 
 ### Zoho Books
 
@@ -563,10 +563,10 @@ What each template needs:
 | Templates | Need | Systems that have it |
 |---|---|---|
 | Statement of cash flows, Cash flow by quarter | the cash flow report | QuickBooks Online only |
-| Budget versus actual, Budget vs. actual by month | a budget for the current fiscal year | QuickBooks Online and Xero |
-| AR aging detail, AP aging detail | the aging detail reports | every system except Xero |
-| Current and quick ratio, Working capital | a trial balance whose account types Yoraito Sync can sort into current and non-current | QuickBooks Online, Xero and Zoho Books |
-| DSO and DPO | that trial balance, and the general ledger | QuickBooks Online, Xero (Advanced tier) and Zoho Books |
+| Budget versus actual, Budget vs. actual by month | a budget for the current fiscal year | QuickBooks Online, Xero and NetSuite |
+| AR aging detail, AP aging detail | the aging detail reports | every system (for Xero, computed from its open invoices and bills) |
+| Current and quick ratio, Working capital | a trial balance whose account types Yoraito Sync can sort into current and non-current | QuickBooks Online, Xero, Zoho Books, NetSuite and Sage Accounting |
+| DSO and DPO | that trial balance, and the general ledger | QuickBooks Online, Xero (Advanced tier), Zoho Books, NetSuite and Sage Accounting |
 | P&L by quarter, Revenue by customer, Expenses by vendor, Gross margin by month, Expenses by account, General ledger detail, Net income by month, Operating margin by month | the general ledger | every system; Xero only on its Advanced tier |
 | Trial balance, P&L by month, Balance sheet, AR aging, AP aging | the trial balance and reports | every system |
 
