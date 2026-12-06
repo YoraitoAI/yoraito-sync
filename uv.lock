@@ -1290,7 +1290,7 @@ wheels = [
 [[package]]
 name = "yoraito-core"
 version = "0.2.0"
-source = { git = "https://github.com/YoraitoAI/yoraito-core?branch=main#c26bb6c09b6eeaa7bd7e108b7715c2f43aedad92" }
+source = { git = "https://github.com/YoraitoAI/yoraito-core?branch=main#2ef1be500d08f495c60a4eecf921041d60012f72" }
 dependencies = [
     { name = "cryptography" },
     { name = "duckdb" },
