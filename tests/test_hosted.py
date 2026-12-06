@@ -77,3 +77,12 @@ def test_netsuite_public_client_sends_its_own_id():
     assert seen[0][1]["account_id"] == "123456"
     assert seen[0][1]["client_id"] == "ns-client"
     assert seen[0][1]["code_verifier"] == "verifier"
+
+
+def test_hosted_xero_authorize_url_has_no_pkce():
+    from urllib.parse import parse_qs, urlparse
+
+    url = hosted.xero_authorize_url("xid", "http://localhost/cb", "state", "offline_access")
+    query = parse_qs(urlparse(url).query)
+    assert query["client_id"] == ["xid"]
+    assert "code_challenge" not in query
