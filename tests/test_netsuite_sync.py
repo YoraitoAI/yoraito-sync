@@ -31,7 +31,7 @@ from yoraito_sync.settings import Settings
 ACCOUNT = "1234567_SB1"
 API_HOST = "1234567-sb1.suitetalk.api.netsuite.com"
 RELAY = "https://relay.example.com/netsuite.html"
-RELAY_PAGE = Path(__file__).resolve().parents[1] / "spike" / "relay" / "netsuite.html"
+RELAY_PAGE = Path(__file__).resolve().parents[1] / "relay" / "netsuite.html"
 
 
 def jwt(claims):

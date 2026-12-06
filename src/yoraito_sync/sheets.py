@@ -1,7 +1,7 @@
 """Google Sheets: the daemon writes into the sheet through the Sheets API.
 
 Apps Script runs on Google's servers and cannot reach 127.0.0.1, so the
-PRD's sidebar cannot pull from the daemon. The daemon pushes instead.
+A Sheets sidebar cannot pull from the daemon. The daemon pushes instead.
 
 * Login: Google's desktop-app flow. Loopback redirect to
   ``http://127.0.0.1:<port>/oauth/google/callback`` with PKCE (S256), which

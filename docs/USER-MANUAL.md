@@ -139,8 +139,7 @@ The uninstaller removes the program and the start-at-sign-in entry. It keeps you
 The installer does not add a `yoraito-sync` command, and the window covers what an accountant needs. Starting `yoraito-sync.exe` with words after it opens the window and ignores the words, except `yoraito-sync.exe mcp`, which an AI client runs (section 10). The commands in this manual are for a copy of yoraito-sync installed from its source code, next to the app:
 
 - Python 3.11 or later, and uv;
-- read access to the private GitHub repository `YoraitoAI/yoraito-core`;
-- `uv sync`, run once in the source folder.
+- `uv sync`, run once in the source folder (it fetches the public `yoraito-core` dependency).
 
 Your firm's administrator sets this up. Then open a Command Prompt in that folder and type each command with `uv run` in front, for example `uv run yoraito-sync xero connect`. This manual leaves out `uv run`.
 
@@ -418,7 +417,7 @@ NetSuite only sends a login back to an https address, so the login returns throu
 
 **The administrator, once** (details in [Connecting accounting systems](connect.md#netsuite)):
 
-1. Yoraito hosts the relay page at `https://yoraitoai.github.io/netsuite-relay/`, and Yoraito Sync uses it by default. A firm that prefers its own copy can put `spike/relay/netsuite.html` from the yoraito-sync source on any static https host and enter that address in step 5. The page holds no secrets.
+1. Yoraito hosts the relay page at `https://yoraitoai.github.io/netsuite-relay/`, and Yoraito Sync uses it by default. A firm that prefers its own copy can put `relay/netsuite.html` from the yoraito-sync source on any static https host and enter that address in step 5. The page holds no secrets.
 2. In NetSuite, **Setup > Company > Enable Features > SuiteCloud**: tick **REST Web Services** and **OAuth 2.0**.
 3. **Setup > Integration > Manage Integrations > New**: tick **Authorization Code Grant** and the **REST Web Services** scope, enter the relay page's address (`https://yoraitoai.github.io/netsuite-relay/` unless your firm hosts its own) as the **Redirect URI**, tick **Public Client**, save, and copy the client ID.
 4. Give the role people sign in with the "Log in using OAuth 2.0 Access Tokens" and "REST Web Services" permissions, and view access to transactions, accounts, subsidiaries and accounting periods.

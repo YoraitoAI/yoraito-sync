@@ -1004,7 +1004,7 @@ class YoraitoSyncGUI:
         setting(netsuite, "netsuite_redirect_uri", "Relay page address", hint=(
             "The https address registered as the integration record's redirect URI. "
             + (f"Leave it empty for Yoraito's hosted relay, {default_relay}." if default_relay
-               else "Host spike/relay/netsuite.html from the yoraito-sync source on any https address.")))
+               else "Host relay/netsuite.html from the yoraito-sync source on any https address.")))
 
         sage = tab("Sage")
         app(sage, "sage", hint=(

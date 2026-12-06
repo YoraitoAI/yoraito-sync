@@ -13,7 +13,7 @@ The Windows build is one program, `yoraito-sync.exe`: the window, the tray icon 
 | `packaging/yoraito-sync.iss` | The Inno Setup script. It installs for the current user, so no admin rights are needed. |
 | `packaging/README.txt` | Installed next to the `.exe`: what the app does, how to start it, where the data lives. |
 | `scripts/build-windows.sh` | Runs the whole build. |
-| `.github/workflows/windows-build.yml` | Builds both on GitHub's Windows runners on every push to main (the installer as a 7-day workflow artifact) and publishes both as a release for a tag `v*`. |
+| `.github/workflows/windows-build.yml` | Builds both on GitHub's Windows runners for a tag `v*` or a manual run. A manual run keeps the installer as a 7-day workflow artifact; a tag publishes both as a release. Tag-only keeps the shared Actions quota off every push. |
 
 The hosted QuickBooks exchange is not part of this repository. It lives in yoraito-core, next to the exchange code, and is built and deployed from there.
 
@@ -38,7 +38,7 @@ The script stops at the first failing step. It runs:
 3. `uv run --no-sync python packaging/third_party_notices.py dist/THIRD-PARTY-NOTICES.txt`, which lists every bundled package with its version, licence and licence text, plus Python, Tcl/Tk and the PyInstaller bootloader. The installer puts it next to the exe.
 4. `ISCC.exe /DAppVersion=<version> packaging/yoraito-sync.iss`, which writes `dist/yoraito-sync-setup.exe`. It looks for Inno Setup on PATH and in its default install folders. If Inno Setup isn't installed it skips this step with a message, or stops with an error when `REQUIRE_INSTALLER=1`, as CI sets it.
 
-The installer's version is `APP_VERSION` if set (CI sets it from a `v*` tag, or `<pyproject version>+<commit>` on main), otherwise the version in `pyproject.toml`. The installer's `AppId` is fixed, so a new installer upgrades the old install instead of adding a second one; never change it.
+The installer's version is `APP_VERSION` if set (CI sets it from a `v*` tag, or `<pyproject version>+<commit>` on a manual run), otherwise the version in `pyproject.toml`. The installer's `AppId` is fixed, so a new installer upgrades the old install instead of adding a second one; never change it.
 
 The `.exe` uses PyInstaller's icon unless there is a `packaging/yoraito-sync.ico`.
 
@@ -54,9 +54,9 @@ If you add a file that is loaded with `importlib.resources`, add it to `datas` t
 
 ## Releases
 
-- **Every push to main** runs the Windows build workflow and keeps `yoraito-sync-setup.exe` as a workflow artifact for 7 days (Actions → Windows build → the run → Artifacts). Only the installer is kept, because the account's Actions storage quota is shared with the other repositories; the exe is inside it. When that storage is full the upload fails, but the build still passes and the run shows a warning; an organisation admin then deletes old artifacts.
+- **A manual run** builds the installer and keeps `yoraito-sync-setup.exe` as a workflow artifact for 7 days (Actions → Windows build → the run → Artifacts). Only the installer is kept, because the account's Actions storage quota is shared with the other repositories; the exe is inside it. When that storage is full the upload fails, but the build still passes and the run shows a warning; an organisation admin then deletes old artifacts.
 - **A tag** such as `v0.1.0` also creates a GitHub release with both files.
-- **What the workflow needs:** the repository secret `YORAITO_CORE_TOKEN`, as the Tests workflow does. It also checks that the installer installs and uninstalls silently.
+- **No repository secret is needed:** `yoraito-core` is public and resolves from `uv.lock`. The workflow also checks that the installer installs and uninstalls silently.
 - **Code signing:** the files aren't signed yet, so Windows SmartScreen warns on first run. Signing needs a code-signing certificate, and then a `SignTool` line in the `.iss` file.
 
 ## Test on a clean Windows machine
