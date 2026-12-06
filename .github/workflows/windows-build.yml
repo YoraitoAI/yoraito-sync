@@ -66,9 +66,17 @@ jobs:
         if: steps.upload.outcome == 'failure'
         shell: bash
         run: echo "::warning::The installer built and installed, but the artifact upload failed. If the log says the storage quota was hit, an organisation admin deletes old artifacts (Settings, Actions)."
+      - name: Checksums
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          foreach ($file in @("dist\yoraito-sync-setup.exe", "dist\yoraito-sync.exe")) {
+            $hash = (Get-FileHash $file -Algorithm SHA256).Hash.ToLower()
+            "$hash  $(Split-Path $file -Leaf)" | Set-Content -Encoding ascii "$file.sha256"
+          }
       - name: Release (tags only)
         if: startsWith(github.ref, 'refs/tags/v')
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/yoraito-sync-setup.exe dist/yoraito-sync.exe --title "Yoraito Sync $APP_VERSION" --generate-notes
+        run: gh release create "$GITHUB_REF_NAME" dist/yoraito-sync-setup.exe dist/yoraito-sync.exe dist/yoraito-sync-setup.exe.sha256 dist/yoraito-sync.exe.sha256 --title "Yoraito Sync $APP_VERSION" --generate-notes
