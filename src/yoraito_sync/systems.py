@@ -24,7 +24,7 @@ _STATEMENTS = {"ProfitAndLoss", "BalanceSheet"}
 # The stored reports (``report_cells``) each connector writes.
 REPORTS: dict[str, frozenset[str]] = {
     "quickbooks": frozenset(_STATEMENTS | _AGING | _AGING_DETAIL | {"CashFlow"}),
-    "xero": frozenset(_STATEMENTS | _AGING),
+    "xero": frozenset(_STATEMENTS | _AGING | _AGING_DETAIL),
     "zoho": frozenset(_STATEMENTS | _AGING | _AGING_DETAIL),
     "tally": frozenset(_STATEMENTS | _AGING | _AGING_DETAIL),
     "netsuite": frozenset(_STATEMENTS | _AGING | _AGING_DETAIL),

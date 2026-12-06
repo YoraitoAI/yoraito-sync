@@ -45,7 +45,8 @@ def stored(services):
     store = services.store
     load_demo(store)
     tb(store, XERO, "xero", "BANK")
-    for name in ("ProfitAndLoss", "BalanceSheet", "AgedReceivables", "AgedPayables"):
+    for name in ("ProfitAndLoss", "BalanceSheet", "AgedReceivables", "AgedReceivableDetail",
+                 "AgedPayables", "AgedPayableDetail"):
         report(store, XERO, "xero", name)
     services.registry.add(XERO, "xero", "abc", "Xero Co", auth_id="a")
     tb(store, TALLY, "tally", "Bank Accounts")
@@ -69,11 +70,11 @@ def test_the_demo_company_has_data_for_every_template(stored):
 def test_a_xero_company_without_the_ledger(stored):
     found = templates.availability(stored, XERO, THROUGH, 1)
     available = [t for t, (ok, _) in found.items() if ok]
-    assert available == ["trial-balance", "pnl-monthly", "balance-sheet", "ar-aging", "ap-aging",
-                         "current-quick-ratio", "working-capital"]
+    assert set(available) == {"trial-balance", "pnl-monthly", "balance-sheet", "ar-aging", "ap-aging",
+                              "ar-aging-detail", "ap-aging-detail", "current-quick-ratio", "working-capital"}
     assert found["cash-flow"] == (False, "Xero does not provide a statement of cash flows")
     assert found["cash-flow-quarterly"] == (False, "Xero does not provide a statement of cash flows")
-    assert found["ar-aging-detail"] == (False, "Xero does not provide an AR aging detail report")
+    assert found["ar-aging-detail"] == (True, None)
     assert found["budget-vs-actual"] == (False, "no budget has been synced yet")
     assert found["general-ledger"][1].startswith("no general ledger has been synced; Xero lets only apps")
 
@@ -194,8 +195,8 @@ def test_the_command_line_skips_and_refuses(api, services, stored, built, monkey
     cli.main(["excel", "template", "--tenant", XERO, "--out", str(tmp_path / "Xero.xlsx")])
     out = capsys.readouterr()
     assert built == [["Trial Balance", "P&L by Month", "Balance Sheet", "AR Aging", "AP Aging",
-                      "Current Quick Ratio", "Working Capital"]]
-    assert out.err.startswith("Skipped 15 templates without data: Profit and loss by quarter, against last year "
+                      "Current Quick Ratio", "AR Aging Detail", "AP Aging Detail", "Working Capital"]]
+    assert out.err.startswith("Skipped 13 templates without data: Profit and loss by quarter, against last year "
                               "(no general ledger has been synced; Xero lets only apps")
     assert "Statement of cash flows (Xero does not provide a statement of cash flows)" in out.err
     assert "Saved" in out.out

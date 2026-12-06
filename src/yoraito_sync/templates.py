@@ -96,11 +96,11 @@ TEMPLATES: dict[str, Template] = {
         Template("ar-aging-detail", "AR aging detail", "AR Aging Detail", "ARAgingDetail", "AgedReceivableDetail",
                  "Each open invoice by age: date, number, customer, due date and open balance. "
                  "QuickBooks Online, Zoho Books, TallyPrime, NetSuite and Sage Accounting provide this report; "
-                 "Xero does not."),
+                 "Xero is computed from its open invoices."),
         Template("ap-aging-detail", "AP aging detail", "AP Aging Detail", "APAgingDetail", "AgedPayableDetail",
                  "Each unpaid bill by age: date, number, vendor, due date and open balance. "
                  "QuickBooks Online, Zoho Books, TallyPrime, NetSuite and Sage Accounting provide this report; "
-                 "Xero does not."),
+                 "Xero is computed from its open bills."),
         Template("cash-flow-quarterly", "Cash flow by quarter", "Cash Flow Quarterly", "CashFlowByQuarter", None,
                  "Operating, investing and financing cash flows by fiscal quarter, from the monthly statement of "
                  "cash flows; cash at the beginning and end of each quarter are balances, not sums.",
