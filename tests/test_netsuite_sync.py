@@ -23,7 +23,7 @@ from yoraito_core.connectors.netsuite.connector import NetSuiteConnector
 from yoraito_core.oauth.state import parse_state
 from yoraito_core.secretstore import MemorySecretStore
 from yoraito_core.storage import SnapshotStore
-from yoraito_sync import APP
+from yoraito_sync import APP, templates
 from yoraito_sync.analysis_tables import analysis_table
 from yoraito_sync.daemon import NETSUITE_APP_ENTRY, Services, create_app
 from yoraito_sync.gui.api import MESSAGES
@@ -93,6 +93,16 @@ TRANSACTIONS = [
          currency="2"),
 ]
 TYPE_NAMES = {"Journal": ("Journal", "journalentry"), "CustInvc": ("Invoice", "invoice"), "Check": ("Check", "check")}
+BUDGETS = [  # "FROM budgets b, budgetsmachine bm, accountingperiod p"
+    {"header_id": "501", "year_id": "2026", "year_name": "FY 2026", "category_id": "1",
+     "category_name": "Budget", "account_id": "5", "account_name": "Sales", "subsidiary_id": "1",
+     "class_id": None, "department_id": None, "location_id": None, "customer_id": None, "book_id": "1",
+     "period_id": "202606", "period_start": "2026-06-01", "amount": 1200.0},
+    {"header_id": "502", "year_id": "2026", "year_name": "FY 2026", "category_id": "1",
+     "category_name": "Budget", "account_id": "7", "account_name": "Rent", "subsidiary_id": "1",
+     "class_id": None, "department_id": None, "location_id": None, "customer_id": None, "book_id": "1",
+     "period_id": "202606", "period_start": "2026-06-01", "amount": 300.0},
+]
 
 
 class FakeNetSuite:
@@ -140,6 +150,9 @@ class FakeNetSuite:
             return CURRENCIES if self.oneworld else CURRENCIES[:1]
         if "FROM account ORDER BY id" in sql:
             return ACCOUNTS
+        if "FROM budgets b, budgetsmachine bm, accountingperiod p" in sql:
+            sub = re.search(r"b\.subsidiary = (\d+)", sql)
+            return [r for r in BUDGETS if not sub or r["subsidiary_id"] in (None, sub.group(1))]
         if "FROM accountingperiod" in sql:
             return periods()
         if "FROM accountingbook" in sql:
@@ -327,6 +340,12 @@ def test_the_connector_and_a_full_sync_of_each_subsidiary(api, services, fake):
         assert {r["currency"] for r in tb} == {currency}
     # Every ledger query of the UK tenant was filtered to its subsidiary.
     assert all("tl.subsidiary" in q for q in fake.queries if "AS line_id" in q)
+    # Budgets are read from Budgets/BudgetsMachine, and the budget templates see them.
+    assert services.store.sql(f"netsuite-{ACCOUNT}-1", "SELECT sum(amount) AS total FROM budget").to_pylist() == \
+        [{"total": Decimal("1500")}]
+    found = templates.availability(services.store, f"netsuite-{ACCOUNT}-1", date.today(), 4)
+    assert found["budget-vs-actual"] == (True, None)
+    assert found["budget-vs-actual-monthly"] == (True, None)
     # NetSuite's account types give the balance-sheet analyses: checking 2,500 + receivables 1,000.
     capital = analysis_table(services.store, f"netsuite-{ACCOUNT}-1", "working-capital", date(2026, 10, 31), 4)
     assert {r["Key"]: r["Value"] for r in capital["rows"]}["working_capital"] == 3500.0
