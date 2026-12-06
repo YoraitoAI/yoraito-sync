@@ -46,6 +46,23 @@ Or start the Windows app with `uv run yoraito-sync gui` and click **Load demo co
 - **Windows app (alpha):** download `yoraito-sync-setup.exe` from the [v0.1.0-alpha release](https://github.com/YoraitoAI/yoraito-sync/releases/tag/v0.1.0-alpha). It is per-user, needs no admin rights and is about 100 MB. The installer is unsigned, so SmartScreen shows a one-time warning: More info, then Run anyway. Load the demo company first.
 - **From source:** Python 3.11+ and [uv](https://docs.astral.sh/uv/), then `uv sync`. `yoraito-core` resolves from its public GitHub repository at the commit pinned in `uv.lock`.
 
+### Hosted sign-in
+
+The packaged Windows app uses Yoraito's auth service at `https://auth.yoraito.ai` for QuickBooks,
+Xero, Zoho, Sage and NetSuite. The app secret stays in that service; the app only receives tokens.
+The service is stateless and stores nothing.
+
+A source install can use the same service:
+
+```bash
+export YORAITO_SYNC_AUTH_SERVICE_URL=https://auth.yoraito.ai
+export YORAITO_SYNC_QBO_HOSTED_EXCHANGE_URL=https://auth.yoraito.ai
+export YORAITO_SYNC_QBO_HOSTED_CLIENT_ID=ABIB5oaEIoQHP0aIPU45jZa7fWz9UclJvDaCP732aun10ThRlc
+```
+
+Bring-your-own app keys still work when no auth service is configured. A firm that uses its own
+Xero, Zoho, NetSuite or Sage app can enter those keys in Settings as before.
+
 ## Connect a company
 
 Each system has its own setup, covered in [Connecting accounting systems](docs/connect.md). In the Windows app, an administrator enters the app keys in **Settings** and the accountant clicks **Connect...**; from source, in short:
