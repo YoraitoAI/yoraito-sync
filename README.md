@@ -43,7 +43,7 @@ Or start the Windows app with `uv run yoraito-sync gui` and click **Load demo co
 
 ## Install
 
-- **Windows app (alpha):** download `yoraito-sync-setup.exe` from the [v0.1.0-alpha release](https://github.com/YoraitoAI/yoraito-sync/releases/tag/v0.1.0-alpha). It is per-user, needs no admin rights and is about 205 MB. The installer is unsigned, so SmartScreen shows a one-time warning: More info, then Run anyway. Load the demo company first.
+- **Windows app (alpha):** download `yoraito-sync-setup.exe` from the [v0.1.0-alpha release](https://github.com/YoraitoAI/yoraito-sync/releases/tag/v0.1.0-alpha). It is per-user, needs no admin rights and is about 100 MB. The installer is unsigned, so SmartScreen shows a one-time warning: More info, then Run anyway. Load the demo company first.
 - **From source:** Python 3.11+ and [uv](https://docs.astral.sh/uv/), then `uv sync`. `yoraito-core` resolves from its public GitHub repository at the commit pinned in `uv.lock`.
 
 ## Connect a company
