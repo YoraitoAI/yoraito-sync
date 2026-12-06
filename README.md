@@ -2,9 +2,8 @@
 
 yoraito-sync keeps a copy of a company's books on your own computer and puts it into Excel and Google Sheets. It connects to QuickBooks Online, Xero, Zoho Books, TallyPrime, NetSuite and Sage Accounting, syncs on a schedule, and keeps every sync as a dated snapshot, so you can see what changed and trace any figure to its source. Nothing passes through a Yoraito server, except the QuickBooks login in hosted mode (see [How it works](docs/how-it-works.md)). A NetSuite login comes back through a static relay page you host, which only forwards the browser to this computer.
 
-**Status: public alpha, source first.** The demo company works without an
-accounting login. The Windows installer is not published yet; the first public
-artifact is the source tree and the demo. Live accounting connections are beta
+**Status: public alpha.** The Windows app and the source are available. The demo
+company works without an accounting login. Live accounting connections are beta
 until each system has passed its live checklist.
 
 ## What it does today
@@ -44,8 +43,8 @@ Or start the Windows app with `uv run yoraito-sync gui` and click **Load demo co
 
 ## Install
 
-- **From source (first public alpha):** Python 3.11+ and [uv](https://docs.astral.sh/uv/), then `uv sync`. `yoraito-core` resolves from its public GitHub repository at the commit pinned in `uv.lock`.
-- **Windows app:** build `yoraito-sync.exe` and the installer with `scripts/build-windows.sh` ([packaging](docs/PACKAGING-GUIDE.md)). The installer is not published yet; the packed app is the next artifact.
+- **Windows app (alpha):** download `yoraito-sync-setup.exe` from the [v0.1.0-alpha release](https://github.com/YoraitoAI/yoraito-sync/releases/tag/v0.1.0-alpha). It is per-user, needs no admin rights and is about 205 MB. The installer is unsigned, so SmartScreen shows a one-time warning: More info, then Run anyway. Load the demo company first.
+- **From source:** Python 3.11+ and [uv](https://docs.astral.sh/uv/), then `uv sync`. `yoraito-core` resolves from its public GitHub repository at the commit pinned in `uv.lock`.
 
 ## Connect a company
 
