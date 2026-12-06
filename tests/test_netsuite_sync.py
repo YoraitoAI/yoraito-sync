@@ -346,6 +346,8 @@ def test_the_connector_and_a_full_sync_of_each_subsidiary(api, services, fake):
     found = templates.availability(services.store, f"netsuite-{ACCOUNT}-1", date.today(), 4)
     assert found["budget-vs-actual"] == (True, None)
     assert found["budget-vs-actual-monthly"] == (True, None)
+    assert found["cash-flow"] == (False, "NetSuite does not provide a statement of cash flows")
+    assert sum(ok for ok, _ in found.values()) == 20
     # NetSuite's account types give the balance-sheet analyses: checking 2,500 + receivables 1,000.
     capital = analysis_table(services.store, f"netsuite-{ACCOUNT}-1", "working-capital", date(2026, 10, 31), 4)
     assert {r["Key"]: r["Value"] for r in capital["rows"]}["working_capital"] == 3500.0

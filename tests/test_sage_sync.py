@@ -18,7 +18,7 @@ from yoraito_core.connectors.sage.auth import load_app, save_app
 from yoraito_core.connectors.sage.connector import SageConnector
 from yoraito_core.secretstore import MemorySecretStore
 from yoraito_core.storage import SnapshotStore
-from yoraito_sync import APP
+from yoraito_sync import APP, templates
 from yoraito_sync.analysis_tables import analysis_table
 from yoraito_sync.daemon import SAGE_APP_ENTRY, Services, create_app
 from yoraito_sync.gui.api import MESSAGES
@@ -238,6 +238,10 @@ def test_the_connector_and_a_full_sync(api, services, fake):
     # Sage's ledger_account_type ids give the balance-sheet analyses: bank 9,500 + debtors 2,400.
     capital = analysis_table(services.store, TENANT, "working-capital", date(2026, 10, 31), 4)
     assert {r["Key"]: r["Value"] for r in capital["rows"]}["working_capital"] == 11900.0
+    found = templates.availability(services.store, TENANT, date.today(), 4)
+    assert found["working-capital"] == (True, None)
+    assert found["budget-vs-actual"] == (False, "Sage Accounting does not provide budgets")
+    assert sum(ok for ok, _ in found.values()) == 18
 
 
 def test_a_cash_basis_business_syncs_on_its_own_basis(api, services, fake):
