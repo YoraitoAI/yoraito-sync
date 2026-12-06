@@ -57,8 +57,8 @@ from yoraito_core.ratelimit import RateLimiter
 from yoraito_core.secretstore import SecretStore
 from yoraito_core.storage import SnapshotStore
 
-from . import (APP, __version__, ai_api, analysis_tables, consolidation_api, excel, graph, report_tables, sheets,
-               tally_host, templates)
+from . import (APP, __version__, ai_api, analysis_tables, consolidation_api, excel, graph, hosted, report_tables,
+               sheets, tally_host, templates)
 from .consolidation_api import is_group
 from .settings import Settings, SettingsError
 from .sync_loop import ConnectionRegistry, SyncLog, SyncRunner, SyncStateStore, TenantRecords
@@ -122,6 +122,7 @@ class Services:
     # carry those requests, so Tally gets its own HTTP client.
     tally_http: httpx.Client = field(default_factory=lambda: httpx.Client(trust_env=False))
     _vault: qbo_auth.TokenVault | None = None
+    _hosted: hosted.HostedService | None = None
     _xero: xero_auth.XeroAuth | None = None
     _zoho: zoho_auth.ZohoAuth | None = None
     _netsuite: netsuite_auth.NetSuiteAuth | None = None
@@ -180,6 +181,14 @@ class Services:
             out["byo"] = qbo_auth.DirectExchanger(app["client_id"], app["client_secret"], self.http)
         return out
 
+    def hosted_service(self) -> hosted.HostedService | None:
+        if not self.settings.auth_service_url:
+            return None
+        with self.lock:
+            if self._hosted is None:
+                self._hosted = hosted.HostedService(self.settings.auth_service_url, self.http)
+            return self._hosted
+
     def vault(self) -> qbo_auth.TokenVault:
         """One vault for the daemon's life, so access tokens are reused for their
         hour and two requests never refresh (and rotate) the same token at once."""
@@ -232,6 +241,16 @@ class Services:
 
     def xero(self) -> xero_auth.XeroAuth:
         """One Xero token store for the daemon's life, like the QuickBooks vault."""
+        service = self.hosted_service()
+        if service is not None:
+            try:
+                client_id = service.client_id("xero")
+            except hosted.HostedServiceError as exc:
+                raise HTTPException(502, str(exc)) from None
+            with self.lock:
+                if self._xero is None or self._xero.client_id != client_id:
+                    self._xero = hosted.HostedXeroAuth(client_id, service, self.secrets, self.http)
+                return self._xero
         if not self.settings.xero_client_id:
             raise HTTPException(409, "xero_client_not_configured")
         with self.lock:
@@ -244,7 +263,17 @@ class Services:
         return json.loads(raw) if raw else None
 
     def zoho(self) -> zoho_auth.ZohoAuth:
-        """One Zoho token store for the daemon's life. The client secret stays in the keychain."""
+        """One Zoho token store for the daemon's life. The client secret stays in the auth service."""
+        service = self.hosted_service()
+        if service is not None:
+            try:
+                client_id = service.client_id("zoho")
+            except hosted.HostedServiceError as exc:
+                raise HTTPException(502, str(exc)) from None
+            with self.lock:
+                if self._zoho is None or self._zoho.client_id != client_id:
+                    self._zoho = hosted.HostedZohoAuth(client_id, service, self.secrets, self.http)
+                return self._zoho
         app = self.zoho_app()
         if not app:
             raise HTTPException(409, "zoho_app_not_configured")
@@ -264,15 +293,33 @@ class Services:
         if not app or not app.get("client_id"):
             raise HTTPException(409, "netsuite_app_not_configured")
         key = (app["client_id"], app.get("client_secret") or None)
+        service = self.hosted_service()
         with self.lock:
             if self._netsuite is None or self._netsuite_app != key:
-                self._netsuite = netsuite_auth.NetSuiteAuth(key[0], self.secrets, self.http, client_secret=key[1])
+                if service is not None:
+                    self._netsuite = hosted.HostedNetSuiteAuth(key[0], service, self.secrets, self.http,
+                                                               client_secret=key[1])
+                else:
+                    self._netsuite = netsuite_auth.NetSuiteAuth(key[0], self.secrets, self.http, client_secret=key[1])
                 self._netsuite_app = key
             return self._netsuite
 
     def sage(self) -> sage_auth.SageAuth:
         """One Sage token store for the daemon's life (Sage rotates the refresh token on every
-        refresh). The client secret stays in the keychain."""
+        refresh). The client secret stays in the auth service or the keychain."""
+        service = self.hosted_service()
+        if service is not None:
+            try:
+                client_id = service.client_id("sage")
+            except hosted.HostedServiceError as exc:
+                raise HTTPException(502, str(exc)) from None
+            key = (client_id, "hosted")
+            with self.lock:
+                if self._sage is None or self._sage_app != key:
+                    self._sage = sage_auth.SageAuth(hosted.HostedSageExchanger(client_id, service),
+                                                    self.secrets, self.http)
+                    self._sage_app = key
+                return self._sage
         app = sage_auth.load_app(self.secrets)
         if app is None:
             raise HTTPException(409, "sage_app_not_configured")
@@ -771,7 +818,11 @@ def create_app(services: Services) -> LocalGuard:
 
     @api.post("/api/v1/xero/connect")
     def xero_connect():
-        s.xero()
+        auth = s.xero()
+        if s.hosted_service() is not None:
+            nonce = s.pending.start("xero", verifier="")
+            return {"authorize_url": hosted.xero_authorize_url(auth.client_id, xero_redirect,
+                                                                make_state(nonce, port), xero_auth.SCOPES)}
         verifier, challenge = pkce_pair()
         nonce = s.pending.start("xero", verifier=verifier)
         return {"authorize_url": xero_auth.authorize_url(s.settings.xero_client_id, xero_redirect,

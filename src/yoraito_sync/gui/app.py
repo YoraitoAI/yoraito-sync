@@ -1081,6 +1081,9 @@ class YoraitoSyncGUI:
 
 
 def main(secrets: SecretStore | None = None) -> None:
+    from ..settings import apply_packaged_defaults
+
+    apply_packaged_defaults()
     # A windowed .exe has no stdout or stderr, and uvicorn's log setup calls sys.stdout.isatty().
     for name in ("stdout", "stderr"):
         if getattr(sys, name) is None:

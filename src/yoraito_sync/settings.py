@@ -7,11 +7,30 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 from dataclasses import asdict, dataclass, field, fields
 
 from yoraito_core.paths import app_dir
 
 from . import APP
+
+
+DEFAULT_AUTH_SERVICE_URL = "https://auth.yoraito.ai"
+# Public Intuit client id for Yoraito's QuickBooks app. The secret is only in the auth service.
+DEFAULT_QBO_CLIENT_ID = "ABIB5oaEIoQHP0aIPU45jZa7fWz9UclJvDaCP732aun10ThRlc"
+
+
+def apply_packaged_defaults() -> None:
+    """A built installer uses Yoraito's auth service without asking the user for app keys.
+
+    Source installs and tests keep the old behaviour: they can set the environment
+    or settings.json themselves. The PyInstaller app is frozen, so this runs only there.
+    """
+    if not getattr(sys, "frozen", False):
+        return
+    os.environ.setdefault("YORAITO_SYNC_AUTH_SERVICE_URL", DEFAULT_AUTH_SERVICE_URL)
+    os.environ.setdefault("YORAITO_SYNC_QBO_HOSTED_EXCHANGE_URL", DEFAULT_AUTH_SERVICE_URL)
+    os.environ.setdefault("YORAITO_SYNC_QBO_HOSTED_CLIENT_ID", DEFAULT_QBO_CLIENT_ID)
 
 
 class SettingsError(Exception):
@@ -24,6 +43,8 @@ class Settings:
     # QuickBooks, hosted mode: Yoraito's Intuit app (the client id is public).
     qbo_hosted_exchange_url: str = ""
     qbo_hosted_client_id: str = ""
+    # Yoraito auth service for Xero/Zoho/Sage/NetSuite token exchange (and the QBO hosted login).
+    auth_service_url: str = ""
     # QuickBooks, bring-your-own mode: the redirect URI registered in the
     # user's Intuit app. A relay page for production, or
     # http://localhost:<port>/oauth/qbo/callback for sandbox.
