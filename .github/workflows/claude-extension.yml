@@ -38,8 +38,8 @@ jobs:
       - name: Upload the bundle
         uses: actions/upload-artifact@v4
         with:
-          name: yoraito-sync-mcpb-${{ matrix.os }}
-          path: extension/build/yoraito-sync-*.mcpb
+          name: yoraito-mcpb-${{ matrix.os }}
+          path: extension/build/yoraito-*.mcpb
           if-no-files-found: error
           retention-days: 7
       - name: Attach to the release (tags only)
@@ -50,7 +50,7 @@ jobs:
         run: |
           tag="$GITHUB_REF_NAME"
           if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" extension/build/yoraito-sync-*.mcpb --clobber
+            gh release upload "$tag" extension/build/yoraito-*.mcpb --clobber
           else
             echo "::warning::No release for $tag yet; the .mcpb is in the workflow artifact."
           fi
