@@ -16,7 +16,7 @@ report rolled up). Fourth: net income and operating margin by month, working
 capital and DSO/DPO (balances from the trial balance), and budget versus
 actual by month. Fifth: the transaction list (documents), cash movement (a
 summary, not a classified cash flow statement) and P&L by segment (class,
-department or location) where the ledger carries those dimensions.
+department, location or cost centre) where the ledger carries those dimensions.
 
 Not every company has data for every template: only QuickBooks Online has a
 statement of cash flows, only QuickBooks Online, Xero and NetSuite have budgets,
