@@ -1,6 +1,6 @@
 # yoraito-sync
 
-yoraito-sync keeps a copy of a company's books on your own computer and puts it into Excel and Google Sheets. It connects to QuickBooks Online, Xero, Zoho Books, TallyPrime, NetSuite and Sage Accounting, syncs on a schedule, and keeps every sync as a dated snapshot, so you can see what changed and trace any figure to its source. Nothing passes through a Yoraito server, except the QuickBooks login in hosted mode (see [How it works](docs/how-it-works.md)). A NetSuite login comes back through a static relay page you host, which only forwards the browser to this computer.
+yoraito-sync keeps a copy of a company's books on your own computer and puts it into Excel and Google Sheets. The first release connects to QuickBooks Online, Xero, Zoho Books and TallyPrime; the NetSuite and Sage Accounting connectors are built and follow once their app registrations are in place. It syncs on a schedule and keeps every sync as a dated snapshot, so you can see what changed and trace any figure to its source. Nothing passes through a Yoraito server, except the QuickBooks login in hosted mode (see [How it works](docs/how-it-works.md)).
 
 **Status: public alpha.** The Windows app and the source are available. The demo
 company works without an accounting login. Live accounting connections are beta
@@ -10,15 +10,15 @@ until each system has passed its live checklist.
 
 | Area | Built |
 |---|---|
-| Accounting systems | **QuickBooks Online**: hosted login or your own Intuit app; change data capture for incremental syncs. **Xero**: PKCE login. **Zoho Books**: any data centre. **TallyPrime**: no login, on this PC or the office network. **NetSuite**: PKCE login through an https relay page; each OneWorld subsidiary is its own company. **Sage Accounting**: your own Sage app; every business of the login. |
+| Accounting systems | **Live:** QuickBooks Online (hosted login or your own Intuit app), Xero, Zoho Books (any data centre) and TallyPrime (no login, on this PC or the office network). **Next:** NetSuite through an https relay page and Sage Accounting with your own app. |
 | What is pulled | Chart of accounts and other name lists, every transaction header (invoices, bills, payments, credit notes, orders, journals), the general ledger by month, trial balance, P&L and balance sheet by month, cash flow (QuickBooks), AR/AP aging, budgets (QuickBooks, Xero, NetSuite), cash movement and segment P&L |
 | Excel | 25 report templates built with Power Query. Refresh All in Excel reads the latest sync from the daemon on this computer ([templates](docs/templates.md)). |
 | Google Sheets | Push the trial balance to a sheet the app creates. Each line has an "open" link to where the figure came from: the snapshot, when it was pulled and its source reference. |
 | History | Every sync is a snapshot. Trial balance differences between any two syncs; lineage from a figure to its ledger lines. |
 | Schedule | Every company syncs every 60 minutes by default; Xero every 4 hours and Zoho every 6, because of their daily call limits; TallyPrime and NetSuite every 2 hours, to stay out of the way of a busy TallyPrime and of NetSuite's shared concurrency pool. |
 | Consolidation | Groups of companies from any of these systems: each company's accounts mapped to one standard chart (suggested, then confirmed by a person), exchange rates, eliminations, and a consolidated trial balance, P&L by month and balance sheet with drill-down to every member account ([consolidation](docs/consolidation.md)) |
-| AI clients | A one-click Claude Desktop extension plus an MCP server with 11 tools for Claude, Cursor and others ([MCP](docs/mcp.md)). The AI reads and explains; every number comes from yoraito-sync. |
-| Windows app | A window, a tray icon and an installer script ([setup guide](docs/SETUP-GUIDE.md), [packaging](docs/PACKAGING-GUIDE.md)). The window connects all six systems, Google and Microsoft, syncs (normal or full) and shows the sync log, builds workbooks, pushes to Google Sheets and Excel for the web, shows and replaces the install key, sets up an AI client, and has a Settings dialog for the app keys, so the installed app needs no command line. |
+| AI clients | One Claude Desktop extension with Model Diff and Sync: 19 tools in total. The Sync MCP server has 11 tools for Claude, Cursor and others ([MCP](docs/mcp.md)). The AI reads and explains; every number comes from yoraito-sync. |
+| Windows app | A window, a tray icon and an installer ([setup guide](docs/SETUP-GUIDE.md), [packaging](docs/PACKAGING-GUIDE.md)). The window connects the live systems, Google and Microsoft, syncs (normal or full) and shows the sync log, builds workbooks, pushes to Google Sheets and Excel for the web, shows and replaces the install key, sets up an AI client, and has a Settings dialog for the app keys, so the installed app needs no command line. |
 
 Not built yet:
 - a screen for editing the chart-of-accounts mapping (today it is the API, the command line or an AI client);
@@ -43,13 +43,13 @@ Or start the Windows app with `uv run yoraito-sync gui` and click **Load demo co
 
 ## Install
 
-- **Windows app (alpha):** download `yoraito-sync-setup.exe` from the [v0.1.0-alpha release](https://github.com/YoraitoAI/yoraito-sync/releases/tag/v0.1.0-alpha). It is per-user, needs no admin rights and is about 100 MB. The installer is unsigned, so SmartScreen shows a one-time warning: More info, then Run anyway. Load the demo company first.
+- **Windows app (alpha):** download `yoraito-sync-setup.exe` from the [v0.1.0-alpha.2 release](https://github.com/YoraitoAI/yoraito-sync/releases/tag/v0.1.0-alpha.2). It is per-user, needs no admin rights and is about 100 MB. The installer is unsigned, so SmartScreen shows a one-time warning: More info, then Run anyway. Load the demo company first.
 - **From source:** Python 3.11+ and [uv](https://docs.astral.sh/uv/), then `uv sync`. `yoraito-core` resolves from its public GitHub repository at the commit pinned in `uv.lock`.
 
 ### Hosted sign-in
 
 The packaged Windows app uses Yoraito's auth service at `https://auth.yoraito.ai` for QuickBooks,
-Xero, Zoho, Sage and NetSuite. The app secret stays in that service; the app only receives tokens.
+Xero and Zoho; Sage and NetSuite use per-app/per-customer credentials. The app secret stays in that service; the app only receives tokens.
 The service is stateless and stores nothing.
 
 A source install can use the same service:
