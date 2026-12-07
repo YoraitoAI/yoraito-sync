@@ -1,11 +1,11 @@
 {
   "$schema": "https://raw.githubusercontent.com/anthropics/mcpb/main/schemas/mcpb-manifest-v0.4.schema.json",
   "manifest_version": "0.4",
-  "name": "yoraito-sync",
-  "display_name": "Yoraito Sync",
-  "version": "0.1.0",
-  "description": "Ask Claude about your QuickBooks, Xero, Zoho Books, TallyPrime, NetSuite or Sage books.",
-  "long_description": "Yoraito Sync keeps a dated copy of your accounting books on your computer. This extension lets Claude read that copy: ask what changed, explain a variance, trace a trial balance figure to its ledger lines, or export a workbook. Claude sees the tool result it needs under your Claude account; the extension talks only to the Yoraito Sync app on 127.0.0.1, and nothing writes to the accounting system.",
+  "name": "yoraito",
+  "display_name": "Yoraito",
+  "version": "0.2.0",
+  "description": "Model Diff and Sync for Claude: compare financial models, then ask about your synced books.",
+  "long_description": "The Yoraito extension gives Claude the Model Diff tools and the Yoraito Sync tools. Model Diff compares two Excel or CSV models locally. Sync reads the dated copy of a company's books that the Yoraito Sync app keeps on this computer: ask what changed, explain a variance, trace a trial balance figure to its ledger lines, or export a workbook. Claude sees the tool result it needs under your Claude account; the extension talks only to the local Sync app on 127.0.0.1, and nothing writes to the accounting system.",
   "author": {
     "name": "Yoraito",
     "url": "https://yoraito.ai"
@@ -32,6 +32,9 @@
   },
   "tools_generated": true,
   "keywords": [
+    "excel",
+    "financial model",
+    "diff",
     "accounting",
     "quickbooks",
     "xero",
@@ -39,7 +42,6 @@
     "tallyprime",
     "netsuite",
     "sage accounting",
-    "excel",
     "mcp"
   ],
   "compatibility": {

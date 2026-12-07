@@ -27,6 +27,12 @@ jobs:
           node-version: '22'
       - name: Install Sync and the MCP pack base
         run: uv sync --frozen --extra mcpb
+      - name: Install the Model Diff pack (public) into the same environment
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then PY=.venv/Scripts/python.exe; else PY=.venv/bin/python; fi
+          uv pip install --python "$PY" --no-deps "git+https://github.com/YoraitoAI/yoraito-model-diff"
+          uv pip install --python "$PY" openpyxl defusedxml
       - name: Build the .mcpb
         run: uv run --frozen --no-sync --with "pyinstaller>=6" python extension/build.py
       - name: Upload the bundle

@@ -44,7 +44,7 @@ def main() -> None:
     shutil.copy2(ROOT / "manifest.json", bundle / "manifest.json")
     shutil.copy2(ROOT / "icon.png", bundle / "icon.png")
 
-    output = BUILD / f"yoraito-sync-{version}.mcpb"
+    output = BUILD / f"yoraito-{version}.mcpb"
     npx = "npx.cmd" if os.name == "nt" else "npx"
     subprocess.run([npx, "--yes", "@anthropic-ai/mcpb", "pack", str(bundle), str(output)], check=True)
     print(f"Built {output}")

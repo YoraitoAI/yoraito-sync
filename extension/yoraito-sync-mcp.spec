@@ -1,11 +1,23 @@
 # -*- mode: python ; coding: utf-8 -*-
 """PyInstaller spec for the Yoraito Sync Claude Desktop extension."""
 
+import shutil
+import tempfile
+from pathlib import Path
+
 from PyInstaller.utils.hooks import collect_data_files
 
 datas, hiddenimports = [], []
-for package in ("yoraito_mcp", "yoraito_sync", "yoraito_core"):
+for package in ("yoraito_mcp", "yoraito_sync", "yoraito_model_diff", "yoraito_core"):
     datas += collect_data_files(package)
+
+# Model Diff's editable install keeps its skill in the repository, not the package.
+model_diff_skill = Path("../../yoraito-model-diff/skills/yoraito-model-diff.md")
+if model_diff_skill.is_file():
+    # PyInstaller treats the destination as a folder; give it a file named skill.md.
+    staged_skill = Path(tempfile.mkdtemp()) / "skill.md"
+    shutil.copy2(model_diff_skill, staged_skill)
+    datas.append((str(staged_skill), "yoraito_model_diff"))
 
 hiddenimports += [
     "mcp.server.mcpserver",
@@ -22,6 +34,7 @@ hiddenimports += [
     "yoraito_core.mcp.values",
     "yoraito_core.paths",
     "yoraito_sync.mcp_server",
+    "yoraito_model_diff.mcp_server",
 ]
 
 a = Analysis(
