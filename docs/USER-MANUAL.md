@@ -834,7 +834,9 @@ Yoraito Sync also tells the assistant to quote only numbers that a tool returned
 
 ### Set it up
 
-Click **Set up AI assistant...** in the window. It shows the `"mcpServers"` entry for your AI client's MCP settings, with a **Copy** button. The entry starts `yoraito-sync.exe` with the argument `mcp`, which runs the assistant tools instead of opening a window. Add it (Claude Desktop: Settings > Developer > Edit Config, `claude_desktop_config.json`; Cursor: `.cursor/mcp.json`) and restart the client. The client starts the tools itself when it needs them, and they read through the running Yoraito Sync, so keep it running; otherwise a tool says "Start the Yoraito Sync app (Start menu or desktop shortcut)." From a source install, `yoraito-sync mcp config` prints the entry for that Python, and Claude Code adds it with `claude mcp add`.
+**Claude Desktop, one click:** double-click `yoraito-sync-<version>.mcpb` from the Sync release and click **Install**. Keep Yoraito Sync running. The extension is a separate binary; it talks only to the local Sync app. Sync writes a user-only key file (`%USERPROFILE%\.yoraito\sync\install-key`) so the extension does not have to ask Keychain for the install key. Deleting that file makes the extension fall back to Keychain.
+
+**Any MCP client:** click **Set up AI assistant...** in the window. It shows the `"mcpServers"` entry for your AI client's MCP settings, with a **Copy** button. The entry starts `yoraito-sync.exe` with the argument `mcp`, which runs the assistant tools instead of opening a window. Add it (Claude Desktop: Settings > Developer > Edit Config, `claude_desktop_config.json`; Cursor: `.cursor/mcp.json`) and restart the client. The client starts the tools itself when it needs them, and they read through the running Yoraito Sync, so keep it running; otherwise a tool says "Start the Yoraito Sync app (Start menu or desktop shortcut)." From a source install, `yoraito-sync mcp config` prints the entry for that Python, and Claude Code adds it with `claude mcp add`.
 
 ### What the assistant sends away
 

@@ -1310,6 +1310,15 @@ mcp = [
 ]
 
 [[package]]
+name = "yoraito-mcp"
+version = "0.1.0.dev0"
+source = { git = "https://github.com/YoraitoAI/yoraito-mcp?branch=main#3b73ae5831f421f7c9086e79d48612f738607f61" }
+dependencies = [
+    { name = "mcp" },
+    { name = "yoraito-core", extra = ["mcp"] },
+]
+
+[[package]]
 name = "yoraito-sync"
 version = "0.1.0.dev0"
 source = { editable = "." }
@@ -1324,6 +1333,9 @@ gui = [
     { name = "pillow" },
     { name = "pystray" },
 ]
+mcpb = [
+    { name = "yoraito-mcp" },
+]
 
 [package.dev-dependencies]
 dev = [
@@ -1337,8 +1349,9 @@ requires-dist = [
     { name = "pystray", marker = "extra == 'gui'", specifier = ">=0.19" },
     { name = "uvicorn", specifier = ">=0.30" },
     { name = "yoraito-core", extras = ["mcp"], git = "https://github.com/YoraitoAI/yoraito-core?branch=main" },
+    { name = "yoraito-mcp", marker = "extra == 'mcpb'", git = "https://github.com/YoraitoAI/yoraito-mcp?branch=main" },
 ]
-provides-extras = ["gui"]
+provides-extras = ["gui", "mcpb"]
 
 [package.metadata.requires-dev]
 dev = [{ name = "pytest", specifier = ">=8" }]

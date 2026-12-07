@@ -25,6 +25,8 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Resp
 from pydantic import BaseModel, Field
 
 from yoraito_core import installkey
+
+from . import keyfile
 from yoraito_core.connectors.quickbooks import auth as qbo_auth
 from yoraito_core.connectors.base import Connector
 from yoraito_core.connectors.netsuite import auth as netsuite_auth
@@ -165,7 +167,9 @@ class Services:
         return fresh.port != self.settings.port
 
     def install_key(self) -> str:
-        return installkey.load_or_create(self.secrets, APP)
+        key = installkey.load_or_create(self.secrets, APP)
+        keyfile.write(key)
+        return key
 
     def byo_app(self) -> dict | None:
         raw = self.secrets.get(BYO_APP_ENTRY)

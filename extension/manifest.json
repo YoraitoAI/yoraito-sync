@@ -1,0 +1,49 @@
+{
+  "$schema": "https://raw.githubusercontent.com/anthropics/mcpb/main/schemas/mcpb-manifest-v0.4.schema.json",
+  "manifest_version": "0.4",
+  "name": "yoraito-sync",
+  "display_name": "Yoraito Sync",
+  "version": "0.1.0",
+  "description": "Ask Claude about your QuickBooks, Xero, Zoho Books, TallyPrime, NetSuite or Sage books.",
+  "long_description": "Yoraito Sync keeps a dated copy of your accounting books on your computer. This extension lets Claude read that copy: ask what changed, explain a variance, trace a trial balance figure to its ledger lines, or export a workbook. Claude sees the tool result it needs under your Claude account; the extension talks only to the Yoraito Sync app on 127.0.0.1, and nothing writes to the accounting system.",
+  "author": {
+    "name": "Yoraito",
+    "url": "https://yoraito.ai"
+  },
+  "homepage": "https://yoraito.ai/labs/sync",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/YoraitoAI/yoraito-sync"
+  },
+  "license": "AGPL-3.0-only",
+  "icon": "icon.png",
+  "server": {
+    "type": "binary",
+    "entry_point": "server/yoraito-sync-mcp",
+    "mcp_config": {
+      "command": "${__dirname}/server/yoraito-sync-mcp",
+      "args": [],
+      "platform_overrides": {
+        "win32": {
+          "command": "${__dirname}/server/yoraito-sync-mcp.exe"
+        }
+      }
+    }
+  },
+  "tools_generated": true,
+  "keywords": [
+    "accounting",
+    "quickbooks",
+    "xero",
+    "zoho books",
+    "tallyprime",
+    "netsuite",
+    "sage accounting",
+    "excel",
+    "mcp"
+  ],
+  "compatibility": {
+    "claude_desktop": ">=1.0.0",
+    "platforms": ["darwin", "win32"]
+  }
+}
