@@ -17,7 +17,7 @@ Everything is under `~/.yoraito`. Set `YORAITO_HOME` to move it.
 
 | Path | What |
 |---|---|
-| `~/.yoraito/storage/tenants/<company>/<dataset>/<partition>/<snapshot>.parquet` | The synced books. The general ledger is partitioned by month, and reports by the parameters they were run with. |
+| `~/.yoraito/storage/tenants/<company>/<dataset>/<partition>/<snapshot>.parquet` | The synced books. The general ledger and documents are partitioned by month, and reports by the parameters they were run with. |
 | `~/.yoraito/sync/settings.json` | Settings. No tokens or app secrets, except the two Google values described under Secrets. |
 | `~/.yoraito/sync/connections.json` | The connected companies |
 | `~/.yoraito/sync/sync_log.jsonl` | One line per sync: what changed, notes, errors |
