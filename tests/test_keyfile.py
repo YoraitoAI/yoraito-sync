@@ -16,8 +16,9 @@ def test_services_writes_the_key_file_with_user_only_mode(monkeypatch, tmp_path)
                         secrets=MemorySecretStore(), store=None, http=None)
     key = services.install_key()
     assert keyfile.read() == key
-    mode = stat.S_IMODE(os.stat(keyfile.path()).st_mode)
-    assert mode == 0o600
+    if os.name != "nt":  # Windows inherits the user's profile ACL; chmod does not set POSIX bits.
+        mode = stat.S_IMODE(os.stat(keyfile.path()).st_mode)
+        assert mode == 0o600
 
 
 def test_reading_a_missing_file_is_none(monkeypatch, tmp_path):
