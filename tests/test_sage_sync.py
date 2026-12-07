@@ -241,7 +241,8 @@ def test_the_connector_and_a_full_sync(api, services, fake):
     found = templates.availability(services.store, TENANT, date.today(), 4)
     assert found["working-capital"] == (True, None)
     assert found["budget-vs-actual"] == (False, "Sage Accounting does not provide budgets")
-    assert sum(ok for ok, _ in found.values()) == 18
+    assert found["transaction-list"] == (False, "no transactions in the fiscal year to date")
+    assert sum(ok for ok, _ in found.values()) == 19
 
 
 def test_a_cash_basis_business_syncs_on_its_own_basis(api, services, fake):

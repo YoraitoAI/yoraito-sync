@@ -196,7 +196,7 @@ def test_the_command_line_skips_and_refuses(api, services, stored, built, monkey
     out = capsys.readouterr()
     assert built == [["Trial Balance", "P&L by Month", "Balance Sheet", "AR Aging", "AP Aging",
                       "Current Quick Ratio", "AR Aging Detail", "AP Aging Detail", "Working Capital"]]
-    assert out.err.startswith("Skipped 13 templates without data: Profit and loss by quarter, against last year "
+    assert out.err.startswith("Skipped 16 templates without data: Profit and loss by quarter, against last year "
                               "(no general ledger has been synced; Xero lets only apps")
     assert "Statement of cash flows (Xero does not provide a statement of cash flows)" in out.err
     assert "Saved" in out.out

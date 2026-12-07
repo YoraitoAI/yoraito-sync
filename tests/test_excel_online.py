@@ -135,11 +135,11 @@ def test_push_runs_in_the_background(api, services):
     connect(api)
     started = api.post("/api/v1/tenants/demo/excel-online/push", json={"tables": ["all"]})
     assert started.status_code == 202
-    assert started.json()["tables"][0] == "trial-balance" and len(started.json()["tables"]) == 22
+    assert started.json()["tables"][0] == "trial-balance" and len(started.json()["tables"]) == 25
     wait_idle(services, "demo")
     status = api.get("/api/v1/tenants/demo/excel-online/status").json()
     assert status["running"] is False and status["last_push"]["ok"] is True, status
-    assert len(status["last_push"]["sheets"]) == 22
+    assert len(status["last_push"]["sheets"]) == 25
 
 
 def test_push_refusals(api, services, microsoft):

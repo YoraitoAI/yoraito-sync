@@ -146,7 +146,8 @@ def test_cash_flow_report_table(api, demo):
 ALL_IDS = ["trial-balance", "pnl-monthly", "balance-sheet", "ar-aging", "ap-aging", "pnl-quarterly", "cash-flow",
            "budget-vs-actual", "revenue-by-customer", "expense-by-vendor", "gross-margin", "expense-by-account",
            "current-quick-ratio", "general-ledger", "ar-aging-detail", "ap-aging-detail", "cash-flow-quarterly",
-           "net-income-by-month", "operating-margin", "working-capital", "dso-dpo", "budget-vs-actual-monthly"]
+           "net-income-by-month", "operating-margin", "working-capital", "dso-dpo", "budget-vs-actual-monthly",
+           "transaction-list", "cash-movement", "segment-pnl"]
 
 
 def test_all_templates_in_one_workbook_spec():
@@ -517,3 +518,36 @@ def test_budget_versus_actual_by_month(demo):
         78000.0, 30600.0, 47400.0]
     assert by_key(table, "net-actual")["Full-year budget"] is None
     assert by_key(table, "net-variance")["Full-year budget"] is None
+
+
+def test_transaction_list_from_documents(demo):
+    table = analysis_table(demo, "demo", "transaction-list", TODAY, 1)
+    assert (table["start_date"], table["end_date"]) == ("2026-01-01", "2026-10-31")
+    assert len(table["rows"]) == 40  # the demo's 2026 transactions, latest last
+    assert {r["Type"] for r in table["rows"]} == {"Invoice", "Bill", "Purchase"}
+    first = table["rows"][0]
+    assert first["Date"].startswith("2026-01-") and first["Contact"] and first["Currency"] == "USD"
+    assert all(r["Key"] for r in table["rows"])
+    invoice = next(r for r in table["rows"] if r["Type"] == "Invoice")
+    assert invoice["Outstanding"] is not None and invoice["Total"] >= invoice["Outstanding"]
+
+
+def test_cash_movement_from_the_ledger(demo):
+    table = analysis_table(demo, "demo", "cash-movement", TODAY, 1)
+    months = [r for r in table["rows"] if r["Kind"] == "data" and r["Section"] == "Cash movement"]
+    assert [r["Line"] for r in months[:3]] == ["Jan 2026", "Feb 2026", "Mar 2026"]
+    assert all(round(r["Opening"] + r["Receipts"] - r["Payments"], 2) == round(r["Closing"], 2)
+               for r in months)
+    assert months[-1]["Closing"] == 48150.25  # the demo's checking balance at 31 October
+    assert by_key(table, "total")["Net movement"] == round(sum(r["Net movement"] for r in months), 2)
+    assert by_key(table, "cash_total")["Closing"] == 48150.25
+
+
+def test_segment_pnl_by_class_and_location(demo):
+    table = analysis_table(demo, "demo", "segment-pnl", TODAY, 1)
+    assert by_key(table, "class:total") == {**by_key(table, "class:total"),
+                                           "Revenue": 61230.15, "Expenses": 25000.0, "Net income": 36230.15}
+    assert by_key(table, "class:cls-enterprise")["Revenue"] == 36738.09
+    assert by_key(table, "class:cls-retail")["Revenue"] == 24492.06
+    assert by_key(table, "location:total")["Revenue"] == 61230.15
+    assert {"Class", "Location"} <= {r["Section"] for r in table["rows"]}

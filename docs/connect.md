@@ -2,6 +2,8 @@
 
 yoraito-sync must be running (`yoraito-sync serve`, or the Windows app) before you connect anything. Every login opens in your browser and comes back to the daemon on this computer. Tokens are kept in the operating system's keychain, never in files.
 
+Every provider also supplies transaction headers (the `documents` table): invoices, bills, payments, credit notes, orders, journals and bank transactions, as far as its API has them.
+
 Settings live in `settings.json` in yoraito-sync's folder (`~/.yoraito/sync/`). Any setting can also come from an environment variable named `YORAITO_SYNC_<SETTING>`, for example `YORAITO_SYNC_XERO_CLIENT_ID`.
 
 In the Windows app, an administrator enters these settings, and the app keys the `set-app` commands save, in **Settings**, which has a tab for each system. The accountant then clicks **Connect...**, chooses the system and enters only what it needs (NetSuite: the account ID; TallyPrime: the company, computer and port). The commands below are for a source install.
@@ -78,7 +80,7 @@ Limits to know:
 - **One request at a time:** TallyPrime answers one request at a time while someone may be working in it, and it cannot list changes, so each sync reads every master and the Day Book of the last three months again. Tally companies sync every 120 minutes by default (`tally_sync_interval_minutes`).
 - **Computed reports:** the trial balance, P&L and balance sheet are computed from the opening balances and the Day Book. Closing balances that TallyPrime reports differently are listed in the sync log.
 - **Aging:** from the Sundry Debtors and Sundry Creditors balances, oldest postings first; Tally's bill-wise details are not read.
-- **Not pulled:** budgets, cost centres and Tally's closing stock valuation. Only the accrual basis is available.
+- **Not pulled:** budgets and Tally's closing stock valuation. Cost centres are read from a voucher line when it has exactly one allocation; lines split across several stay unassigned. Only the accrual basis is available.
 
 ## NetSuite
 

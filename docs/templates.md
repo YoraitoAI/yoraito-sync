@@ -28,6 +28,9 @@ Ready-made report sheets that refresh from yoraito-sync on your computer. Each s
 | `working-capital` | Working Capital | Current assets less current liabilities, account by account | trial balance |
 | `dso-dpo` | DSO and DPO | Days sales outstanding and days payable outstanding for the fiscal year to date | trial balance + general ledger |
 | `budget-vs-actual-monthly` | Budget vs Actual Monthly | Budget, actual and variance for revenue, expenses and net income, by month, year to date and full-year budget | budget + general ledger |
+| `transaction-list` | Transactions | Every invoice, bill, payment, credit note, order and journal for the fiscal year to date | transaction headers |
+| `cash-movement` | Cash Movement | Cash and bank receipts, payments and month-end balances, then each account's latest balance | general ledger + trial balance |
+| `segment-pnl` | Segment P&L | Revenue, expenses and net income by class, department and location | general ledger |
 
 The ones built from the general ledger use the normalized ledger every connector writes, so they look the same whether the books are in QuickBooks, Xero or another system. They run through the **last complete month** (on 9 November: through 31 October), so a few days of this month are never compared with a whole month last year or a whole month of budget. Revenue is credits minus debits and expenses debits minus credits, so both read as positive numbers.
 
@@ -76,10 +79,19 @@ Not every system provides every report, so not every company has data for every 
 | AR aging detail, AP aging detail | the aging detail reports | QuickBooks Online, Zoho Books, TallyPrime, NetSuite, Sage Accounting; Xero is computed from its open invoices and bills |
 | Current and quick ratio, Working capital | a trial balance with account types yoraito-sync can sort into current and non-current | QuickBooks Online, Xero, Zoho Books, NetSuite, Sage Accounting |
 | DSO and DPO | that trial balance, and the general ledger | QuickBooks Online, Xero (Advanced tier), Zoho Books, NetSuite, Sage Accounting |
+| Transaction list | the transaction headers | every system |
+| Cash movement | the general ledger and a cash or bank account | every system; Xero only for apps on its Advanced tier and above |
+| P&L by segment | the ledger's class, department, location or cost centre | QuickBooks Online (class and department), Xero (tracking categories), NetSuite (class, department and location), TallyPrime (single cost-centre allocations) |
 | P&L by quarter, Revenue by customer, Expenses by vendor, Gross margin by month, Expenses by account, General ledger detail, Net income by month, Operating margin by month | the general ledger | every system; Xero only for apps on its Advanced tier and above |
 | Trial balance, P&L by month, Balance sheet, AR aging, AP aging | the trial balance and the reports | every system |
 
 On a Mac, or without the builder, `yoraito-sync excel m --tenant <id>` prints the queries to paste into Power Query's Advanced Editor.
+
+The transaction list reads the normalized `documents` table: one row per invoice, bill, payment, credit note, order or journal, with its contact, status and outstanding amount. It runs through the fiscal year to date, like the general ledger sheet.
+
+The cash movement sheet adds up the ledger's cash and bank accounts by month: opening balance, receipts, payments, net movement and closing balance, then each account's latest trial balance balance. It is anchored to the latest trial balance, so months before the stored ledger starts still open at the right figure. It is deliberately not called a cash flow statement: only QuickBooks provides an operating/investing/financing statement, and this sheet does not invent one.
+
+The segment P&L sheet groups revenue, expenses and net income by the dimensions the ledger carries: QuickBooks class and department, Xero tracking categories, and NetSuite class, department and location. A company whose ledger has none of those dimensions has no data for it.
 
 ## Using the sheets in your own work
 

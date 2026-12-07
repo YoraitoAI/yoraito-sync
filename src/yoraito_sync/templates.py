@@ -14,7 +14,9 @@ Third: gross margin by month, expense by account, current and quick ratio
 (the systems' detail reports) and cash flow by quarter (the monthly cash flow
 report rolled up). Fourth: net income and operating margin by month, working
 capital and DSO/DPO (balances from the trial balance), and budget versus
-actual by month.
+actual by month. Fifth: the transaction list (documents), cash movement (a
+summary, not a classified cash flow statement) and P&L by segment (class,
+department or location) where the ledger carries those dimensions.
 
 Not every company has data for every template: only QuickBooks Online has a
 statement of cash flows, only QuickBooks Online, Xero and NetSuite have budgets,
@@ -124,6 +126,17 @@ TEMPLATES: dict[str, Template] = {
                  "Budget, actual and variance for revenue, expenses and net income, each month of the fiscal year "
                  "to date and year to date, with the full-year budget in its own column.",
                  table="budget-vs-actual-by-month"),
+        Template("transaction-list", "Transaction list", "Transactions", "Transactions", None,
+                 "Every invoice, bill, payment, credit note, order and journal for the fiscal year to date: date, "
+                 "type, number, contact, status, due date, total, paid, outstanding and currency.",
+                 table="transaction-list"),
+        Template("cash-movement", "Cash movement", "Cash Movement", "CashMovement", None,
+                 "Cash and bank receipts, payments and month-end balances for the fiscal year to date, then each "
+                 "account's latest balance. A movement summary, not a classified cash flow statement.",
+                 table="cash-movement"),
+        Template("segment-pnl", "P&L by segment", "Segment P&L", "SegmentPnL", None,
+                 "Revenue, expenses and net income by class, department and location, where the ledger carries "
+                 "those dimensions.", table="segment-pnl"),
     ]
 }
 
@@ -168,10 +181,14 @@ TABLE_NEEDS: dict[str, tuple[str, ...]] = {
     "working-capital": ("balances",),
     "dso-dpo": ("balances", "ledger"),
     "budget-vs-actual-by-month": ("budget",),
+    "transaction-list": ("documents",),
+    "cash-movement": ("ledger",),
+    "segment-pnl": ("ledger",),
 }
 # The tables that are None exactly when one of their needs is missing. The cash flow by quarter also needs a
 # month of the statement up to the date it runs through, so that one is computed to find out.
-DECIDED_BY_NEEDS = frozenset(TABLE_NEEDS) - {"cash-flow-quarterly"}
+DECIDED_BY_NEEDS = frozenset(TABLE_NEEDS) - {"cash-flow-quarterly", "transaction-list", "cash-movement",
+                                              "segment-pnl"}
 
 REPORT_NAMES = {
     "ProfitAndLoss": "profit and loss report",
@@ -214,6 +231,8 @@ def availability(store: SnapshotStore, tenant_id: str, through: date, fiscal_sta
         if need not in found:
             if need == "ledger":
                 found[need] = bool(store.current(tenant_id, "general_ledger"))
+            elif need == "documents":
+                found[need] = bool(store.current(tenant_id, "documents"))
             elif need == "budget":
                 found[need] = bool(store.current(tenant_id, "budget")) and \
                     analysis_tables._chosen_budget(store, tenant_id, fy_start, fy_end) is not None
@@ -232,6 +251,8 @@ def availability(store: SnapshotStore, tenant_id: str, through: date, fiscal_sta
             if provider == "xero":
                 return "no general ledger has been synced; Xero lets only apps on its Advanced tier and above read it"
             return "no general ledger has been synced yet"
+        if need == "documents":
+            return "no transactions have been synced yet"
         if need == "budget":
             if known and provider not in systems.BUDGETS:
                 return f"{system} does not provide budgets"
@@ -264,8 +285,16 @@ def availability(store: SnapshotStore, tenant_id: str, through: date, fiscal_sta
                     table = analysis_tables.analysis_table(store, tenant_id, t.table, through, fiscal_start_month)
                 except (KeyError, ValueError):  # as the /tables route
                     table = None
-                out[t.id] = (True, None) if table is not None else (
-                    False, f"the stored statement of cash flows has no month up to {through.isoformat()}")
+                if table is not None:
+                    out[t.id] = (True, None)
+                elif t.table == "transaction-list":
+                    out[t.id] = (False, "no transactions in the fiscal year to date")
+                elif t.table == "cash-movement":
+                    out[t.id] = (False, "no cash or bank account has a balance in the trial balance")
+                elif t.table == "segment-pnl":
+                    out[t.id] = (False, "the ledger has no class, department or location on its lines")
+                else:
+                    out[t.id] = (False, f"the stored statement of cash flows has no month up to {through.isoformat()}")
         elif t.report:
             out[t.id] = (True, None) if has(t.report) else (False, why(t.report))
         else:

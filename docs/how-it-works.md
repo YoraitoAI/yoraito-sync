@@ -26,7 +26,7 @@ Everything is under `~/.yoraito`. Set `YORAITO_HOME` to move it.
 
 **Snapshots.** Each sync writes a new snapshot of a partition only when its data changed. Older snapshots stay, so you can diff two syncs and trace a figure. DuckDB reads the Parquet files in place to answer queries.
 
-**Normalized tables.** Every system's data is stored in the same tables (`general_ledger`, `trial_balance`, `master_data`, `budget`, `report_cells`). Templates and other Yoraito tools therefore work the same way whichever system a company is in. Each row has a `source_ref` naming where it came from in the source system.
+**Normalized tables.** Every system's data is stored in the same tables (`general_ledger`, `trial_balance`, `master_data`, `documents`, `budget`, `report_cells`). `documents` holds one row per transaction header (invoice, bill, payment, credit note, order, journal, bank transaction) with its contact, status, dates, total and outstanding amount. Templates and other Yoraito tools therefore work the same way whichever system a company is in. Each row has a `source_ref` naming where it came from in the source system.
 
 ## Secrets
 

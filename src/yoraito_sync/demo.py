@@ -10,12 +10,13 @@ from __future__ import annotations
 
 import json
 from collections import defaultdict
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from importlib import resources
 
 from yoraito_core.connectors.quickbooks.masterdata import budget_rows
 from yoraito_core.connectors.quickbooks.pull import report_key
+from yoraito_core.connectors.documents import row as document_row, write_documents
 from yoraito_core.connectors.quickbooks.reports import check_balance_sheet, report_cell_rows, trial_balance_rows
 from yoraito_core.ledger import to_table
 from yoraito_core.storage import SnapshotInfo, SnapshotStore
@@ -38,6 +39,7 @@ def load_demo(store: SnapshotStore, variant: int = 1) -> tuple[SnapshotInfo, boo
     rows = trial_balance_rows(report, DEMO_TENANT, accounts, date(2026, 10, 31))
     load_demo_reports(store)
     load_demo_ledger(store, accounts)
+    load_demo_documents(store)
     store.write(DEMO_TENANT, "budget",
                 to_table("budget", budget_rows(_load("qbo_budgets.json")["QueryResponse"]["Budget"], DEMO_TENANT)),
                 {"source": "demo"})
@@ -83,6 +85,9 @@ def load_demo_ledger(store: SnapshotStore, accounts: dict[str, dict]) -> None:
             debit, credit = Decimal(debit), Decimal(credit)
             n = seen[account_id]
             seen[account_id] += 1
+            class_id, class_name = (("cls-enterprise", "Enterprise") if contact_name == "Acme Corporation"
+                                    else ("cls-retail", "Retail") if contact_name == "Birch & Co"
+                                    else ("cls-operations", "Operations"))
             by_month[t["date"][:7]].append({
                 "tenant_id": DEMO_TENANT, "source_system": "quickbooks", "transaction_id": t["id"],
                 "transaction_type": t["type"], "line_item_id": f"{account_id}:{n}",
@@ -94,7 +99,36 @@ def load_demo_ledger(store: SnapshotStore, accounts: dict[str, dict]) -> None:
                 "transaction_currency": "USD", "entity_name": "Demo Company", "contact_type": contact_type,
                 "contact_id": contact_id, "contact_name": contact_name, "memo": memo, "is_adjustment": False,
                 "is_deleted": False, "source_ref": f"demo:{t['id']}",
+                "class_id": class_id, "class_name": class_name,
+                "location_id": "loc-hq", "location_name": "HQ",
             })
     for month, rows in sorted(by_month.items()):
         store.write(DEMO_TENANT, "general_ledger", to_table("general_ledger", rows), {"source": "demo"},
                     partition=f"Accrual.{month}")
+
+
+DEMO_DOCUMENT_TYPES = {"Invoice": "Invoice", "Bill": "Bill", "Expense": "Purchase"}
+
+
+def load_demo_documents(store: SnapshotStore) -> None:
+    """A document header for every demo transaction, with the same contacts and totals."""
+    rows = []
+    for transaction in _load("demo_ledger.json")["transactions"]:
+        day = date.fromisoformat(transaction["date"])
+        total = sum((Decimal(debit) for _, debit, _, _ in transaction["lines"]), Decimal(0))
+        contact_type, contact_id, contact_name = transaction["contact"]
+        document_type = DEMO_DOCUMENT_TYPES.get(transaction["type"], transaction["type"])
+        paid = total if day < date(2026, 10, 1) else Decimal(0)
+        rows.append(document_row(
+            tenant_id=DEMO_TENANT, source_system="quickbooks", document_id=f"demo:{transaction['id']}",
+            document_type=document_type, source_type=transaction["type"],
+            document_number=transaction["doc"] or None, document_date=day,
+            due_date=day + timedelta(days=30) if document_type in ("Invoice", "Bill") else None,
+            contact_id=contact_id, contact_name=contact_name, contact_type=contact_type,
+            status="Paid" if paid == total else "Open", currency="USD", total=total,
+            amount_paid=paid, amount_due=total - paid, reference=transaction["doc"] or None,
+            source_ref=f"demo:{transaction['id']}",
+        ))
+    write_documents(store, DEMO_TENANT, "quickbooks", rows,
+                    months=sorted({f"{date.fromisoformat(t['date']):%Y-%m}"
+                                   for t in _load("demo_ledger.json")["transactions"]}))

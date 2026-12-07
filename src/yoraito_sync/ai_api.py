@@ -2,7 +2,7 @@
 
 ``POST /api/v1/tenants/{tenant}/query``
     Read-only SQL over a company's datasets (``general_ledger``,
-    ``trial_balance``, ``master_data``, ``budget``, ``report_cells``), through
+    ``trial_balance``, ``master_data``, ``documents``, ``budget``, ``report_cells``), through
     ``SnapshotStore.sql_readonly``: one SELECT, no file access, a row limit and a
     timeout. Numbers come back as exact decimal text.
 ``GET /api/v1/tenants/{tenant}/lineage/trial-balance/{account_id}``

@@ -34,7 +34,7 @@ from .report_tables import _with_section_headings, latest_report, report_table
 ANALYSES = ("pnl-quarterly", "budget-vs-actual", "revenue-by-customer", "expense-by-vendor",
             "gross-margin-by-month", "expense-by-account", "current-quick-ratio", "general-ledger",
             "cash-flow-quarterly", "net-income-by-month", "operating-margin-by-month", "working-capital",
-            "dso-dpo", "budget-vs-actual-by-month")
+            "dso-dpo", "budget-vs-actual-by-month", "transaction-list", "cash-movement", "segment-pnl")
 HELPERS = ("Key", "Section", "Kind")
 ZERO = Decimal(0)
 
@@ -796,7 +796,191 @@ def budget_vs_actual_by_month(store: SnapshotStore, tenant_id: str, today: date,
                   budget_name=chosen["name"], start_date=fy_start.isoformat(), end_date=ytd_end.isoformat())
 
 
-def analysis_table(store: SnapshotStore, tenant_id: str, name: str, today: date, fiscal_start_month: int) -> dict | None:
+DOCUMENT_COLUMNS = (("Date", "text"), ("Type", "text"), ("Number", "text"), ("Contact", "text"),
+                    ("Status", "text"), ("Due Date", "text"), ("Total", "money"), ("Paid", "money"),
+                    ("Outstanding", "money"), ("Currency", "text"))
+
+
+def transaction_list(store: SnapshotStore, tenant_id: str, today: date, fiscal_start_month: int = 1) -> dict | None:
+    """Every document of the fiscal year to date, latest last."""
+    if not store.current(tenant_id, "documents"):
+        return None
+    fy_start, ytd_end, _ = _fiscal_months(today, fiscal_start_month)
+    documents = store.sql(tenant_id, """
+        SELECT document_date, document_type, document_number, contact_name, status, due_date,
+               total, amount_paid, amount_due, currency, document_id
+        FROM documents
+        WHERE document_date BETWEEN ? AND ?
+        ORDER BY document_date, document_type, document_number, document_id
+    """, [fy_start, ytd_end]).to_pylist()
+    rows = []
+    for document in documents:
+        rows.append({
+            "Date": document["document_date"].isoformat(),
+            "Type": document["document_type"],
+            "Number": document["document_number"] or "",
+            "Contact": document["contact_name"] or "",
+            "Status": document["status"] or "",
+            "Due Date": document["due_date"].isoformat() if document["due_date"] else "",
+            "Total": float(document["total"] or ZERO),
+            "Paid": None if document["amount_paid"] is None else float(document["amount_paid"]),
+            "Outstanding": None if document["amount_due"] is None else float(document["amount_due"]),
+            "Currency": document["currency"] or "",
+            "Key": document["document_id"], "Section": document["document_type"], "Kind": "data",
+        })
+    if not rows:
+        return None
+    return {
+        "tenant_id": tenant_id, "table": "transaction-list",
+        "start_date": fy_start.isoformat(), "end_date": ytd_end.isoformat(),
+        "columns": [{"name": n, "type": t} for n, t in DOCUMENT_COLUMNS] + [{"name": h, "type": "text"}
+                                                                         for h in HELPERS],
+        "rows": rows,
+    }
+
+
+def _cash_accounts(store: SnapshotStore, tenant_id: str) -> tuple[list[dict], Decimal, date, str] | None:
+    """The trial balance's cash and bank accounts, their total, its date and the source system."""
+    rows = _trial_balance(store, tenant_id)
+    if rows is None:
+        return None
+    source = rows[0]["source_system"]
+    groups = _account_groups(store, tenant_id) if source in BY_GROUP else {}
+    accounts = []
+    for row in sorted(rows, key=lambda r: (r["account_code"] or "~", r["account_name"] or "")):
+        kind = _kind(source, row["account_type"], groups.get(row["account_id"]))
+        if not _is(source, kind, "cash"):
+            continue
+        balance = (row["debit"] or ZERO) - (row["credit"] or ZERO)
+        accounts.append({"id": row["account_id"], "label": _label(row["account_code"], row["account_name"]),
+                         "balance": balance})
+    if not accounts:
+        return None
+    return accounts, sum((a["balance"] for a in accounts), ZERO), rows[0]["as_of"], source
+
+
+def cash_movement(store: SnapshotStore, tenant_id: str, today: date, fiscal_start_month: int = 1) -> dict | None:
+    """Cash and bank receipts, payments and balances by month, then each account's latest balance.
+
+    This is a movement summary, not a classified operating/investing/financing statement: the
+    accounting systems other than QuickBooks do not give one.
+    """
+    if not _has_ledger(store, tenant_id):
+        return None
+    cash = _cash_accounts(store, tenant_id)
+    if cash is None:
+        return None
+    accounts, total_balance, as_of, source = cash
+    fy_start, ytd_end, months = _fiscal_months(today, fiscal_start_month)
+    placeholders = ",".join("?" for _ in accounts)
+    ids = [a["id"] for a in accounts]
+    movement = store.sql(tenant_id, f"""
+        SELECT strftime(transaction_date, '%Y-%m') AS ym, sum(debit) AS receipts, sum(credit) AS payments
+        FROM general_ledger
+        WHERE source_system = ? AND account_id IN ({placeholders}) AND transaction_date <= ?
+        GROUP BY 1
+    """, [source, *ids, as_of]).to_pylist()
+    by_month = {r["ym"]: (r["receipts"] or ZERO, r["payments"] or ZERO) for r in movement}
+    all_receipts = sum((v[0] for v in by_month.values()), ZERO)
+    all_payments = sum((v[1] for v in by_month.values()), ZERO)
+    anchor = total_balance - all_receipts + all_payments
+    # The anchor is the balance before the first ledger month (which can be earlier than this fiscal
+    # year), so bring it forward over the months before the fiscal year starts.
+    fy_key = f"{fy_start:%Y-%m}"
+    before = sum((receipts - payments for key, (receipts, payments) in by_month.items() if key < fy_key), ZERO)
+    columns = ["Opening", "Receipts", "Payments", "Net movement", "Closing"]
+    rows = [_row("Cash movement", {c: None for c in columns}, "header", section="Cash movement")]
+    running = anchor + before
+    totals = {"Receipts": ZERO, "Payments": ZERO, "Net movement": ZERO}
+    first_opening = None
+    for month in months:
+        key = f"{month:%Y-%m}"
+        receipts, payments = by_month.get(key, (ZERO, ZERO))
+        opening, closing = running, running + receipts - payments
+        if first_opening is None:
+            first_opening = opening
+        total = receipts - payments
+        totals["Receipts"] += receipts
+        totals["Payments"] += payments
+        totals["Net movement"] += total
+        rows.append(_row(f"{month:%b %Y}", {"Opening": opening, "Receipts": receipts, "Payments": payments,
+                                            "Net movement": total, "Closing": closing}, key=key,
+                         section="Cash movement"))
+        running = closing
+    rows.append(_row("Total", {"Opening": first_opening, **totals, "Closing": running}, "summary",
+                     key="total", section="Cash movement"))
+    rows.append(_row("Cash and bank accounts", {c: None for c in columns}, "header", section="Cash and bank accounts"))
+    for account in accounts:
+        rows.append(_row("  " + account["label"], {"Opening": None, "Receipts": None, "Payments": None,
+                                                    "Net movement": None, "Closing": account["balance"]},
+                         key=account["id"], section="Cash and bank accounts"))
+    rows.append(_row("Total cash and bank", {"Opening": None, "Receipts": None, "Payments": None,
+                                             "Net movement": None, "Closing": total_balance}, "summary",
+                     key="cash_total", section="Cash and bank accounts"))
+    return _shape("cash-movement", tenant_id, columns, rows, as_of=as_of.isoformat(),
+                  start_date=fy_start.isoformat(), end_date=ytd_end.isoformat())
+
+
+def segment_pnl(store: SnapshotStore, tenant_id: str, today: date, fiscal_start_month: int = 1) -> dict | None:
+    """Revenue, expenses and net income by class, department and location, where the ledger has them."""
+    if not _has_ledger(store, tenant_id):
+        return None
+    fy_start, _, _ = _fiscal_months(today, fiscal_start_month)
+    _, ytd_end, _ = _fiscal_months(today, fiscal_start_month)
+    lines = store.sql(tenant_id, """
+        SELECT class_id, any_value(class_name) AS class_name,
+               department_id, any_value(department_name) AS department_name,
+               location_id, any_value(location_name) AS location_name,
+               account_classification AS cls,
+               sum(CASE WHEN account_classification = 'Revenue' THEN credit - debit ELSE debit - credit END) AS amount
+        FROM general_ledger
+        WHERE transaction_date BETWEEN ? AND ? AND account_classification IN ('Revenue', 'Expense')
+        GROUP BY class_id, department_id, location_id, account_classification
+    """, [fy_start, ytd_end]).to_pylist()
+    dimensions = (
+        ("Class", "class_id", "class_name", "class"),
+        ("Department", "department_id", "department_name", "department"),
+        ("Location", "location_id", "location_name", "location"),
+    )
+    rows = []
+    any_segment = False
+    columns = ["Revenue", "Expenses", "Net income"]
+    for title, id_field, name_field, key_prefix in dimensions:
+        segments: dict[str, dict] = {}
+        for line in lines:
+            segment_id = line[id_field]
+            if segment_id in (None, "") and line["cls"] not in ("Revenue", "Expense"):
+                continue
+            key = str(segment_id or "")
+            segment = segments.setdefault(key, {"name": line[name_field] or "Unassigned", "Revenue": ZERO,
+                                                "Expense": ZERO})
+            segment["Revenue" if line["cls"] == "Revenue" else "Expense"] += line["amount"] or ZERO
+        if not any(key for key in segments):
+            continue
+        any_segment = True
+        rows.append(_row(title, {c: None for c in columns}, "header", section=title))
+        total = {"Revenue": ZERO, "Expenses": ZERO, "Net income": ZERO}
+        for key, segment in sorted(segments.items(), key=lambda item: item[1]["name"].lower()):
+            revenue, expenses = segment["Revenue"], segment["Expense"]
+            net = revenue - expenses
+            total["Revenue"] += revenue
+            total["Expenses"] += expenses
+            total["Net income"] += net
+            rows.append(_row("  " + segment["name"], {"Revenue": revenue, "Expenses": expenses, "Net income": net},
+                             key=f"{key_prefix}:{key}", section=title))
+        rows.append(_row(f"Total {title}", total, "summary", key=f"{key_prefix}:total", section=title))
+    if not any_segment:
+        return None
+    all_revenue = sum((line["amount"] or ZERO for line in lines if line["cls"] == "Revenue"), ZERO)
+    all_expenses = sum((line["amount"] or ZERO for line in lines if line["cls"] == "Expense"), ZERO)
+    rows.append(_row("Total", {"Revenue": all_revenue, "Expenses": all_expenses,
+                               "Net income": all_revenue - all_expenses}, "summary", key="total"))
+    return _shape("segment-pnl", tenant_id, columns, rows, start_date=fy_start.isoformat(),
+                  end_date=ytd_end.isoformat())
+
+
+def analysis_table(store: SnapshotStore, tenant_id: str, name: str, today: date,
+                   fiscal_start_month: int) -> dict | None:
     if name == "pnl-quarterly":
         return pnl_quarterly(store, tenant_id, today, fiscal_start_month)
     if name == "budget-vs-actual":
@@ -825,4 +1009,10 @@ def analysis_table(store: SnapshotStore, tenant_id: str, name: str, today: date,
         return dso_dpo(store, tenant_id, today, fiscal_start_month)
     if name == "budget-vs-actual-by-month":
         return budget_vs_actual_by_month(store, tenant_id, today, fiscal_start_month)
+    if name == "transaction-list":
+        return transaction_list(store, tenant_id, today, fiscal_start_month)
+    if name == "cash-movement":
+        return cash_movement(store, tenant_id, today, fiscal_start_month)
+    if name == "segment-pnl":
+        return segment_pnl(store, tenant_id, today, fiscal_start_month)
     raise KeyError(name)

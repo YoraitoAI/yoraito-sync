@@ -25,18 +25,20 @@ Yoraito Sync copies a company's books from its accounting system to your compute
 From each connected company it copies:
 
 - the chart of accounts and the other lists, such as customers and vendors;
+- every transaction header: invoices, bills, payments, credit notes, orders, journals and bank transactions;
 - the general ledger, month by month;
 - the trial balance;
 - the profit and loss and the balance sheet, by month;
 - the statement of cash flows (QuickBooks Online only);
 - accounts receivable and accounts payable aging;
-- budgets (QuickBooks Online, Xero and NetSuite only).
+- budgets (QuickBooks Online, Xero and NetSuite only);
+- a cash movement summary and, where the ledger has them, class, department or location segments.
 
 Every sync is kept as a dated snapshot. Earlier snapshots stay on your computer, so two syncs can be compared and a figure can be traced to the ledger lines and the source record behind it.
 
 You use the copy in three places:
 
-- **Excel for Windows:** workbooks built from 22 report templates. Data > Refresh All reads the latest sync from Yoraito Sync on your computer.
+- **Excel for Windows:** workbooks built from 25 report templates. Data > Refresh All reads the latest sync from Yoraito Sync on your computer.
 - **Google Sheets:** Yoraito Sync writes the latest trial balance into a spreadsheet.
 - **Excel for the web:** Yoraito Sync writes the trial balance and template tables into a workbook in your OneDrive.
 
@@ -166,7 +168,7 @@ The commands work with the Yoraito Sync that is already running: they read the s
 | | **Sync now** | Starts a sync of the chosen company (section 6). The Sync buttons are greyed out for a consolidation group. |
 | | **Full sync** | Starts a full sync of the chosen company, which pulls everything again (section 6). |
 | | **Sync log...** | Shows the chosen company's last 10 syncs, newest first, with their notes and errors (section 6). |
-| Excel (Power Query template workbook) | template list | **All templates**, or one of the 22 templates (section 7). |
+| Excel (Power Query template workbook) | template list | **All templates**, or one of the 25 templates (section 7). |
 | | **Generate workbook** | Asks where to save, then has Excel build the workbook: with **All templates**, the templates the company has data for. A line under the list shows progress and where the file was saved. |
 | | **Open workbook** | Opens the workbook you built last since Yoraito Sync started, or asks you to choose one. |
 | Excel for the web (OneDrive) | status | Who is signed in to Microsoft and how the chosen company's last push went; **Microsoft is not connected.**; or what the administrator has to set up. |
@@ -409,7 +411,7 @@ Limits to know:
 - TallyPrime answers one request at a time while people work in it, and it cannot list what changed. Each sync reads every master again and the Day Book of the last three months, so TallyPrime companies sync every 2 hours.
 - The trial balance, P&L and balance sheet are computed from the opening balances and the Day Book. Where TallyPrime reports a different closing balance, the sync log lists it.
 - Aging comes from the Sundry Debtors and Sundry Creditors balances, oldest postings first. TallyPrime's bill-wise details are not read.
-- Budgets, cost centres and TallyPrime's closing stock valuation are not pulled. Only the accrual basis is available.
+- Budgets and TallyPrime's closing stock valuation are not pulled. Cost centres are read from a voucher line's allocation when it has exactly one; split allocations are left unassigned. Only the accrual basis is available.
 
 ### NetSuite
 
@@ -567,10 +569,13 @@ What each template needs:
 | AR aging detail, AP aging detail | the aging detail reports | every system (for Xero, computed from its open invoices and bills) |
 | Current and quick ratio, Working capital | a trial balance whose account types Yoraito Sync can sort into current and non-current | QuickBooks Online, Xero, Zoho Books, NetSuite and Sage Accounting |
 | DSO and DPO | that trial balance, and the general ledger | QuickBooks Online, Xero (Advanced tier), Zoho Books, NetSuite and Sage Accounting |
+| Transaction list | the transaction headers | every system |
+| Cash movement | the general ledger and a cash or bank account | every system (Xero only on its Advanced tier) |
+| P&L by segment | the general ledger's class, department, location or cost centre | QuickBooks Online, Xero (tracking categories), NetSuite, TallyPrime (single cost-centre allocations) |
 | P&L by quarter, Revenue by customer, Expenses by vendor, Gross margin by month, Expenses by account, General ledger detail, Net income by month, Operating margin by month | the general ledger | every system; Xero only on its Advanced tier |
 | Trial balance, P&L by month, Balance sheet, AR aging, AP aging | the trial balance and reports | every system |
 
-### The 22 templates
+### The 25 templates
 
 | Name in the window | Template id | Sheet | Excel table | What it shows |
 |---|---|---|---|---|
@@ -596,6 +601,9 @@ What each template needs:
 | Working capital | `working-capital` | Working Capital | `WorkingCapital` | Current assets less current liabilities, account by account |
 | DSO and DPO | `dso-dpo` | DSO and DPO | `DSODPO` | Days sales outstanding and days payable outstanding for the fiscal year to date |
 | Budget vs. actual by month | `budget-vs-actual-monthly` | Budget vs Actual Monthly | `BudgetVsActualMonthly` | Budget, actual and variance for revenue, expenses and net income, by month and year to date, with the full-year budget |
+| Transaction list | `transaction-list` | Transactions | `Transactions` | Every invoice, bill, payment, credit note, order and journal for the fiscal year to date: date, type, number, contact, status, due date, total, paid, outstanding and currency |
+| Cash movement | `cash-movement` | Cash Movement | `CashMovement` | Cash and bank receipts, payments and month-end balances, then each account's latest balance. A movement summary, not a classified cash flow statement |
+| P&L by segment | `segment-pnl` | Segment P&L | `SegmentPnL` | Revenue, expenses and net income by class, department and location where the ledger carries those dimensions |
 
 [Excel templates](templates.md) explains how each one is calculated and shows pictures of the trial balance, P&L by month and by quarter, balance sheet, cash flow, budget versus actual, AR and AP aging, revenue by customer and expense by vendor. For example, the P&L by month:
 

@@ -58,7 +58,7 @@ Typical workflow:
 1. sync_status: which companies are connected (their tenant_id) and when each last synced.
 2. sync_pull if the data is stale (ask first; it calls the accounting system).
 3. sync_reports, then sync_report for statements and analyses, or sync_query for anything else (SQL over \
-general_ledger, trial_balance, master_data, budget, report_cells).
+general_ledger, trial_balance, master_data, documents, budget, report_cells).
 4. sync_diff to see what changed between syncs; sync_lineage to trace a trial balance figure to ledger lines.
 5. sync_export to hand the user an Excel workbook or a CSV file.
 6. sync_coa_map for several companies as one group: create the group, suggest a mapping, have the user review and \
@@ -243,7 +243,8 @@ def add_tools(server, daemon: DaemonClient, audit: ToolAudit, exports_dir: Path,
     @audited(audit, "sync_query")
     def sync_query(tenant_id: str, sql: str, max_rows: int = 200) -> dict[str, Any]:
         """Run one read-only SQL SELECT (DuckDB) over the company's tables: general_ledger, trial_balance,
-        master_data, budget, report_cells. Use it for totals, filters and comparisons instead of calculating.
+        master_data, documents, budget, report_cells. Use it for totals, filters and comparisons instead of
+        calculating.
         Amounts come back as exact decimal text."""
         return daemon.post(f"/api/v1/tenants/{tenant_id}/query",
                            {"sql": sql, "limit": max(1, min(max_rows, 10_000))})
