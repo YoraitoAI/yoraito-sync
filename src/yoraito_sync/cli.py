@@ -57,6 +57,8 @@ import httpx
 
 from yoraito_core import installkey
 from yoraito_core.paths import storage_root
+
+from . import keyfile
 from yoraito_core.secretstore import KeyringSecretStore, MemorySecretStore, SecretStore
 from yoraito_core.storage import SnapshotStore
 
@@ -156,7 +158,7 @@ def _mcp(action: str, settings: Settings, store: SecretStore) -> None:
 
     from .mcp_server import run_stdio, start_hint
 
-    key = installkey.load_or_create(store, APP)
+    key = keyfile.read() or installkey.load_or_create(store, APP)
     daemon = DaemonClient(settings.base_url, key, start_hint=start_hint())
     run_stdio(daemon, audit, app_dir(APP) / "exports", key, settings.port)
 

@@ -8,6 +8,17 @@ Settings live in `settings.json` in yoraito-sync's folder (`~/.yoraito/sync/`). 
 
 In the Windows app, an administrator enters these settings, and the app keys the `set-app` commands save, in **Settings**, which has a tab for each system. The accountant then clicks **Connect...**, chooses the system and enters only what it needs (NetSuite: the account ID; TallyPrime: the company, computer and port). The commands below are for a source install.
 
+## What each system needs
+
+| System | Registration | Redirect URI | Notes |
+|---|---|---|---|
+| QuickBooks Online | Yoraito's Intuit app (hosted) or the firm's own | `https://auth.yoraito.ai/qbo/callback` for hosted | Production and sandbox; Accounting scope |
+| Xero | A Xero app | `http://localhost:8765/oauth/xero/callback` | `offline_access` and the accounting scopes; the ledger needs the Journals scope and Advanced tier |
+| Zoho Books | A Zoho app | `http://localhost:8765/oauth/zoho/callback` | Turn on Multi-DC; read-only Books scopes |
+| TallyPrime | None | None | HTTP server on the Tally PC; the app talks to it on the LAN/loopback |
+| NetSuite | A per-customer integration record | The relay page, e.g. `https://yoraitoai.github.io/netsuite-relay/` | REST Web Services + OAuth 2.0; SuiteQL permissions; public or confidential client |
+| Sage Accounting | A Sage app | `http://localhost:8765/oauth/sage/callback` | Read-only scope; the client secret is required |
+
 ## QuickBooks Online
 
 There are two ways to log in:

@@ -4,6 +4,8 @@ yoraito-sync includes an MCP server, so Claude Desktop, Claude Code, Cursor, Ope
 
 ## Set up
 
+**Claude Desktop, one click:** in the Sync release, double-click `yoraito-sync-<version>.mcpb` and click **Install**. The bundle contains its own runtime and serves the same eleven tools through the running Yoraito Sync app. Keep Yoraito Sync running; the extension is a separate process and talks only to the local daemon. It reads the install key from `~/.yoraito/sync/install-key` (mode 0600), which the app writes on startup, so macOS does not ask Keychain to trust a second binary. Delete that file to fall back to Keychain.
+
 **The Windows app:** click **Set up AI assistant...** in the window. It shows the `mcpServers` entry, with a **Copy** button: it starts the installed `yoraito-sync.exe` with the one argument `mcp`, which runs the MCP server instead of opening a window. Add the entry to the client's MCP settings, restart the client, and keep Yoraito Sync running.
 
 **A source install:**

@@ -17,7 +17,7 @@ until each system has passed its live checklist.
 | History | Every sync is a snapshot. Trial balance differences between any two syncs; lineage from a figure to its ledger lines. |
 | Schedule | Every company syncs every 60 minutes by default; Xero every 4 hours and Zoho every 6, because of their daily call limits; TallyPrime and NetSuite every 2 hours, to stay out of the way of a busy TallyPrime and of NetSuite's shared concurrency pool. |
 | Consolidation | Groups of companies from any of these systems: each company's accounts mapped to one standard chart (suggested, then confirmed by a person), exchange rates, eliminations, and a consolidated trial balance, P&L by month and balance sheet with drill-down to every member account ([consolidation](docs/consolidation.md)) |
-| AI clients | An MCP server with 11 tools for Claude, Cursor and others ([MCP](docs/mcp.md)). The AI reads and explains; every number comes from yoraito-sync. |
+| AI clients | A one-click Claude Desktop extension plus an MCP server with 11 tools for Claude, Cursor and others ([MCP](docs/mcp.md)). The AI reads and explains; every number comes from yoraito-sync. |
 | Windows app | A window, a tray icon and an installer script ([setup guide](docs/SETUP-GUIDE.md), [packaging](docs/PACKAGING-GUIDE.md)). The window connects all six systems, Google and Microsoft, syncs (normal or full) and shows the sync log, builds workbooks, pushes to Google Sheets and Excel for the web, shows and replaces the install key, sets up an AI client, and has a Settings dialog for the app keys, so the installed app needs no command line. |
 
 Not built yet:
@@ -115,6 +115,7 @@ yoraito-sync mcp | mcp config | mcp log
 - [How it works: data, security, schedule](docs/how-it-works.md)
 - [Excel templates](docs/templates.md)
 - [MCP server for AI clients](docs/mcp.md)
+- [Claude Desktop extension](extension/README.md)
 - [Windows app setup guide](docs/SETUP-GUIDE.md) and [packaging](docs/PACKAGING-GUIDE.md)
 - [NetSuite relay page](relay/netsuite.html) for firms that prefer to host their own
 

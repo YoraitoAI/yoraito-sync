@@ -368,15 +368,17 @@ def register(server, context) -> None:
     """yoraito-mcp pack (entry point ``yoraito.mcp_packs: sync``): the same tools, the review_month prompt and the
     skill, on yoraito-mcp's shared server, calling the daemon the way ``yoraito-sync mcp`` does. ``context.audit``
     is yoraito-mcp's audit log, so each call is logged once there."""
-    from yoraito_core import installkey
     from yoraito_core.paths import app_dir
     from yoraito_core.secretstore import KeyringSecretStore
 
-    from . import APP
+    from . import APP, keyfile
     from .settings import Settings
 
     settings = Settings.load()
-    key = installkey.load_or_create(KeyringSecretStore("yoraito"), APP)
+    key = keyfile.read()
+    if not key:
+        from yoraito_core import installkey
+        key = installkey.load_or_create(KeyringSecretStore("yoraito"), APP)
     daemon = DaemonClient(settings.base_url, key, start_hint=start_hint())
     add_tools(server, daemon, context.audit, app_dir(APP) / "exports", key, settings.port)
     server.skill(resources.files("yoraito_sync") / "skills" / "yoraito-sync.md")

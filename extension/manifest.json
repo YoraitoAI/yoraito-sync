@@ -1,0 +1,51 @@
+{
+  "$schema": "https://raw.githubusercontent.com/anthropics/mcpb/main/schemas/mcpb-manifest-v0.4.schema.json",
+  "manifest_version": "0.4",
+  "name": "yoraito",
+  "display_name": "Yoraito",
+  "version": "0.2.0",
+  "description": "Model Diff and Sync for Claude: compare financial models, then ask about your synced books.",
+  "long_description": "The Yoraito extension gives Claude the Model Diff tools and the Yoraito Sync tools. Model Diff compares two Excel or CSV models locally. Sync reads the dated copy of a company's books that the Yoraito Sync app keeps on this computer: ask what changed, explain a variance, trace a trial balance figure to its ledger lines, or export a workbook. Claude sees the tool result it needs under your Claude account; the extension talks only to the local Sync app on 127.0.0.1, and nothing writes to the accounting system.",
+  "author": {
+    "name": "Yoraito",
+    "url": "https://yoraito.ai"
+  },
+  "homepage": "https://yoraito.ai/labs/sync",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/YoraitoAI/yoraito-sync"
+  },
+  "license": "AGPL-3.0-only",
+  "icon": "icon.png",
+  "server": {
+    "type": "binary",
+    "entry_point": "server/yoraito-sync-mcp",
+    "mcp_config": {
+      "command": "${__dirname}/server/yoraito-sync-mcp",
+      "args": [],
+      "platform_overrides": {
+        "win32": {
+          "command": "${__dirname}/server/yoraito-sync-mcp.exe"
+        }
+      }
+    }
+  },
+  "tools_generated": true,
+  "keywords": [
+    "excel",
+    "financial model",
+    "diff",
+    "accounting",
+    "quickbooks",
+    "xero",
+    "zoho books",
+    "tallyprime",
+    "netsuite",
+    "sage accounting",
+    "mcp"
+  ],
+  "compatibility": {
+    "claude_desktop": ">=1.0.0",
+    "platforms": ["darwin", "win32"]
+  }
+}
