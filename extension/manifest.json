@@ -3,9 +3,9 @@
   "manifest_version": "0.4",
   "name": "yoraito",
   "display_name": "Yoraito",
-  "version": "0.2.0",
-  "description": "Model Diff and Sync for Claude: compare financial models, then ask about your synced books.",
-  "long_description": "The Yoraito extension gives Claude the Model Diff tools and the Yoraito Sync tools. Model Diff compares two Excel or CSV models locally. Sync reads the dated copy of a company's books that the Yoraito Sync app keeps on this computer: ask what changed, explain a variance, trace a trial balance figure to its ledger lines, or export a workbook. Claude sees the tool result it needs under your Claude account; the extension talks only to the local Sync app on 127.0.0.1, and nothing writes to the accounting system.",
+  "version": "0.3.0",
+  "description": "Yoraito tools for Claude: Model Diff, Sync, Reporting, Tax, Recon and Cap Table.",
+  "long_description": "The Yoraito extension gives Claude the released Yoraito finance tools on this computer. Model Diff compares two Excel or CSV models locally. Sync reads the dated copy of a company's books kept by the Yoraito Sync app. Reporting, Tax, Recon and Cap Table work on their own local data. Claude sees the tool result it needs under your Claude account; the extension talks only to local apps and files, and nothing writes to an accounting system without a person's approval.",
   "author": {
     "name": "Yoraito",
     "url": "https://yoraito.ai"
@@ -36,16 +36,21 @@
     "financial model",
     "diff",
     "accounting",
+    "reporting",
+    "tax",
+    "reconciliation",
+    "cap table",
     "quickbooks",
     "xero",
     "zoho books",
     "tallyprime",
-    "netsuite",
-    "sage accounting",
     "mcp"
   ],
   "compatibility": {
     "claude_desktop": ">=1.0.0",
-    "platforms": ["darwin", "win32"]
+    "platforms": [
+      "darwin",
+      "win32"
+    ]
   }
 }

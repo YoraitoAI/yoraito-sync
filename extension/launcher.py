@@ -31,6 +31,29 @@ PACKS = [
     ),
 ]
 
+# The suite grows by adding an installed pack here. A public Sync-only build skips the packs it does not have.
+for prefix, module, version_module, summary in (
+    ("reporting", "yoraito_reporting.mcp_server", "yoraito_reporting",
+     "KPIs, variance, statements, board packs and MIS workbooks from a local reporting lake."),
+    ("tax", "yoraito_tax.mcp_server", "yoraito_tax",
+     "US individual tax preparation: documents, Form 1040, schedules and an evidence trail."),
+    ("recon", "yoraito_recon.mcp_server", "yoraito_recon",
+     "Match GL, bank, subledger and processor files; review exceptions and export an Excel reconciliation."),
+    ("captable", "yoraito_captable.mcp_server", "yoraito_captable",
+     "Cap table, grants, vesting, SAFEs, rounds, 409A and compliance checks."),
+):
+    try:
+        package = __import__(version_module, fromlist=["__version__"])
+        register = __import__(module, fromlist=["register"]).register
+    except ImportError as exc:
+        print(f"yoraito suite: pack {prefix} not installed ({exc})", file=sys.stderr)
+        continue
+    except Exception as exc:  # a broken optional pack must not stop the other tools
+        print(f"yoraito suite: pack {prefix} could not load ({type(exc).__name__}: {exc})", file=sys.stderr)
+        continue
+    PACKS.append(PackSpec.from_function(prefix, register, name=f"yoraito-{prefix}",
+                                        version=getattr(package, "__version__", ""), summary=summary))
+
 
 def main() -> None:
     logging.basicConfig(level=logging.WARNING, stream=sys.stderr, format="%(message)s")

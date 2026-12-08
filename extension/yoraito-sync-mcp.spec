@@ -1,6 +1,12 @@
 # -*- mode: python ; coding: utf-8 -*-
-"""PyInstaller spec for the Yoraito Sync Claude Desktop extension."""
+"""PyInstaller spec for the Yoraito Claude Desktop suite.
 
+Includes every Yoraito pack installed in this environment. A Sync-only build still works; the
+optional packs are collected when their packages are present.
+"""
+
+import importlib.util
+import os
 import shutil
 import tempfile
 from pathlib import Path
@@ -8,16 +14,43 @@ from pathlib import Path
 from PyInstaller.utils.hooks import collect_data_files
 
 datas, hiddenimports = [], []
-for package in ("yoraito_mcp", "yoraito_sync", "yoraito_model_diff", "yoraito_core"):
-    datas += collect_data_files(package)
+packages = ["yoraito_mcp", "yoraito_sync", "yoraito_model_diff", "yoraito_core"]
+optional = {
+    "yoraito_reporting": ["yoraito_reporting.mcp_server"],
+    "yoraito_tax": ["yoraito_tax.mcp_server"],
+    "yoraito_recon": ["yoraito_recon.mcp_server"],
+    "yoraito_captable": ["yoraito_captable.mcp_server"],
+}
+for package, modules in optional.items():
+    if importlib.util.find_spec(package) is not None:
+        packages.append(package)
+        hiddenimports.extend(modules)
+
+for package in packages:
+    try:
+        datas += collect_data_files(package)
+    except Exception:
+        pass
+
+# Skills live beside each source checkout. YORAITO_SUITE_SOURCES lets a suite build point at a vendor/ folder.
+suite_root = Path(os.environ.get("YORAITO_SUITE_SOURCES", "../..")).resolve()
 
 # Model Diff's editable install keeps its skill in the repository, not the package.
-model_diff_skill = Path("../../yoraito-model-diff/skills/yoraito-model-diff.md")
+model_diff_skill = suite_root / "yoraito-model-diff" / "skills" / "yoraito-model-diff.md"
 if model_diff_skill.is_file():
-    # PyInstaller treats the destination as a folder; give it a file named skill.md.
     staged_skill = Path(tempfile.mkdtemp()) / "skill.md"
     shutil.copy2(model_diff_skill, staged_skill)
     datas.append((str(staged_skill), "yoraito_model_diff"))
+
+# The source checkouts keep skills beside the package; the wheels force them into the package.
+for repo, package, skill in (
+    ("yoraito-tax", "yoraito_tax", "yoraito-tax.md"),
+    ("yoraito-recon", "yoraito_recon", "yoraito-recon.md"),
+    ("yoraito-captable", "yoraito_captable", "yoraito-captable.md"),
+):
+    source = suite_root / repo / "skills" / skill
+    if source.is_file():
+        datas.append((str(source), f"{package}/skills"))
 
 hiddenimports += [
     "mcp.server.mcpserver",
@@ -45,7 +78,7 @@ a = Analysis(
     hiddenimports=hiddenimports,
     hookspath=[],
     runtime_hooks=[],
-    excludes=["tkinter", "pytest", "IPython", "matplotlib", "pystray", "PIL", "yoraito_sync.gui"],
+    excludes=["tkinter", "pytest", "IPython", "pystray", "yoraito_sync.gui"],
     noarchive=False,
 )
 pyz = PYZ(a.pure)
