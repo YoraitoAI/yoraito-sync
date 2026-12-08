@@ -23,9 +23,8 @@ a = Analysis(
     hiddenimports=[
         "yoraito_sync.demo_data",
         *collect_submodules("keyring.backends"),
-        "uvicorn.logging", "uvicorn.loops", "uvicorn.loops.auto", "uvicorn.protocols",
-        "uvicorn.protocols.http", "uvicorn.protocols.http.auto", "uvicorn.protocols.websockets",
-        "uvicorn.protocols.websockets.auto", "uvicorn.lifespan", "uvicorn.lifespan.on",
+        *collect_submodules("uvicorn"),
+        *collect_submodules("fastapi"),
     ],
     hookspath=[], hooksconfig={}, runtime_hooks=[],
     excludes=["tkinter", "pystray", "PIL", "pytest", "_pytest", "setuptools", "pip"],
@@ -33,8 +32,9 @@ a = Analysis(
 )
 pyz = PYZ(a.pure)
 exe = EXE(
-    pyz, a.scripts, a.binaries, a.datas, [],
+    pyz, a.scripts, [], exclude_binaries=True,
     name="yoraito-sync", debug=False, bootloader_ignore_signals=False, strip=False,
     upx=False, console=True, disable_windowed_traceback=False, argv_emulation=False,
     target_arch=None, codesign_identity=None, entitlements_file=None,
 )
+coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=False, name="yoraito-sync")
