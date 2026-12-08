@@ -20,6 +20,7 @@ optional = {
     "yoraito_tax": ["yoraito_tax.mcp_server"],
     "yoraito_recon": ["yoraito_recon.mcp_server"],
     "yoraito_captable": ["yoraito_captable.mcp_server"],
+    "yoraito_expenses": ["yoraito_expenses.mcp_server"],
 }
 for package, modules in optional.items():
     if importlib.util.find_spec(package) is not None:

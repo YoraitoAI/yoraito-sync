@@ -41,6 +41,8 @@ for prefix, module, version_module, summary in (
      "Match GL, bank, subledger and processor files; review exceptions and export an Excel reconciliation."),
     ("captable", "yoraito_captable.mcp_server", "yoraito_captable",
      "Cap table, grants, vesting, SAFEs, rounds, 409A and compliance checks."),
+    ("expenses", "yoraito_expenses.mcp_server", "yoraito_expenses",
+     "Capture receipts, read expenses and budgets, and record proposals for a person to approve."),
 ):
     try:
         package = __import__(version_module, fromlist=["__version__"])
