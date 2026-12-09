@@ -33,6 +33,13 @@ jobs:
           if [ "$RUNNER_OS" = "Windows" ]; then PY=.venv/Scripts/python.exe; else PY=.venv/bin/python; fi
           uv pip install --python "$PY" --no-deps "git+https://github.com/YoraitoAI/yoraito-model-diff"
           uv pip install --python "$PY" openpyxl defusedxml
+      - name: Install the other public packs
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then PY=.venv/Scripts/python.exe; else PY=.venv/bin/python; fi
+          for repo in reporting tax recon captable expenses; do
+            uv pip install --python "$PY" "git+https://github.com/YoraitoAI/yoraito-$repo"
+          done
       - name: Build the .mcpb
         run: uv run --frozen --no-sync --with "pyinstaller>=6" python extension/build.py
       - name: Upload the bundle
