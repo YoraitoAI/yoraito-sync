@@ -3,9 +3,9 @@
   "manifest_version": "0.4",
   "name": "yoraito",
   "display_name": "Yoraito",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "Yoraito tools for Claude: Model Diff, Sync, Reporting, Tax, Recon, Cap Table and Expenses.",
-  "long_description": "The Yoraito extension gives Claude the released Yoraito finance tools on this computer. Model Diff compares two Excel or CSV models locally. Sync reads the dated copy of a company's books kept by the Yoraito Sync app. Reporting, Tax, Recon and Cap Table work on their own local data. Expenses reads the local expense daemon and can only propose expenses for a person to approve. Claude sees the tool result it needs under your Claude account; nothing writes to an accounting system without a person's approval. This build includes the 0.1.0-alpha.2 pack code, including the Expenses local-date fix.",
+  "long_description": "The Yoraito extension gives Claude the released Yoraito finance tools on this computer. Model Diff compares two Excel or CSV models locally. Sync reads the dated copy of a company's books kept by the Yoraito Sync app. Reporting, Tax, Recon and Cap Table work on their own local data. Expenses reads the local expense daemon and can only propose expenses for a person to approve. Claude sees the tool result it needs under your Claude account; nothing writes to an accounting system without a person's approval. This build includes the 0.1.0-alpha.3 Expenses code, including the proposal fix and the standalone daemon.",
   "author": {
     "name": "Yoraito",
     "url": "https://yoraito.ai"
