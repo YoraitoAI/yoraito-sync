@@ -22,6 +22,7 @@ a = Analysis(
         (os.path.join(PKG, "excel_builder.ps1"), "yoraito_sync"),              # excel.build_workbook
         (os.path.join(PKG, "demo_data", "*.json"), "yoraito_sync/demo_data"),  # demo.load_demo
         (os.path.join(PKG, "skills", "*.md"), "yoraito_sync/skills"),          # mcp_server
+        (os.path.join(PKG, "gui", "assets", "*.png"), "yoraito_sync/gui/assets"),  # the window's lockup and icon
         # keyring finds its backends (Windows Credential Manager) through package metadata.
         *copy_metadata("keyring"),
     ],

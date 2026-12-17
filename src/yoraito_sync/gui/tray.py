@@ -20,7 +20,7 @@ from .api import DaemonApi, DaemonError, open_path
 
 try:
     import pystray
-    from PIL import Image, ImageDraw, ImageFont
+    from PIL import Image, ImageDraw
     HAS_TRAY = True
 except Exception:  # noqa: BLE001
     # Not only ImportError: on Linux, pystray picks its X11 backend at import and raises
@@ -31,23 +31,17 @@ POLL_SECONDS = 30
 
 
 def _create_icon_image(size: int = 64, status: str = "running") -> "Image.Image":
-    """A tray icon image with a status colour."""
-    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(img)
+    """The tray icon: the Yoraito Labs mark, its ring in the status colour (gold when running)."""
+    from .brand import GOLD, PAPER, icon_at
 
     colors = {
-        "running": (67, 97, 238, 255),    # blue
-        "syncing": (255, 193, 7, 255),     # yellow
+        "running": GOLD,                   # the brand's own ring
+        "syncing": PAPER,                  # a light ring while it works
         "error": (220, 53, 69, 255),       # red
         "offline": (108, 117, 125, 255),   # gray
     }
-    draw.ellipse([4, 4, size - 4, size - 4], fill=colors.get(status, colors["running"]))
-
-    try:
-        font = ImageFont.truetype("arial.ttf", size // 2)
-    except (IOError, OSError):
-        font = ImageFont.load_default()
-    draw.text((size // 2 - 6, size // 2 - 10), "Y", fill=(255, 255, 255, 255), font=font)
+    img = icon_at(size, ring=colors.get(status, colors["running"]))
+    draw = ImageDraw.Draw(img)
 
     if status in ("syncing", "error"):
         draw.ellipse([size - 16, size - 16, size - 4, size - 4], fill=(255, 255, 255, 255))

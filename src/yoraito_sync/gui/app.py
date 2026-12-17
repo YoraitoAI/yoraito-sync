@@ -45,6 +45,16 @@ POLL_MS = 2_000
 PUSH_TIMEOUT_S = 3600
 PICKER_WAIT_S = 300
 TITLE = "Yoraito Sync"
+MUTED = "#5A6274"  # secondary text: the Yoraito Labs ink, lightened (5.8:1 on paper)
+ASSETS = Path(__file__).resolve().parent / "assets"
+
+
+def _asset_image(name: str) -> "tk.PhotoImage | None":
+    """A PNG from gui/assets as a Tk image, or None (a missing file or a Tk without PNG keeps the window working)."""
+    try:
+        return tk.PhotoImage(file=str(ASSETS / name))
+    except (tk.TclError, OSError):
+        return None
 WRAP = 520
 NO_COMPANY_HINT = ("No company yet. Click Add company... to connect QuickBooks Online, Xero, Zoho Books, "
                    "TallyPrime, NetSuite or Sage Accounting, or load the demo company.")
@@ -92,6 +102,9 @@ class YoraitoSyncGUI:
         self._told_about_tray = False
 
         root.title(TITLE)
+        self._icon = _asset_image("icon-64.png")
+        if self._icon is not None:
+            root.iconphoto(True, self._icon)
         root.resizable(False, False)
         root.protocol("WM_DELETE_WINDOW", self._close)
         self._build_ui()
@@ -106,8 +119,13 @@ class YoraitoSyncGUI:
     def _build_ui(self) -> None:
         header = ttk.Frame(self.root, padding=10)
         header.pack(fill=tk.X)
-        ttk.Label(header, text=TITLE, font=("Helvetica", 18, "bold")).pack(side=tk.LEFT)
-        self.status_label = ttk.Label(header, text="Starting...", foreground="gray")
+        # The "sync" lockup (Yoraito Labs lockups v2); the plain title where the image cannot be read.
+        self._lockup = _asset_image("sync-lockup.png")
+        if self._lockup is not None:
+            ttk.Label(header, image=self._lockup, text=TITLE).pack(side=tk.LEFT)
+        else:
+            ttk.Label(header, text=TITLE, font=("Helvetica", 18, "bold")).pack(side=tk.LEFT)
+        self.status_label = ttk.Label(header, text="Starting...", foreground=MUTED)
         self.status_label.pack(side=tk.RIGHT)
         ttk.Separator(self.root, orient=tk.HORIZONTAL).pack(fill=tk.X)
 
@@ -126,13 +144,13 @@ class YoraitoSyncGUI:
         self.add_company_button.pack(side=tk.RIGHT, padx=(0, 5))
 
         connect = self._section(content, "Connections")
-        self.conn_status = ttk.Label(connect, text="Checking...", foreground="gray")
+        self.conn_status = ttk.Label(connect, text="Checking...", foreground=MUTED)
         self.conn_status.pack(side=tk.LEFT)
         ttk.Button(connect, text="Connect Google", command=self._connect_google).pack(side=tk.RIGHT)
         ttk.Button(connect, text="Connect...", command=self._open_connect).pack(side=tk.RIGHT, padx=(0, 5))
 
         sync = self._section(content, "Sync")
-        self.sync_status = ttk.Label(sync, text="", foreground="gray", wraplength=WRAP, justify=tk.LEFT)
+        self.sync_status = ttk.Label(sync, text="", foreground=MUTED, wraplength=WRAP, justify=tk.LEFT)
         self.sync_status.pack(anchor=tk.W, fill=tk.X)
         row = self._button_row(sync)
         self.sync_buttons = [
@@ -151,30 +169,30 @@ class YoraitoSyncGUI:
                      values=[ALL_TEMPLATES, *self._templates]).pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 5))
         ttk.Button(row, text="Open workbook", command=self._open_excel).pack(side=tk.RIGHT)
         ttk.Button(row, text="Generate workbook", command=self._generate_excel).pack(side=tk.RIGHT, padx=(0, 5))
-        self.excel_status = ttk.Label(excel, text="", foreground="gray", wraplength=WRAP, justify=tk.LEFT)
+        self.excel_status = ttk.Label(excel, text="", foreground=MUTED, wraplength=WRAP, justify=tk.LEFT)
         self.excel_status.pack(anchor=tk.W, pady=(5, 0))
 
         web = self._section(content, "Excel for the web (OneDrive)")
-        self.web_status = ttk.Label(web, text="", foreground="gray", wraplength=WRAP, justify=tk.LEFT)
+        self.web_status = ttk.Label(web, text="", foreground=MUTED, wraplength=WRAP, justify=tk.LEFT)
         self.web_status.pack(anchor=tk.W, fill=tk.X)
         row = self._button_row(web)
         ttk.Label(row, text="Pushes the trial balance and the template chosen above.\n"
-                            "Needs a work or school Microsoft account.", foreground="gray").pack(side=tk.LEFT)
+                            "Needs a work or school Microsoft account.", foreground=MUTED).pack(side=tk.LEFT)
         ttk.Button(row, text="Push to Excel for the web", command=self._push_excel_online).pack(side=tk.RIGHT)
         ttk.Button(row, text="Connect Microsoft", command=self._connect_microsoft).pack(side=tk.RIGHT, padx=(0, 5))
 
         sheets = self._section(content, "Google Sheets")
-        self.sheets_status = ttk.Label(sheets, text="", foreground="gray", wraplength=WRAP, justify=tk.LEFT)
+        self.sheets_status = ttk.Label(sheets, text="", foreground=MUTED, wraplength=WRAP, justify=tk.LEFT)
         self.sheets_status.pack(anchor=tk.W, fill=tk.X)
         row = self._button_row(sheets)
-        ttk.Label(row, text="Writes the latest trial balance to a spreadsheet.", foreground="gray").pack(side=tk.LEFT)
+        ttk.Label(row, text="Writes the latest trial balance to a spreadsheet.", foreground=MUTED).pack(side=tk.LEFT)
         ttk.Button(row, text="Push to Google Sheets", command=self._push_sheets).pack(side=tk.RIGHT)
         ttk.Button(row, text="Choose spreadsheet...", command=self._choose_spreadsheet).pack(side=tk.RIGHT,
                                                                                           padx=(0, 5))
 
         footer = ttk.Frame(self.root, padding=10)
         footer.pack(fill=tk.X, side=tk.BOTTOM)
-        ttk.Label(footer, text=f"yoraito-sync {__version__}", foreground="gray",
+        ttk.Label(footer, text=f"yoraito-sync {__version__}", foreground=MUTED,
                   font=("Helvetica", 9)).pack(side=tk.LEFT)
         ttk.Button(footer, text="Settings", command=self._open_settings).pack(side=tk.RIGHT)
         ttk.Button(footer, text="Set up AI assistant...", command=self._open_ai).pack(side=tk.RIGHT, padx=(0, 5))
@@ -359,7 +377,7 @@ class YoraitoSyncGUI:
         self.conn_status.config(
             text=f"{connected} {'company' if connected == 1 else 'companies'} connected" if connected
             else "No company connected yet",
-            foreground="green" if connected else "gray")
+            foreground="green" if connected else MUTED)
         self._status = {c["tenant_id"]: c for c in status.get("companies", [])}
         self._set_status("Running", "green")
         self._company_changed()
@@ -388,14 +406,14 @@ class YoraitoSyncGUI:
             text = f"Last sync {when}: " + ("done" if last.get("ok") else f"failed. {last.get('error', '')}".strip())
         else:
             text = "Not synced yet."
-        self.sync_status.config(text=text, foreground="gray")
+        self.sync_status.config(text=text, foreground=MUTED)
 
     def _refresh_details(self) -> None:
         """The chosen company's Google Sheet and Excel for the web state, under their boxes."""
         tenant = self._tenant()
         if tenant is None:
-            self.sheets_status.config(text="", foreground="gray")
-            self.web_status.config(text="", foreground="gray")
+            self.sheets_status.config(text="", foreground=MUTED)
+            self.web_status.config(text="", foreground=MUTED)
             return
 
         def work():
@@ -415,10 +433,10 @@ class YoraitoSyncGUI:
             return
         target, web = found.get("target"), found.get("web")
         self.sheets_status.config(text=describe_target(target) if isinstance(target, dict) else target or "",
-                                  foreground="gray")
+                                  foreground=MUTED)
         if tenant not in self._pushing:
             self.web_status.config(text=describe_push(web) if isinstance(web, dict) else web or "",
-                                   foreground="gray")
+                                   foreground=MUTED)
 
     def _tenant(self) -> str | None:
         return self._companies.get(self.company_var.get())
@@ -465,7 +483,7 @@ class YoraitoSyncGUI:
         ttk.Label(netsuite, text="Account ID").grid(row=0, column=0, sticky="w", padx=(0, 8))
         ttk.Entry(netsuite, textvariable=account, width=24).grid(row=0, column=1, sticky="w")
         ttk.Label(netsuite, text="Setup > Company > Company Information in NetSuite. It looks like 1234567, or "
-                                 "1234567_SB1 for a sandbox.", foreground="gray", wraplength=380,
+                                 "1234567_SB1 for a sandbox.", foreground=MUTED, wraplength=380,
                   justify=tk.LEFT).grid(row=1, column=0, columnspan=2, sticky="w", pady=(4, 0))
 
         tally = ttk.Frame(details)
@@ -475,14 +493,14 @@ class YoraitoSyncGUI:
         ttk.Label(tally, text="Port").grid(row=1, column=0, sticky="w", padx=(0, 8), pady=(4, 0))
         ttk.Entry(tally, textvariable=port, width=8).grid(row=1, column=1, sticky="w", pady=(4, 0))
         ttk.Label(tally, text="localhost is this computer; for another PC, its name or address. The port is "
-                              "9000 unless someone changed it in TallyPrime.", foreground="gray", wraplength=380,
+                              "9000 unless someone changed it in TallyPrime.", foreground=MUTED, wraplength=380,
                   justify=tk.LEFT).grid(row=2, column=0, columnspan=2, sticky="w", pady=(4, 6))
         listed = tk.Listbox(tally, height=5, width=48, exportselection=False)
         listed.grid(row=3, column=0, columnspan=2, sticky="we")
         names: list[str] = []
         ttk.Label(tally, text="Company").grid(row=4, column=0, sticky="w", padx=(0, 8), pady=(6, 0))
         ttk.Entry(tally, textvariable=company, width=36).grid(row=4, column=1, sticky="w", pady=(6, 0))
-        ttk.Label(tally, text="As TallyPrime shows it. Choose it in the list, or type it.", foreground="gray"
+        ttk.Label(tally, text="As TallyPrime shows it. Choose it in the list, or type it.", foreground=MUTED
                   ).grid(row=5, column=1, sticky="w")
 
         def tally_port() -> int | None:
@@ -602,7 +620,7 @@ class YoraitoSyncGUI:
     def _sync_log_window(self, tenant: str, entries: list[dict]) -> None:
         top, body = self._dialog(f"Sync log: {self._label(tenant)}", modal=False)
         ttk.Label(body, text="The last 10 syncs of this company, newest first, with their notes and errors.",
-                  foreground="gray").pack(anchor=tk.W, pady=(0, 6))
+                  foreground=MUTED).pack(anchor=tk.W, pady=(0, 6))
         frame = ttk.Frame(body)
         frame.pack(fill=tk.BOTH, expand=True)
         text = tk.Text(frame, width=90, height=22, wrap=tk.WORD)
@@ -613,7 +631,7 @@ class YoraitoSyncGUI:
         text.insert("1.0", "\n\n".join(describe_sync(e) for e in entries) or "No sync has run for this company yet.")
         text.config(state=tk.DISABLED)
         ttk.Label(body, text=f"Every sync of every company is in {app_dir(APP) / 'sync_log.jsonl'}.",
-                  foreground="gray", wraplength=640, justify=tk.LEFT).pack(anchor=tk.W, pady=(6, 0))
+                  foreground=MUTED, wraplength=640, justify=tk.LEFT).pack(anchor=tk.W, pady=(6, 0))
         ttk.Button(body, text="Close", command=top.destroy).pack(anchor=tk.E, pady=(10, 0))
 
     def _remove_company(self) -> None:
@@ -760,7 +778,7 @@ class YoraitoSyncGUI:
 
     def _push_finished(self, tenant: str, status: dict, skipped: list[dict]) -> None:
         if tenant == self._tenant():
-            self.web_status.config(text=describe_push(status), foreground="gray")
+            self.web_status.config(text=describe_push(status), foreground=MUTED)
         if status.get("running"):
             self._error("The push to Excel for the web is still running after an hour. Its result will show "
                         "here when it ends.")
@@ -823,7 +841,7 @@ class YoraitoSyncGUI:
             if (not chosen or chosen == before) and time.monotonic() < deadline:
                 self.root.after(3000, lambda: self._watch_target(tenant, before, deadline))
             elif tenant == self._tenant():
-                self.sheets_status.config(text=describe_target(target), foreground="gray")
+                self.sheets_status.config(text=describe_target(target), foreground=MUTED)
 
         self._background("Could not read the chosen spreadsheet", lambda: self.api.sheet_target(tenant), check,
                          on_error=lambda _message: None)
@@ -846,7 +864,7 @@ class YoraitoSyncGUI:
         row.pack(fill=tk.X, pady=10)
         ttk.Entry(row, textvariable=value, state="readonly", width=52).pack(side=tk.LEFT, fill=tk.X, expand=True)
         ttk.Button(row, text="Copy", command=lambda: self._copy(value.get(), top)).pack(side=tk.RIGHT, padx=(5, 0))
-        ttk.Label(body, wraplength=460, justify=tk.LEFT, foreground="gray", text=(
+        ttk.Label(body, wraplength=460, justify=tk.LEFT, foreground=MUTED, text=(
             "Replace key makes a new key at once, so a copy of a workbook that went to someone else stops "
             "working.")).pack(anchor=tk.W)
 
@@ -890,7 +908,7 @@ class YoraitoSyncGUI:
         text.insert("1.0", snippet)
         text.config(state=tk.DISABLED)
         text.pack(fill=tk.X, pady=10)
-        ttk.Label(body, wraplength=640, justify=tk.LEFT, foreground="gray", text=(
+        ttk.Label(body, wraplength=640, justify=tk.LEFT, foreground=MUTED, text=(
             "Tool results, such as figures, account names and ledger lines, go to the AI service behind your "
             "client. Use one your firm has approved for client data. Every tool call is logged in "
             f"{app_dir(APP) / 'mcp_tool_calls.jsonl'}.")).pack(anchor=tk.W)
@@ -914,7 +932,7 @@ class YoraitoSyncGUI:
     def _settings_dialog(self, current: Settings, keys: dict[str, dict]) -> None:
         top, body = self._dialog("Settings")
         port = self.settings.port
-        ttk.Label(body, wraplength=600, justify=tk.LEFT, foreground="gray", text=(
+        ttk.Label(body, wraplength=600, justify=tk.LEFT, foreground=MUTED, text=(
             "For whoever sets up Yoraito Sync. Client secrets go to Windows Credential Manager and are never "
             "shown here: \"saved\" means one is there. Leave a secret empty to keep the saved one.")
                   ).pack(anchor=tk.W, pady=(0, 8))
@@ -935,10 +953,10 @@ class YoraitoSyncGUI:
             ttk.Label(frame, text=label).grid(row=r, column=0, sticky="w", padx=(0, 10), pady=3)
             ttk.Entry(frame, textvariable=var, show=show, width=50).grid(row=r, column=1, sticky="we", pady=3)
             if status is not None:
-                ttk.Label(frame, text=status, foreground="gray").grid(row=r, column=2, sticky="w", padx=(8, 0))
+                ttk.Label(frame, text=status, foreground=MUTED).grid(row=r, column=2, sticky="w", padx=(8, 0))
             frame.next_row += 1
             if hint:
-                ttk.Label(frame, text=hint, foreground="gray", wraplength=480, justify=tk.LEFT).grid(
+                ttk.Label(frame, text=hint, foreground=MUTED, wraplength=480, justify=tk.LEFT).grid(
                     row=frame.next_row, column=1, columnspan=2, sticky="w", pady=(0, 6))
                 frame.next_row += 1
 
@@ -966,7 +984,7 @@ class YoraitoSyncGUI:
                          values=[text for _, text in options]).grid(row=r, column=1, sticky="w", pady=3)
             frame.next_row += 1
             if hint:
-                ttk.Label(frame, text=hint, foreground="gray", wraplength=480, justify=tk.LEFT).grid(
+                ttk.Label(frame, text=hint, foreground=MUTED, wraplength=480, justify=tk.LEFT).grid(
                     row=frame.next_row, column=1, columnspan=2, sticky="w", pady=(0, 6))
                 frame.next_row += 1
             return lambda: next(v for v, text in options if text == var.get())
@@ -1074,7 +1092,7 @@ class YoraitoSyncGUI:
         buttons = ttk.Frame(body)
         buttons.pack(fill=tk.X, pady=(12, 0))
         ttk.Button(buttons, text="Open settings folder", command=lambda: self._open(app_dir(APP))).pack(side=tk.LEFT)
-        ttk.Label(buttons, text="Port and per-system intervals: settings.json.", foreground="gray").pack(
+        ttk.Label(buttons, text="Port and per-system intervals: settings.json.", foreground=MUTED).pack(
             side=tk.LEFT, padx=(8, 0))
         ttk.Button(buttons, text="Cancel", command=top.destroy).pack(side=tk.RIGHT)
         ttk.Button(buttons, text="Save", command=save).pack(side=tk.RIGHT, padx=(0, 5))
