@@ -170,18 +170,20 @@ def check_tenant(tenant: str) -> str:
     return tenant
 
 
-def authorize_url(client_id: str, tenant: str, redirect_uri: str, state: str, code_challenge: str) -> str:
-    return f"{LOGIN}/{check_tenant(tenant)}/oauth2/v2.0/authorize?" + urlencode({
+def authorize_url(client_id: str, tenant: str, redirect_uri: str, state: str, code_challenge: str = "") -> str:
+    params = {
         "client_id": client_id,
         "response_type": "code",
         "redirect_uri": redirect_uri,
         "response_mode": "query",
         "scope": " ".join(SCOPES),
         "state": state,
-        "code_challenge": code_challenge,
-        "code_challenge_method": "S256",
         "prompt": "select_account",
-    })
+    }
+    if code_challenge:
+        params["code_challenge"] = code_challenge
+        params["code_challenge_method"] = "S256"
+    return f"{LOGIN}/{check_tenant(tenant)}/oauth2/v2.0/authorize?" + urlencode(params)
 
 
 def _granted(scope: str | None, wanted: str) -> bool:

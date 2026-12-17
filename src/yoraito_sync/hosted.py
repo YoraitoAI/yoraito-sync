@@ -7,6 +7,7 @@ that trades a code or refresh token. No secret is written to the desktop.
 
 from __future__ import annotations
 
+import json
 from urllib.parse import urlencode
 
 import httpx
@@ -16,6 +17,8 @@ from yoraito_core.connectors.sage import auth as sage_auth
 from yoraito_core.connectors.xero import auth as xero_auth
 from yoraito_core.connectors.zoho import auth as zoho_auth
 from yoraito_core.secretstore import SecretStore
+
+from . import graph, sheets
 
 
 class HostedServiceError(Exception):
@@ -187,3 +190,75 @@ def xero_authorize_url(client_id: str, redirect_uri: str, state: str, scopes: st
         "scope": scopes,
         "state": state,
     })
+
+class HostedGoogleAuth(sheets.GoogleAuth):
+    """Google Sheets login whose code exchange and refresh stay in the auth service."""
+
+    def __init__(self, client_id: str, service: HostedService, store: SecretStore, http: httpx.Client):
+        super().__init__(client_id, "", store, http)
+        self.service = service
+
+    def store_token_payload(self, body: dict) -> None:
+        if "refresh_token" not in body:
+            raise sheets.GoogleError("Google returned no refresh token")
+        granted = set(body.get("scope", sheets.SCOPE).split())
+        if sheets.SCOPE not in granted:
+            raise sheets.GoogleError("drive.file access was not granted")
+        self.store.set(sheets.SECRET_ENTRY, json.dumps({"refresh_token": body["refresh_token"]}))
+        self._access = (body["access_token"], self.clock() + float(body.get("expires_in", 3600)))
+
+    def exchange_code(self, code: str, verifier: str, redirect_uri: str) -> None:
+        try:
+            body = self.service.token("google", {"code": code, "redirect_uri": redirect_uri})
+        except HostedServiceError as exc:
+            raise sheets.GoogleError(str(exc)) from None
+        self.store_token_payload(body)
+
+    def access_token(self) -> str:
+        with self._lock:
+            if self._access and self._access[1] - 120 > self.clock():
+                return self._access[0]
+            raw = self.store.get(sheets.SECRET_ENTRY)
+            if raw is None:
+                raise sheets.GoogleError("Google is not connected")
+            try:
+                body = self.service.refresh("google", {"refresh_token": json.loads(raw)["refresh_token"]})
+            except HostedServiceError as exc:
+                raise sheets.GoogleError(f"{exc}; connect Google again") from None
+            self._access = (body["access_token"], self.clock() + float(body.get("expires_in", 3600)))
+            return self._access[0]
+
+
+class HostedMicrosoftAuth(graph.MicrosoftAuth):
+    """Microsoft Graph login whose code exchange and refresh stay in the auth service."""
+
+    def __init__(self, client_id: str, tenant: str, service: HostedService, store: SecretStore, http: httpx.Client):
+        super().__init__(client_id, tenant, store, http)
+        self.service = service
+
+    def store_token_payload(self, body: dict) -> str:
+        if not body.get("refresh_token"):
+            raise graph.MicrosoftError("Microsoft returned no refresh token, so the connection would end within the hour")
+        if not graph._granted(body.get("scope"), "Files.ReadWrite"):
+            raise graph.MicrosoftError("Files.ReadWrite was not granted, so yoraito-sync could not write the workbook")
+        account = self._who(body["access_token"])
+        with self._lock:
+            self.store.set(graph.SECRET_ENTRY, json.dumps({"refresh_token": body["refresh_token"], "tenant": self.tenant,
+                                                           "account": account}))
+            self._access = (body["access_token"], self.clock() + float(body.get("expires_in", 3600)))
+        return account
+
+    def _token(self, tenant: str, form: dict) -> dict:
+        try:
+            if form.get("grant_type") == "authorization_code":
+                return self.service.token("microsoft", {"code": form["code"], "redirect_uri": form["redirect_uri"]})
+            return self.service.refresh("microsoft", {"refresh_token": form["refresh_token"]})
+        except HostedServiceError as exc:
+            raise graph.MicrosoftError(str(exc)) from None
+
+    def exchange_code(self, code: str, verifier: str, redirect_uri: str) -> str:
+        try:
+            body = self.service.token("microsoft", {"code": code, "redirect_uri": redirect_uri})
+        except HostedServiceError as exc:
+            raise graph.MicrosoftError(str(exc)) from None
+        return self.store_token_payload(body)

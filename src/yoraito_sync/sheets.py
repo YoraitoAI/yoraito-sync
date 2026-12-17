@@ -87,20 +87,20 @@ class GoogleError(Exception):
     pass
 
 
-def authorize_url(client_id: str, redirect_uri: str, state: str, code_challenge: str) -> str:
-    return AUTH_URL + "?" + urlencode(
-        {
-            "client_id": client_id,
-            "redirect_uri": redirect_uri,
-            "response_type": "code",
-            "scope": SCOPE,
-            "state": state,
-            "code_challenge": code_challenge,
-            "code_challenge_method": "S256",
-            "access_type": "offline",
-            "prompt": "consent",
-        }
-    )
+def authorize_url(client_id: str, redirect_uri: str, state: str, code_challenge: str = "") -> str:
+    params = {
+        "client_id": client_id,
+        "redirect_uri": redirect_uri,
+        "response_type": "code",
+        "scope": SCOPE,
+        "state": state,
+        "access_type": "offline",
+        "prompt": "consent",
+    }
+    if code_challenge:
+        params["code_challenge"] = code_challenge
+        params["code_challenge_method"] = "S256"
+    return AUTH_URL + "?" + urlencode(params)
 
 
 class GoogleAuth:

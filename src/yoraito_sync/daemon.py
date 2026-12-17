@@ -340,16 +340,40 @@ class Services:
 
     def google(self) -> sheets.GoogleAuth:
         """One Google token store for the daemon's life, so an access token is reused for its hour."""
+        service = self.hosted_service()
+        if not self.settings.google_client_id and service is not None:
+            try:
+                client_id = service.client_id("google")
+            except hosted.HostedServiceError as exc:
+                raise HTTPException(502, str(exc)) from None
+            with self.lock:
+                if self._google is None or not isinstance(self._google, hosted.HostedGoogleAuth) or self._google.client_id != client_id:
+                    self._google = hosted.HostedGoogleAuth(client_id, service, self.secrets, self.http)
+                return self._google
         if not self.settings.google_client_id:
             raise HTTPException(409, "google_client_not_configured")
         with self.lock:
             client = (self.settings.google_client_id, self.settings.google_client_secret)
-            if self._google is None or (self._google.client_id, self._google.client_secret) != client:
+            if self._google is None or not isinstance(self._google, sheets.GoogleAuth) or isinstance(self._google, hosted.HostedGoogleAuth) or (self._google.client_id, self._google.client_secret) != client:
                 self._google = sheets.GoogleAuth(*client, self.secrets, self.http)
             return self._google
 
     def microsoft(self) -> graph.MicrosoftAuth:
         """One Microsoft token store for the daemon's life, like the Google one."""
+        service = self.hosted_service()
+        if not self.settings.ms_client_id and service is not None:
+            try:
+                client_id = service.client_id("microsoft")
+                tenant = graph.check_tenant(service.config().get("microsoft", {}).get("tenant") or self.settings.ms_tenant)
+            except hosted.HostedServiceError as exc:
+                raise HTTPException(502, str(exc)) from None
+            except graph.MicrosoftError:
+                raise HTTPException(409, "bad_ms_tenant") from None
+            with self.lock:
+                if self._microsoft is None or not isinstance(self._microsoft, hosted.HostedMicrosoftAuth) or (
+                        self._microsoft.client_id, self._microsoft.tenant) != (client_id, tenant):
+                    self._microsoft = hosted.HostedMicrosoftAuth(client_id, tenant, service, self.secrets, self.http)
+                return self._microsoft
         if not self.settings.ms_client_id:
             raise HTTPException(409, "microsoft_client_not_configured")
         try:
@@ -357,7 +381,7 @@ class Services:
         except graph.MicrosoftError:
             raise HTTPException(409, "bad_ms_tenant") from None
         with self.lock:
-            if self._microsoft is None or (self._microsoft.client_id, self._microsoft.tenant) != (
+            if self._microsoft is None or not isinstance(self._microsoft, graph.MicrosoftAuth) or isinstance(self._microsoft, hosted.HostedMicrosoftAuth) or (self._microsoft.client_id, self._microsoft.tenant) != (
                     self.settings.ms_client_id, tenant):
                 self._microsoft = graph.MicrosoftAuth(self.settings.ms_client_id, tenant, self.secrets, self.http)
             return self._microsoft
@@ -1102,7 +1126,13 @@ def create_app(services: Services) -> LocalGuard:
 
     @api.post("/api/v1/google/connect")
     def google_connect():
-        s.google()
+        auth = s.google()
+        if isinstance(auth, hosted.HostedGoogleAuth):
+            private, public = new_keypair()
+            nonce = s.pending.start("google-hosted", private_key=private)
+            state = make_state(nonce, port, public)
+            redirect = f"{auth.service.base_url}/oauth/callback/google"
+            return {"authorize_url": sheets.authorize_url(auth.client_id, redirect, state)}
         verifier, challenge = pkce_pair()
         nonce = s.pending.start("google", verifier=verifier)
         return {"authorize_url": sheets.authorize_url(s.settings.google_client_id, google_redirect,
@@ -1238,6 +1268,12 @@ def create_app(services: Services) -> LocalGuard:
     @api.post("/api/v1/microsoft/connect")
     def microsoft_connect():
         auth = s.microsoft()
+        if isinstance(auth, hosted.HostedMicrosoftAuth):
+            private, public = new_keypair()
+            nonce = s.pending.start("microsoft-hosted", private_key=private)
+            state = make_state(nonce, port, public)
+            redirect = f"{auth.service.base_url}/oauth/callback/microsoft"
+            return {"authorize_url": graph.authorize_url(auth.client_id, auth.tenant, redirect, state)}
         verifier, challenge = pkce_pair()
         nonce = s.pending.start("microsoft", verifier=verifier)
         return {"authorize_url": graph.authorize_url(auth.client_id, auth.tenant, microsoft_redirect,
@@ -1261,6 +1297,32 @@ def create_app(services: Services) -> LocalGuard:
         who = f" as {html.escape(account)}" if account else ""
         return _page("Microsoft connected", f"<p>Signed in{who}. yoraito-sync can now write its workbooks to "
                      "OneDrive for Excel for the web. You can close this tab.</p>")
+
+    @api.get("/oauth/hosted")
+    def hosted_return(provider: str = "", state: str = "", sealed: str = "", error: str = ""):
+        """Return from the Yoraito auth service after a hosted Google or Microsoft sign-in."""
+        try:
+            parsed = parse_state(state)
+            pending = s.pending.finish(parsed.nonce, f"{provider}-hosted")
+        except (KeyError, ValueError):
+            return _page("Login link expired", "<p>Start the connection again from yoraito-sync.</p>", 400)
+        if error or not sealed:
+            return _page("Login cancelled", "<p>Nothing was connected.</p>", 400)
+        try:
+            payload = open_sealed(sealed, pending.data["private_key"], aad=parsed.nonce)
+        except Exception:
+            return _page("Login failed", "<p>The login reply could not be read.</p>", 400)
+        try:
+            if provider == "google":
+                s.google().store_token_payload(payload)
+                return _page("Google connected", "<p>yoraito-sync can now create and update its own sheets. You can close this tab.</p>")
+            if provider == "microsoft":
+                account = s.microsoft().store_token_payload(payload)
+                who = f" as {html.escape(account)}" if account else ""
+                return _page("Microsoft connected", f"<p>Signed in{who}. yoraito-sync can now write its workbooks to OneDrive for Excel for the web. You can close this tab.</p>")
+        except (sheets.GoogleError, graph.MicrosoftError) as exc:
+            return _page("Login failed", f"<p>{html.escape(str(exc))}</p>", 502)
+        return _page("Login failed", "<p>Unknown provider.</p>", 400)
 
     def _excel_online_push(tenant_id: str, template_ids: list[str]) -> dict:
         record = s.excel_online.get(tenant_id)
@@ -1306,8 +1368,11 @@ def create_app(services: Services) -> LocalGuard:
 
     @api.get("/api/v1/tenants/{tenant_id}/excel-online/status")
     def excel_online_status(tenant_id: str):
-        configured = bool(s.settings.ms_client_id)
-        auth = s.microsoft() if configured else None
+        try:
+            auth = s.microsoft()
+            configured = True
+        except HTTPException:
+            configured, auth = False, None
         record = s.excel_online.get(tenant_id)
         return {
             "tenant_id": tenant_id,
